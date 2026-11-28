@@ -10,6 +10,9 @@
   /* MAPA. Dobrado em ÁREA na Fase 3 do plano das ovelhas (docs/melhorias/ovelhas_coelhos): 46 x 34 -> 64 x 49 tiles, crescendo para LESTE e SUL (a origem não mexe: posições em px, plantas,
      árvores cortadas e o jogador continuam valendo). Só o vetor `S.soil` é indexado por `y*MW+x`: o save.js (migração 2→3) o remonta; tests/build.test.js confere que as constantes batem. */
   const LEGACY_MW = 46, LEGACY_MH = 34, MW = 64, MH = 49;
+  /* AS MATAS (floresta.js): a fazenda (y 0..48) ganhou uma mata ACIMA da casa (y -14..-1) e outra ABAIXO do fundo (y 49..62). Os tiles da mata têm y NEGATIVO (norte) ou >= MH (sul): a origem não mexe.
+     `idx` põe a mata norte DEPOIS das linhas da fazenda e do sul (os índices y*MW+x de 0 a MH*MW-1 continuam os de sempre, e o `S.soil` do save não muda: a mata é selvagem, não se ara). */
+  const NORTH = Floresta.NORTH, SOUTH = Floresta.SOUTH, MHS = MH + SOUTH, MHT = NORTH + MHS, MINY = -NORTH;
   const DAY_START = 6 * 60, DAY_END = 24 * 60;
   const MIN_PER_SEC = 4;                    // 1 dia = 270 s
   const $ = id => document.getElementById(id);
@@ -18,8 +21,8 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const DX = [0, 0, -1, 1], DY = [1, 0 - 1, 0, 0];   // 0 baixo, 1 cima, 2 esq, 3 dir
-  const idx = (x, y) => y * MW + x;
-  const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
+  const idx = (x, y) => y >= 0 ? y * MW + x : (MHS + NORTH + y) * MW + x;
+  const inb = (x, y) => x >= 0 && x < MW && y >= MINY && y < MHS;
 
   /* ---------------- personagens ---------------- */
   const CHARACTERS = {
@@ -166,15 +169,15 @@
   /* ---------------- estado ---------------- */
   let S = null;
   let IMGS = {};
-  const solid = new Uint8Array(MW * MH);
-  const groundVar = new Uint8Array(MW * MH);
+  const solid = new Uint8Array(MW * MHT);
+  const groundVar = new Uint8Array(MW * MHT);
   const trees = [];
-  const treeGrid = new Array(MW * MH).fill(null);
-  const legacySolid = new Uint8Array(MW * MH);      // o `solid` do mundo ANTIGO logo depois de gerado (antes dos recintos de hoje): o sorteio dos obstáculos antigos tem de ver o mesmo
-  const legacyTree = new Uint8Array(MW * MH);      // 1 = aqui o mapa ANTIGO tinha árvore (mesmo as que o mapa novo afinou): o gerador de obstáculos do mapa antigo precisa pular as mesmas células, para sortear igual
+  const treeGrid = new Array(MW * MHT).fill(null);
+  const legacySolid = new Uint8Array(MW * MHT);      // o `solid` do mundo ANTIGO logo depois de gerado (antes dos recintos de hoje): o sorteio dos obstáculos antigos tem de ver o mesmo
+  const legacyTree = new Uint8Array(MW * MHT);      // 1 = aqui o mapa ANTIGO tinha árvore (mesmo as que o mapa novo afinou): o gerador de obstáculos do mapa antigo precisa pular as mesmas células, para sortear igual
   let obs = [];
-  const obsGrid = new Array(MW * MH).fill(null);
-  let groundCanvas = null, tilledTile = null, wetTile = null;
+  const obsGrid = new Array(MW * MHT).fill(null);
+  let groundCanvas = null, groundN = null, groundS = null, tilledTile = null, wetTile = null;      // chão: a fazenda (groundCanvas) e as duas matas (groundN/groundS, tiras separadas: um canvas único passaria do limite do Safari)
   let canvas, g, W = 0, H = 0, zoom = 1, dpr = 1;
   const cam = { x: 0, y: 0 };
   const keys = {};
@@ -218,7 +221,7 @@
     const mark = (rect) => { for (let y = rect.y; y < rect.y + rect.h; y++) for (let x = rect.x; x < rect.x + rect.w; x++) solid[idx(x, y)] = 1; };
     [HOUSE, STALL, SIGN, BIN, WELL, COOP].forEach(mark);
     Animals.markSolidLegacy(solid, MW);      // só o curral ANTIGO: o gerador do mundo antigo tem de enxergar o que enxergava (mapa-golden)
-    const plant = (x, y, tv) => { const i = idx(x, y); if (felled.has(x + ',' + y)) return; solid[i] = 1; const tr = { x, y, v: tv, border: x === 0 || y === 0 || x === MW - 1 || y === MH - 1, hp: 5 }; trees.push(tr); treeGrid[i] = tr; };
+    const plant = (x, y, tv) => { const i = idx(x, y); if (felled.has(x + ',' + y)) return; solid[i] = 1; const tr = { x, y, v: tv, border: Floresta.isBorder(x, y), hp: 5 }; trees.push(tr); treeGrid[i] = tr; };
     // CAMADA 1 — o mapa ANTIGO (46 × 34), exatamente como era: mesma ordem, mesmos sorteios (cada célula consome o gerador igual, mesmo as que depois são descartadas), para que as árvores e o
     // mato do mapa antigo (e as `felled` de um save) continuem valendo. tests: cenário `mapa-golden` × tests/fixtures/mapa_golden_46x34.json.
     for (let y = 0; y < LEGACY_MH; y++) for (let x = 0; x < LEGACY_MW; x++) {
@@ -271,12 +274,19 @@
     // CAMADA 3 — os recintos de HOJE (curral ampliado, pasto, coelheira) e o corredor entre eles: sem árvores; as cercas e decorações ANTIGAS saem e as novas entram (Fase 4 do plano das ovelhas)
     Animals.relayout(solid, MW);
     for (let k = trees.length - 1; k >= 0; k--) { const t = trees[k]; if (!t.border && Animals.keepClear(t.x, t.y)) { solid[idx(t.x, t.y)] = 0; treeGrid[idx(t.x, t.y)] = null; trees.splice(k, 1); } }
+    // CAMADA 4 — as MATAS (floresta.js): a norte, acima da casa, e a sul, abaixo do fundo; as trilhas atravessam a faixa de árvores da fazenda (as árvores velhas delas saem) e as palmeiras ACURI
+    // (solidas, protegidas do machado, com cachos de fruto para os bichos da mata) ficam ao redor das clareiras. Tudo determinístico: a mesma mata em todo jogo; só as árvores derrubadas (`felled`) mudam.
+    const FL = Floresta.layout();
+    for (const [x, y] of FL.seamClear) { const i = idx(x, y), t = treeGrid[i]; if (t) { trees.splice(trees.indexOf(t), 1); treeGrid[i] = null; solid[i] = 0; } }
+    for (const [x, y, v] of FL.trees) plant(x, y, v);
+    for (const [x, y, v] of FL.acuris) { const i = idx(x, y), tr = { x, y, v, border: false, acuri: true, hp: 1e9, fruits: 3 }; solid[i] = 1; trees.push(tr); treeGrid[i] = tr; }
     Animals.markSolid(solid, MW, S);      // (inclui o que o jogador já comprou para o pasto e a coelheira)
     trees.sort((a, b) => a.y - b.y);
     // variação do chão
     const r2 = Art.mulberry32(99);
     const gv = q => q < .5 ? 0 : q < .66 ? 1 : q < .82 ? 2 : q < .93 ? 3 : 4, r3 = Art.mulberry32(4712);
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) groundVar[idx(x, y)] = gv(isLegacyCell(x, y) ? r2() : r3());      // a variação do chão antigo continua a mesma
+    const r4 = Art.mulberry32(4713); for (let y = MINY; y < MHS; y++) if (Floresta.inWild(0, y)) for (let x = 0; x < MW; x++) groundVar[idx(x, y)] = gv(r4());      // o chão das matas
   }
 
   /* Obstáculos (pedras, tocos, árvores frutíferas selvagens, mato). O mapa ANTIGO (x 2..43, y 6..31) é gerado exatamente como era (mesmo gerador, mesma ordem); o terreno NOVO tem gerador
@@ -302,7 +312,7 @@
     if (x >= 5 && x <= 12 && y <= 7) return;
     if (inRect({ x: COOP.x - 1, y: COOP.y - 1, w: 4, h: 5 }, x, y)) return;
     if (isLegacyCell(x, y) ? Animals.inLegacyArea(x, y, 2) : Animals.inAnyPen(x, y, 2)) return;      // (o mapa antigo sorteia como antes; o terreno novo já conta os recintos novos)
-    if (inRect(dockZone, x, y)) return;
+    if (inRect(dockZone, x, y) || Floresta.inTrail(x, y)) return;
     const q = r();
     if (q < .03) list.push(['rock', x, y, Math.floor(r() * 2), 3]);
     else if (q < .045) list.push(['stump', x, y, 0, 4]);
@@ -324,6 +334,38 @@
   }
   const obsAt = (x, y) => inb(x, y) ? obsGrid[idx(x, y)] : null;
   const blocked = (x, y) => !inb(x, y) || solid[idx(x, y)] || obsGrid[idx(x, y)] !== null;
+
+  /* O chão das MATAS: tiras 64 × 14 tiles (uma por mata). Grama escura e úmida com serrapilheira, samambaias e cogumelos; trilhas de terra; clareiras claras e floridas, com a borda esfumada. */
+  function buildWildGround() {
+    const names = ['tile_grassC', 'tile_grassA', 'tile_grassD', 'tile_grassB', 'tile_grassC'], FW = TS + 40;
+    const feather = Art.mk(FW, FW, f => { const m = f.createRadialGradient(FW / 2, FW / 2, 8, FW / 2, FW / 2, FW / 2); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(.62, 'rgba(0,0,0,.8)'); m.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = m; f.fillRect(0, 0, FW, FW); });
+    const tmp = Art.mk(FW, FW, () => { }), tg = tmp.getContext('2d');
+    const patchOn = (c, r, img, x, y, a) => { tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, FW, FW); tg.save(); tg.translate(FW / 2, FW / 2); tg.rotate(Math.floor(r() * 4) * Math.PI / 2); tg.drawImage(img, -FW / 2, -FW / 2, FW, FW); tg.restore(); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(feather, 0, 0); c.globalAlpha = a; c.drawImage(tmp, x - 20, y - 20); c.globalAlpha = 1; };
+    const trails = (c, r, ty0, ty1) => { for (const t of Floresta.TRAILS) for (let y = t.y - .5; y < t.y + t.h + .5; y += .5) for (let x = t.x - .5; x < t.x + t.w + .5; x += .5) { if (y < ty0 || y >= ty1) continue; patchOn(c, r, IMGS[((x * 2 | 0) + (y * 2 | 0)) % 7 === 0 ? 'tile_loose' : 'tile_bare'], x * TS, (y - ty0) * TS, .92); } };      // trilhas de terra batida
+    const strip = (ty0, ty1, seed) => Art.mk(MW * TS, (ty1 - ty0) * TS, c => {
+      const r = Art.mulberry32(seed), Y = y => (y - ty0) * TS;
+      for (let y = ty0; y < ty1; y++) for (let x = 0; x < MW; x++) {
+        c.save(); c.translate(x * TS + TS / 2, Y(y) + TS / 2); c.rotate(Math.floor(r() * 4) * Math.PI / 2); c.drawImage(IMGS[names[groundVar[idx(x, y)]]], -TS / 2 - .5, -TS / 2 - .5, TS + 1, TS + 1); c.restore();
+      }
+      const patch = (img, x, y, a) => patchOn(c, r, img, x, y, a);
+      for (let y = ty0; y < ty1; y++) for (let x = 0; x < MW; x++) { c.fillStyle = 'rgba(6,36,14,.34)'; c.fillRect(x * TS, Y(y), TS, TS); }                       // sombra da copa: o chão da mata é mais escuro
+      for (let i = 0; i < 70; i++) { const x = r() * MW * TS, y = r() * (ty1 - ty0) * TS, rad = 50 + r() * 90, gr = c.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(${r() < .5 ? '4,26,8' : '120,150,60'},${.16 + r() * .08})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+      const inZone = (x, y) => y >= ty0 && y < ty1;
+      for (const cl of Floresta.CLEARINGS) if (cl.y >= ty0 && cl.y < ty1) for (let y = cl.y - 1; y < cl.y + cl.h + 1; y += .5) for (let x = cl.x - 1; x < cl.x + cl.w + 1; x += .5) { if (!inZone(x, y)) continue; patch(IMGS[names[1 + ((x * 2 + y * 2) & 1) * 2]], x * TS, Y(y), .9); }      // clareira: grama clara
+      trails(c, r, ty0, ty1);
+      const kindOf = (x, y) => Floresta.kindAt(x, y);
+      for (let y = ty0; y < ty1; y++) for (let x = 0; x < MW; x++) {                                                                                       // detalhes do chão
+        const k = kindOf(x, y), px = x * TS, py = Y(y);
+        if (k === 'mata') {
+          for (let i = 0; i < 4; i++) { c.fillStyle = ['rgba(150,96,36,.40)', 'rgba(190,130,40,.34)', 'rgba(90,60,24,.40)'][i % 3]; c.beginPath(); c.ellipse(px + r() * TS, py + r() * TS, 2 + r() * 2.5, 1.2 + r() * 1.4, r() * 3, 0, 7); c.fill(); }      // folhas secas
+          if (r() < .2) { const fx = px + 8 + r() * 48, fy = py + 22 + r() * 36; c.strokeStyle = r() < .5 ? '#2f7a2c' : '#3f9a38'; c.lineWidth = 2; for (let j = -3; j <= 3; j++) { c.beginPath(); c.moveTo(fx, fy); c.quadraticCurveTo(fx + j * 5, fy - 12, fx + j * 8, fy - 14 + Math.abs(j) * 3); c.stroke(); } }      // samambaia
+          if (r() < .035) { const mx = px + 10 + r() * 44, my = py + 20 + r() * 34; c.fillStyle = '#e8dcc0'; c.fillRect(mx - 1, my, 2.4, 5); c.fillStyle = r() < .5 ? '#c8402a' : '#d8a040'; c.beginPath(); c.ellipse(mx, my, 5, 3.4, 0, Math.PI, 0); c.fill(); }      // cogumelo
+        } else if (k === 'clareira' && r() < .22) { const fx = px + 8 + r() * 48, fy = py + 10 + r() * 44; c.fillStyle = ['#f6f1c8', '#f2a0c0', '#ffd860', '#ffffff'][Math.floor(r() * 4)]; c.beginPath(); c.arc(fx, fy, 2.2, 0, 7); c.fill(); c.fillStyle = '#e0b030'; c.fillRect(fx - .5, fy - .5, 1.2, 1.2); }      // florzinhas
+      }
+    });
+    groundN = strip(MINY, 0, 6161); groundS = strip(MH, MHS, 6162);
+    trails(groundCanvas.getContext('2d'), Art.mulberry32(6163), 0, MH);      // o trecho das trilhas que cruza a faixa de árvores da fazenda (y 0..4 e 44..48)
+  }
 
   function buildGround() {
     const r = Art.mulberry32(4242);
@@ -412,6 +454,7 @@
         c.fillStyle = gr; c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
       }
     });
+    buildWildGround();
     // tiles de solo arado / molhado
     tilledTile = Art.mk(TS, TS, c => {
       c.drawImage(IMGS['tile_loose'], 0, 0, TS, TS);
@@ -787,7 +830,7 @@
   function sanitizeState(st) {
     const dflt = newState(), K = SaveManager.kit(), { bad, isObj, has, Pint, Pnum, clampInt, objOf, pairs } = K;      // ferramentas genéricas no save.js; as REGRAS abaixo são do jogo
     const tilePair = e => Number.isInteger(e[0]) && Number.isInteger(e[1]) && inb(e[0], e[1]);
-    const posPair = e => Number.isFinite(e[0]) && Number.isFinite(e[1]) && e[0] >= 0 && e[1] >= 0 && e[0] <= MW * TS && e[1] <= MH * TS;
+    const posPair = e => Number.isFinite(e[0]) && Number.isFinite(e[1]) && e[0] >= 0 && e[1] >= MINY * TS && e[0] <= MW * TS && e[1] <= MHS * TS;
 
     Pint(st, 'day', 1, 1e6, 1); Pnum(st, 'gold', 0, 1e12, 100); Pnum(st, 'earned', 0, 1e12, 0); Pnum(st, 'min', DAY_START, DAY_END, DAY_START); Pnum(st, 'energy', 0, 100, 100);
     st.up = objOf(st.up, ['basket', 'can', 'boots', 'rod', 'reel'], dflt.up);
@@ -813,7 +856,7 @@
     st.milked = Array.isArray(st.milked) ? st.milked.slice(0, 16).map(v => !!v) : (bad(), []);
     st.meatDone = Array.isArray(st.meatDone) ? st.meatDone.slice(0, 16).map(v => v == null ? 0 : Number.isFinite(v) ? clampInt(v, 0, 0, 2) : (bad(), 0)) : (bad(), []);
     st.digs = pairs(st.digs, 8, tilePair); st.truffleList = pairs(st.truffleList, 16, posPair); st.eggList = pairs(st.eggList, 64, posPair);
-    st.felled = pairs(st.felled, MW * MH, tilePair);
+    st.felled = pairs(st.felled, MW * MHT, tilePair);
     // chão: só 0 (nada), 1 (arado), 2 (molhado)
     let soilBad = false; st.soil = st.soil.map(v => (v === 0 || v === 1 || v === 2) ? v : (soilBad = true, 0)); if (soilBad) bad();
     // plantas: só espécies conhecidas, em tiles do mapa, com idade numérica (pt/pk da animação saem aqui)
@@ -1045,6 +1088,7 @@
 
   // Luvas: frutas das árvores e leite das vacas (as plantas da horta seguem em toolCheck)
   function luvasCheck(tx, ty, ob) {
+    { const ac = treeGrid[idx(tx, ty)]; if (ac && ac.acuri) return { ok: false, msg: 'Os frutos da acuri são dos bichos da mata.' }; }
     if (ob && ob.type === 'ftree') {
       const sp = TREE_SP[TREE_KEYS[ob.v]], st = treeStage(ob);
       if (st < 2) return { ok: false, msg: sp.name + ' ainda é uma muda (' + Math.min(ob.age, TREE_ADULT) + '/' + TREE_ADULT + ' dias)' };
@@ -1062,6 +1106,7 @@
     const id = TOOLS[S.tool].id, i = idx(tx, ty), ob = obsAt(tx, ty), c = cropAt(tx, ty);
     switch (id) {
       case 'forcado':
+        if (Floresta.inWild(tx, ty) && !ob && !treeGrid[i]) return { ok: false, msg: 'A mata é selvagem: o solo aqui não se ara.' };
         if (ob) return ob.type === 'bush' ? { ok: true, k: 'weed' } : { ok: false, msg: ob.type === 'ftree' ? 'Use o machado (6)' : 'Use a picareta (5)' };
         if (treeGrid[i]) return { ok: false, msg: 'Use o machado (6)' };
         if (solid[i] || isPath(tx, ty)) return { ok: false };
@@ -1087,6 +1132,7 @@
         return { ok: false };
       case 'machado':
         if (ob && ob.type === 'ftree') return { ok: true, k: 'chop' };
+        if (treeGrid[i] && treeGrid[i].acuri) return { ok: false, msg: 'A palmeira acuri alimenta os bichos da mata: deixe-a em pé.' };
         if (treeGrid[i]) return { ok: true, k: 'chop' };
         if (ob && (ob.type === 'rock' || ob.type === 'stump')) return { ok: false, msg: 'Use a picareta (5)' };
         return { ok: false };
@@ -1582,14 +1628,16 @@
     { n: 'Casa', e: '🏠', x: HOUSE.x + HOUSE.w / 2, y: HOUSE.y + HOUSE.h - .5 }, { n: 'Empório', e: '🛒', x: STALL.x + STALL.w / 2, y: STALL.y + 1 },
     { n: 'Caixa de vendas', e: '📦', x: BIN.x + BIN.w / 2, y: BIN.y + .5 }, { n: 'Poço', e: '💧', x: WELL.x + WELL.w / 2, y: WELL.y + 1 },
     { n: 'Galinheiro', e: '🐔', x: COOP.x + COOP.w / 2, y: COOP.y + 1 }, { n: 'Lago', e: '🎣', x: POND.cx, y: POND.cy },
+    ...Floresta.CLEARINGS.map(c => ({ n: 'Clareira ' + (c.habitat === 'onca' ? 'da onça' : 'dos queixadas') + ' (' + c.zone + ')', e: c.habitat === 'onca' ? '🐆' : '🐗', x: c.x + c.w / 2, y: c.y + c.h / 2 })),
     ...Animals.PEN_LIST.map(p => ({ n: p.name, e: { curral: '🐄', pasto: '🐑', coelheira: '🐇' }[p.id] || '🐾', x: (p.in.x0 + p.in.x1 + 1) / 2, y: (p.in.y0 + p.in.y1 + 1) / 2 })),
   ];
-  const MAP_COL = { grass: '#6e9f47', water: '#4a90c8', tree: '#2c5a28', rock: '#8c8c8c', stump: '#7a5a3a', ftree: '#3f7d35', bush: '#58893a', build: '#9a6a3a', path: '#cda56e', till: '#7a5230', wet: '#4a3020', fence: '#b98350', pen: '#c9b87a' };
+  const MAP_COL = { acuri: '#d98a2a', mata: '#4f7d3a', clareira: '#9cc060', trilha: '#b98a52', grass: '#6e9f47', water: '#4a90c8', tree: '#2c5a28', rock: '#8c8c8c', stump: '#7a5a3a', ftree: '#3f7d35', bush: '#58893a', build: '#9a6a3a', path: '#cda56e', till: '#7a5230', wet: '#4a3020', fence: '#b98350', pen: '#c9b87a' };
   function mapTileColor(x, y) {
     if (isWater(x, y)) return MAP_COL.water;
     if (isPath(x, y)) return MAP_COL.path;
     const s = S.soil[idx(x, y)]; if (s) return s === 2 ? MAP_COL.wet : MAP_COL.till;
-    if (treeGrid[idx(x, y)]) return MAP_COL.tree;
+    if (treeGrid[idx(x, y)]) return treeGrid[idx(x, y)].acuri ? MAP_COL.acuri : MAP_COL.tree;
+    if (Floresta.inWild(x, y)) { const k = Floresta.kindAt(x, y); return k === 'trilha' ? MAP_COL.trilha : k === 'clareira' ? MAP_COL.clareira : MAP_COL.mata; }
     const o = obsAt(x, y); if (o) return MAP_COL[o.type] || MAP_COL.bush;
     if (Animals.isFence(x, y)) return MAP_COL.fence;
     if (solid[idx(x, y)]) return MAP_COL.build;
@@ -1599,19 +1647,19 @@
   let mapZ = 8, mapT = 0;
   function drawMap() {
     const cv = $('mapCv'); if (!cv) return; const c = cv.getContext('2d'), Z = mapZ;
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { c.fillStyle = mapTileColor(x, y); c.fillRect(x * Z, y * Z, Z, Z); }
-    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.strokeRect(cam.x / TS * Z, cam.y / TS * Z, W / zoom / TS * Z, H / zoom / TS * Z);      // o que a tela mostra
+    for (let y = MINY; y < MHS; y++) for (let x = 0; x < MW; x++) { c.fillStyle = mapTileColor(x, y); c.fillRect(x * Z, (y - MINY) * Z, Z, Z); }
+    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.strokeRect(cam.x / TS * Z, (cam.y / TS - MINY) * Z, W / zoom / TS * Z, H / zoom / TS * Z);      // o que a tela mostra
     c.font = Math.max(12, Z * 1.8) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (const l of LANDMARKS()) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(l.x * Z, l.y * Z, Z * 1.25, 0, 6.3); c.fill(); c.fillStyle = '#fff'; c.fillText(l.e, l.x * Z, l.y * Z + 1); }
-    const px = P.x / TS * Z, py = P.y / TS * Z, pulse = 1 + .25 * Math.sin(mapT * 6);
+    for (const l of LANDMARKS()) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(l.x * Z, (l.y - MINY) * Z, Z * 1.25, 0, 6.3); c.fill(); c.fillStyle = '#fff'; c.fillText(l.e, l.x * Z, (l.y - MINY) * Z + 1); }
+    const px = P.x / TS * Z, py = (P.y / TS - MINY) * Z, pulse = 1 + .25 * Math.sin(mapT * 6);
     c.fillStyle = '#fff'; c.beginPath(); c.arc(px, py, Z * .9 * pulse, 0, 6.3); c.fill(); c.fillStyle = '#e03030'; c.beginPath(); c.arc(px, py, Z * .55 * pulse, 0, 6.3); c.fill();
   }
   function openMap() {
     currentModal = 'map';
-    mapZ = Math.max(4, Math.min(12, Math.floor(Math.min((innerWidth - 80) / MW, (innerHeight - 250) / MH))));
+    mapZ = Math.max(4, Math.min(12, Math.floor(Math.min((innerWidth - 80) / MW, (innerHeight - 250) / MHT))));
     const names = LANDMARKS().map(l => l.e + ' ' + l.n).join(' &nbsp;·&nbsp; ');
-    setModal(`<h2>🗺 Mapa da fazenda</h2><canvas id="mapCv" width="${MW * mapZ}" height="${MH * mapZ}" style="display:block;margin:6px auto;max-width:100%;border:3px solid var(--wood-d);border-radius:6px;image-rendering:pixelated"></canvas>
-      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles</p>
+    setModal(`<h2>🗺 Mapa da fazenda</h2><canvas id="mapCv" width="${MW * mapZ}" height="${MHT * mapZ}" style="display:block;margin:6px auto;max-width:100%;border:3px solid var(--wood-d);border-radius:6px;image-rendering:pixelated"></canvas>
+      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles, mais a mata do norte (acima da casa) e a do sul (🌴 acuri)</p>
       <div class="modalBtns"><button class="mb" data-a="close">Fechar (G ou Esc)</button></div>`);
     mapT = 0; drawMap();
   }
@@ -2079,9 +2127,9 @@
     } else rain.length = 0;
     // câmera
     const vw = W / zoom, vh = H / zoom;
-    const tx = clamp(P.x - vw / 2, 0, Math.max(0, MW * TS - vw)), ty = clamp(P.y - 40 - vh / 2, 0, Math.max(0, MH * TS - vh));
+    const tx = clamp(P.x - vw / 2, 0, Math.max(0, MW * TS - vw)), ty = clamp(P.y - 40 - vh / 2, MINY * TS, Math.max(MINY * TS, MHS * TS - vh));
     if (MW * TS < vw) cam.x = (MW * TS - vw) / 2; else cam.x = lerp(cam.x, tx, Math.min(1, dt * 8));
-    if (MH * TS < vh) cam.y = (MH * TS - vh) / 2; else cam.y = lerp(cam.y, ty, Math.min(1, dt * 8));
+    if (MHT * TS < vh) cam.y = MINY * TS + (MHT * TS - vh) / 2; else cam.y = lerp(cam.y, ty, Math.min(1, dt * 8));
     for (const o of obs) if (o.shake > 0) o.shake -= dt;
     for (const t of trees) if (t.shake > 0) t.shake -= dt;
     if (shakeT > 0) shakeT -= dt;
@@ -2113,13 +2161,13 @@
   }
   function initAmbient() {
     clouds = []; butterflies = []; birds = []; flies = []; splashes = [];
-    for (let i = 0; i < 6; i++) clouds.push({ x: rnd(0, MW * TS), y: rnd(0, MH * TS), v: i % 2, s: rnd(1.3, 2.3), sp: rnd(9, 20) });
+    for (let i = 0; i < 6; i++) clouds.push({ x: rnd(0, MW * TS), y: rnd(MINY * TS, MHS * TS), v: i % 2, s: rnd(1.3, 2.3), sp: rnd(9, 20) });
   }
   const BF_COLS = ['#ffb347', '#7fc8ff', '#ff9ad5', '#ffe66d', '#c9a0ff'];
 
   function updateAmbient(dt) {
     const vw = W / zoom, vh = H / zoom, dayOK = S.min < 18 * 60 && !S.rain, nn = nightness();
-    for (const c of clouds) { c.x += c.sp * dt; if (c.x > MW * TS + 100) { c.x = -360 * c.s; c.y = rnd(0, MH * TS); } }
+    for (const c of clouds) { c.x += c.sp * dt; if (c.x > MW * TS + 100) { c.x = -360 * c.s; c.y = rnd(MINY * TS, MHS * TS); } }
     // borboletas
     if (dayOK && butterflies.length < 6 && Math.random() < dt * 1.5)
       butterflies.push({ x: cam.x + rnd(0, vw), y: cam.y + rnd(0, vh), a: rnd(0, 6.28), sp: rnd(26, 46), t: rnd(0, 9), col: pick(BF_COLS), al: 0 });
@@ -2369,11 +2417,13 @@
     const shk = shakeT > 0 ? shakeT * 22 : 0;
     g.save(); g.translate(-Math.round(cam.x) + (shk ? rnd(-shk, shk) : 0), -Math.round(cam.y) + (shk ? rnd(-shk, shk) : 0));
     const vw = W / zoom, vh = H / zoom;
-    const x0 = Math.max(0, Math.floor(cam.x / TS) - 1), y0 = Math.max(0, Math.floor(cam.y / TS) - 1);
-    const x1 = Math.min(MW - 1, Math.ceil((cam.x + vw) / TS) + 1), y1 = Math.min(MH - 1, Math.ceil((cam.y + vh) / TS) + 1);
+    const x0 = Math.max(0, Math.floor(cam.x / TS) - 1), y0 = Math.max(MINY, Math.floor(cam.y / TS) - 1);
+    const x1 = Math.min(MW - 1, Math.ceil((cam.x + vw) / TS) + 1), y1 = Math.min(MHS - 1, Math.ceil((cam.y + vh) / TS) + 1);
     // chão
     const sx = x0 * TS, sy = y0 * TS, sw = (x1 - x0 + 1) * TS, sh = (y1 - y0 + 1) * TS;
-    g.drawImage(groundCanvas, sx, sy, sw, sh, sx, sy, sw, sh);
+    for (const [cv, t0, t1] of [[groundN, MINY, 0], [groundCanvas, 0, MH], [groundS, MH, MHS]]) {      // a fazenda e as duas matas (tiras separadas)
+      const a = Math.max(y0, t0), b = Math.min(y1 + 1, t1); if (b > a) g.drawImage(cv, sx, (a - t0) * TS, sw, (b - a) * TS, sx, a * TS, sw, (b - a) * TS);
+    }
     drawSoilLayer(x0, y0, x1, y1);
     drawPond(); drawDock();
     { // sombras de nuvens
@@ -2391,8 +2441,8 @@
     const list = [];
     drawBuildings(list, x0, y0, x1, y1);
     for (const t of trees) {
-      if (t.x < x0 - 1 || t.x > x1 + 1 || t.y < y0 - 2 || t.y > y1 + 3) continue;
-      list.push({ y: (t.y + 1) * TS - 8, d: () => { g.save(); g.translate(t.x * TS + 32 + (t.shake > 0 ? Math.sin(t.shake * 80) * 3 : 0), (t.y + 1) * TS + 4); g.rotate(Math.sin(time * .9 + t.x * .7 + t.y * .3) * .011 * windAmt()); g.drawImage(Art.trees[t.v], -64, -176); g.restore(); } });
+      if (t.x < x0 - 1 || t.x > x1 + 1 || t.y < y0 - (t.acuri ? 4 : 2) || t.y > y1 + 3) continue;
+      list.push({ y: (t.y + 1) * TS - 8, d: () => { const im = t.acuri ? Art.acuri[t.v] : Art.trees[t.v]; g.save(); g.translate(t.x * TS + 32 + (t.shake > 0 ? Math.sin(t.shake * 80) * 3 : 0), (t.y + 1) * TS + 4); g.rotate(Math.sin(time * .9 + t.x * .7 + t.y * .3) * (t.acuri ? .016 : .011) * windAmt()); g.drawImage(im, -im.width / 2, -im.height); g.restore(); } });
     }
     for (const o of obs) {
       if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1 + 1) continue;
@@ -2626,7 +2676,7 @@
     if (S.world < 3) { for (const o of genNewLandObstacles()) if (!obsAt(o[1], o[2])) addObs(o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7]); }      // save do mapa antigo: povoa o terreno novo (uma vez)
     S.world = 3;
     // limpar obstáculos sobre solo/ cultivo inválido
-    for (const o of [...obs]) if (solid[idx(o.x, o.y)] || (o.type === 'ftree' ? Animals.inAnyPen(o.x, o.y, 0) : Animals.keepClear(o.x, o.y)) || (o.type === 'bush' && inRect(COOP, o.x, o.y))) removeObs(o);      // (frutíferas só saem de DENTRO dos recintos: uma que o jogador plantou ao lado fica)   // (também limpa mato que saves antigos deixaram no curral)
+    for (const o of [...obs]) if (solid[idx(o.x, o.y)] || Floresta.inTrail(o.x, o.y) || (o.type === 'ftree' ? Animals.inAnyPen(o.x, o.y, 0) : Animals.keepClear(o.x, o.y)) || (o.type === 'bush' && inRect(COOP, o.x, o.y))) removeObs(o);      // (frutíferas só saem de DENTRO dos recintos: uma que o jogador plantou ao lado fica)   // (também limpa mato que saves antigos deixaram no curral)
     buildGround();
     spawnChickens();
     Animals.bind({ P, blocked, isWater, boxBlocked, shadow: Art.shadow, Snd, heart, takeTruffle, time: () => time, MW, MH, icons: ICONS_CANVAS,
@@ -2635,7 +2685,7 @@
     eggs = (S.eggList || []).map(e => ({ x: e[0], y: e[1] }));
     P.x = S.px; P.y = S.py; P.dir = S.dir || 0;
     if (boxBlocked(P.x, P.y)) { P.x = SPAWN.x; P.y = SPAWN.y; }
-    cam.x = clamp(P.x - W / zoom / 2, 0, Math.max(0, MW * TS - W / zoom)); cam.y = clamp(P.y - 40 - H / zoom / 2, 0, Math.max(0, MH * TS - H / zoom));
+    cam.x = clamp(P.x - W / zoom / 2, 0, Math.max(0, MW * TS - W / zoom)); cam.y = clamp(P.y - 40 - H / zoom / 2, MINY * TS, Math.max(MINY * TS, MHS * TS - H / zoom));
     dispGold = S.gold; initAmbient();
     buildHotbar(); updateHud(true);
     Snd.startMusic(); Snd.setMood(S.rain ? 'rain' : 'day', S.rain);
@@ -2651,7 +2701,7 @@
       SaveManager.session.startNew(prev); save();
     }
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {

@@ -1085,26 +1085,83 @@
   };
 
   /* ---------- Fase 3 do plano das ovelhas: a fazenda dobrou de área (46 × 34 → 64 × 49) ---------- */
+  /* AS MATAS (floresta.js): uma ACIMA da casa (y -14..-1) e outra ABAIXO do fundo (y 49..62), com trilhas, clareiras para os bichos que virão (onça, queixada) e palmeiras ACURI (o fruto
+     alimenta o queixada). Tiles de y NEGATIVO; o chão arável e o save não mudam. O que se confere aqui é o MUNDO de verdade: tamanho, índices, árvores, acuris protegidas, a pé da casa
+     até as clareiras, machado (só nas árvores comuns), enxada recusada, desenho/câmera/mapa sem erro, e o save com árvore derrubada na mata e o jogador dentro dela. */
+  S_['floresta'] = {
+    seed() { T.reset(); },
+    async run() {
+      await bootReady(); const G = await startNew(0), S = G.S, FL = Floresta, key = (x, y) => x + ',' + y;
+      ok('mundo: fazenda 64 × 49 e linhas -14..62 (77): o save não ganha chão novo (S.soil continua 64 × 49)', G.MW === 64 && G.MH === 49 && G.MINY === -14 && G.MHS === 63 && G.MHT === 77 && S.soil.length === 64 * 49, [G.MH, G.MINY, G.MHS, G.MHT, S.soil.length].join('/'));
+      ok('inb: y de -14 a 62 está no mapa; -15 e 63 não; x fora não', G.inb(5, -14) && G.inb(5, 62) && !G.inb(5, -15) && !G.inb(5, 63) && !G.inb(-1, 0) && !G.inb(64, 0));
+      const seen = new Set(); let bad = 0; for (let y = G.MINY; y < G.MHS; y++) for (let x = 0; x < G.MW; x++) { const i = G.idx(x, y); if (i < 0 || i >= G.MW * G.MHT || seen.has(i)) bad++; seen.add(i); }
+      ok('idx: cada tile do mapa inteiro tem um índice próprio e dentro das tabelas; a fazenda mantém y*64+x', bad === 0 && G.idx(7, 3) === 3 * 64 + 7 && G.idx(63, 48) === 48 * 64 + 63 && seen.size === 64 * 77, bad);
+      const N = G.trees.filter(t => t.y < 0), Sul = G.trees.filter(t => t.y >= 49), AC = G.trees.filter(t => t.acuri);
+      ok('as duas matas têm árvores (mais de 350 em cada uma)', N.length > 350 && Sul.length > 350, N.length + ' / ' + Sul.length);
+      ok('acuris: ' + Floresta.ACURI_POS.length + ' palmeiras, solidas, cada uma com 3 cachos de fruto, sem estar na trilha', AC.length === Floresta.ACURI_POS.length && AC.every(t => G.treeGrid[G.idx(t.x, t.y)] === t && G.blocked(t.x, t.y) && t.fruits === 3 && !FL.inTrail(t.x, t.y)), AC.length);
+      ok('a moldura de fora é de árvores (x=0, x=63, y=-14, y=62) e não há árvore na trilha nem na clareira', G.blocked(0, -7) && G.blocked(63, 55) && G.blocked(30, -14) && G.blocked(30, 62) && FL.TRAILS.every(t => { for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) if (G.treeGrid[G.idx(x, y)]) return false; return true; }) && FL.CLEARINGS.every(c => { for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) if (G.treeGrid[G.idx(x, y)] && !G.treeGrid[G.idx(x, y)].acuri) return false; return true; }));
+      // a pé, no mundo de verdade (G.blocked): da frente da casa até TODA clareira, pelas trilhas
+      const reach = (sx, sy) => { const sn = new Set([key(sx, sy)]), q = [[sx, sy]]; while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!sn.has(key(nx, ny)) && !G.blocked(nx, ny)) { sn.add(key(nx, ny)); q.push([nx, ny]); } } } return sn; };
+      const r1 = reach(12, 6), noClear = FL.CLEARINGS.filter(c => { for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) if (!G.blocked(x, y) && !r1.has(key(x, y))) return true; return false; });
+      ok('a pé da frente da casa (12,6) dá para chegar em TODAS as clareiras (norte e sul), sem atravessar árvore, cerca, obstáculo nem recinto', noClear.length === 0, noClear.map(c => c.id).join(','));
+      ok('as 4 saídas da fazenda estão abertas (casa/leste ao norte, fundo ao sul)', [[12, 0], [13, 4], [52, 0], [53, 4], [24, 44], [25, 48], [56, 44], [57, 48]].every(([x, y]) => !G.blocked(x, y)));
+      // machado: a acuri é protegida; uma árvore comum da mata cai e a queda fica no save (com y NEGATIVO)
+      const ac = AC.find(t => t.x === 45 && t.y === -10), standAt = (tx, ty, dir) => { G.P.x = (tx + .5) * 64; G.P.y = (ty + .55) * 64; G.P.dir = dir; };
+      S.energy = 100; G.selectTool(5); const hp0 = ac.hp, w0 = S.wood; for (let k = 0; k < 4; k++) { standAt(45, -11, 0); G.useTool(45, -10); steps(G, 14); }
+      ok('o machado NÃO derruba a acuri (a palmeira continua em pé, sem madeira)', G.treeGrid[G.idx(45, -10)] === ac && ac.hp === hp0 && S.wood === w0, S.wood);
+      const lay = FL.layout().trees, tr = lay.find(([x, y]) => y < -2 && y > -7 && x > 20 && x < 38 && !G.blocked(x, y + 1) && G.treeGrid[G.idx(x, y)]) || lay.find(([x, y]) => y < 0 && y > -12 && !G.blocked(x, y + 1) && G.treeGrid[G.idx(x, y)]);
+      ok('achei uma árvore comum da mata para derrubar (com o tile de baixo livre)', !!tr, JSON.stringify(tr));
+      if (tr) {
+        for (let k = 0; k < 9 && G.treeGrid[G.idx(tr[0], tr[1])]; k++) { S.energy = 100; standAt(tr[0], tr[1] + 1, 1); G.useTool(tr[0], tr[1]); steps(G, 14); }
+        ok('derrubar na mata: a árvore some, vira toco e dá madeira; o tile (y negativo) entra em `felled`', !G.treeGrid[G.idx(tr[0], tr[1])] && S.wood > w0 && S.felled.some(f => f[0] === tr[0] && f[1] === tr[1]) && !!G.obs.find(o => o.type === 'stump' && o.x === tr[0] && o.y === tr[1]), JSON.stringify(S.felled) + ' madeira ' + S.wood);
+        G.save(); const saved = T.mainState(); ok('o save guarda a árvore derrubada da mata (y negativo) e o chão arável não cresceu', saved.felled.some(f => f[0] === tr[0] && f[1] === tr[1]) && saved.soil.length === 64 * 49);
+      }
+      // enxada na mata: recusada (selvagem), sem erro e sem escrever no chão
+      S.energy = 100; G.selectTool(0); standAt(25, -10, 0); const soil0 = JSON.stringify(S.soil.filter(v => v)); G.useTool(25, -9); steps(G, 14); G.useTool(25, -9); steps(G, 14);
+      ok('a enxada não ara a mata (clareira): o chão da fazenda segue igual', JSON.stringify(S.soil.filter(v => v)) === soil0 && S.soil.length === 64 * 49 && !window.__errs.length, window.__errs.join('|'));
+      // câmera e desenho: o jogador dentro das duas matas, de dia e de noite, com chuva e o mapa aberto
+      for (const [px, py, nome] of [[12.5, -3, 'trilha norte'], [30, -10, 'clareira da onça'], [50, -11, 'clareira dos queixadas'], [25.5, 52, 'trilha sul'], [53, 58, 'clareira sul']]) {
+        G.P.x = px * 64; G.P.y = py * 64; G.cam.y = (py - 5) * 64; steps(G, 25); if (nome === 'trilha sul') { S.min = 21 * 60; steps(G, 10); S.rain = true; steps(G, 10); S.rain = false; S.min = 9 * 60; }
+        ok('desenha a ' + nome + ' (câmera dentro da mata, sem erro)', (G.cam.y < 0) === (py < 0) && !window.__errs.length, Math.round(G.cam.y) + ' ' + window.__errs.join('|'));
+      }
+      G.openMap(); const cv = document.getElementById('mapCv'); ok('o mapa mostra a fazenda E as duas matas (77 linhas) e abre sem erro', !!cv && cv.height === 77 * (cv.width / 64) && !window.__errs.length, cv && cv.width + 'x' + cv.height); G.closeModal();
+      ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
+  /* A mata no SAVE: árvore derrubada na mata (y negativo e do sul) continua derrubada; felled inválido (fora do mapa) cai; o jogador salvo DENTRO da mata volta lá (não é jogado para a casa). */
+  S_['floresta-save'] = {
+    seed() {
+      T.reset(); const st = T.fixtureState('save_v1_atual'), L = Floresta.layout(), a = L.trees.find(t => t[1] === -3 && !Floresta.inTrail(t[0], t[1] + 1)), b = L.trees.find(t => t[1] === 55 && t[0] > 4 && t[0] < 20);
+      st.felled = [[a[0], a[1]], [b[0], b[1]], [5, -40], [5, 90], [3.5, -2]]; st.px = 30 * 64; st.py = -10 * 64; st.dir = 1; sessionStorage.setItem('__fa', JSON.stringify([a, b])); T.setMainState(st);
+    },
+    async run() {
+      await bootReady(); $('btnContinue').click(); const G = await gameReady(), S = G.S, [a, b] = JSON.parse(sessionStorage.getItem('__fa'));
+      ok('o jogador salvo na clareira da onça (y -10) volta para lá, não para a casa', Math.abs(G.P.x - 30 * 64) < 2 && Math.abs(G.P.y + 10 * 64) < 2, Math.round(G.P.x) + ',' + Math.round(G.P.y));
+      ok('as árvores derrubadas na mata norte e na sul continuam derrubadas (sem árvore ali)', !G.treeGrid[G.idx(a[0], a[1])] && !G.treeGrid[G.idx(b[0], b[1])], JSON.stringify([a, b]));
+      ok('felled inválido (fora do mapa, tile quebrado) caiu; as 2 válidas ficaram', S.felled.length === 2 && S.felled.every(f => G.inb(f[0], f[1])), JSON.stringify(S.felled));
+      steps(G, 30); ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
   S_['mapa-golden'] = {      // o mundo ANTIGO continua igual dentro do mapa novo (tests/fixtures/mapa_golden_46x34.json, gravado ANTES da mudança)
     seed() { T.reset(); },
     async run() {
       await bootReady(); const G = await startNew(0), gold = JSON.parse(F.mapa_golden_46x34), key = a => a.join(',');
       const OW = gold.MW, OH = gold.MH, MW = G.MW, MH = G.MH, edge = (x, y) => x === OW - 1 || y === OH - 1;
-      const kc = (x, y) => G.Animals.keepClear(x, y);      // Fase 4: os recintos (curral ampliado, pasto, coelheira) e o corredor foram LIMPOS de árvore/mato de propósito: ficam fora da comparação
+      const kc = (x, y) => G.Animals.keepClear(x, y) || Floresta.inTrail(x, y);      // Fase 4: os recintos (curral ampliado, pasto, coelheira) e o corredor foram LIMPOS de árvore/mato de propósito; as TRILHAS da mata (x 12–13 e 52–53, saindo da fazenda) também: ficam fora da comparação
       ok('o mapa tem 64 × 49 (o dobro da área) e o golden é 46 × 34', MW === 64 && MH === 49 && OW === 46 && OH === 34 && MW * MH >= 2 * OW * OH * .99, MW + 'x' + MH);
       const treeSet = new Set(G.trees.map(t => key([t.x, t.y, t.v])));
       // 1) região antiga fora da faixa de 3 tiles (x < 43 e y < 31): árvores IDÊNTICAS, nas duas direções
-      const goldInner = gold.trees.filter(t => t[0] < OW - 3 && t[1] < OH - 3 && !kc(t[0], t[1])), newInner = G.trees.filter(t => t.x < OW - 3 && t.y < OH - 3 && !kc(t.x, t.y));
+      const goldInner = gold.trees.filter(t => t[0] < OW - 3 && t[1] < OH - 3 && !kc(t[0], t[1])), newInner = G.trees.filter(t => t.x < OW - 3 && t.y >= 0 && t.y < OH - 3 && !kc(t.x, t.y));      // (y >= 0: a mata norte, acima da casa, é nova de propósito)
       ok('árvores do mapa antigo (fora da faixa leste/sul): as mesmas, nenhuma a mais, nenhuma a menos', goldInner.length === newInner.length && goldInner.every(t => treeSet.has(key(t.slice(0, 3)))), goldInner.length + ' / ' + newInner.length);
       // 2) a faixa: só sobram árvores que já existiam (afinou), e a antiga moldura (x=45, y=33) virou passagem
       const gset = new Set(gold.trees.map(t => key(t.slice(0, 3))));
-      const bandNew = G.trees.filter(t => t.x < OW && t.y < OH && (t.x >= OW - 3 || t.y >= OH - 3));
+      const bandNew = G.trees.filter(t => t.x < OW && t.y >= 0 && t.y < OH && (t.x >= OW - 3 || t.y >= OH - 3));
       ok('na faixa antiga só restam árvores que já existiam (nada de árvore nova no meio do caminho)', bandNew.every(t => gset.has(key([t.x, t.y, t.v]))), bandNew.length);
-      const goldEdge = gold.trees.filter(t => edge(t[0], t[1]) && t[0] !== 0 && t[1] !== 0), newEdge = G.trees.filter(t => t.x < OW && t.y < OH && edge(t.x, t.y) && t.x !== 0 && t.y !== 0);
+      const goldEdge = gold.trees.filter(t => edge(t[0], t[1]) && t[0] !== 0 && t[1] !== 0), newEdge = G.trees.filter(t => t.x < OW && t.y >= 0 && t.y < OH && edge(t.x, t.y) && t.x !== 0 && t.y !== 0);
       ok('a antiga moldura leste/sul virou passagem (sobram ≤ 40% das árvores)', goldEdge.length > 40 && newEdge.length <= goldEdge.length * .4, goldEdge.length + ' → ' + newEdge.length);
       let free = 0; for (let y = 16; y <= 30; y++) if (!G.blocked(45, y)) free++;
       ok('o corredor x=45 do curral para o leste tem passagem (≥ 8 de 15 tiles livres)', free >= 8, free);
-      ok('a moldura oeste e norte (x=0, y=0 e os cantos) continua inteira', gold.trees.filter(t => t[0] === 0 || t[1] === 0).every(t => treeSet.has(key(t.slice(0, 3)))));
+      ok('a moldura oeste e norte (x=0, y=0 e os cantos) continua inteira (menos as trilhas da mata)', gold.trees.filter(t => (t[0] === 0 || t[1] === 0) && !kc(t[0], t[1])).every(t => treeSet.has(key(t.slice(0, 3)))));
       // 3) obstáculos antigos: TODOS iguais (mesmo gerador, mesma ordem)
       const nobs = new Map(G.obs.map(o => [o.x + ',' + o.y, o])); let same = 0; const diff = [];
       const goldObs = gold.obs.filter(o => !kc(o[1], o[2]));
@@ -1114,7 +1171,7 @@
       let bad = 0; for (let y = 0; y < OH - 3; y++) for (let x = 0; x < OW - 3; x++) { if (kc(x, y)) continue; const c = G.blocked(x, y) ? '#' : '.'; if (c !== gold.blocked[y][x]) bad++; }
       ok('mapa de tiles bloqueados da região antiga (x < 43, y < 31, fora dos recintos) idêntico ao golden', bad === 0, bad + ' diferenças');
       // 5) terreno novo
-      ok('moldura nova (x=63 e y=48) inteira', [...Array(MH).keys()].every(y => G.blocked(MW - 1, y)) && [...Array(MW).keys()].every(x => G.blocked(x, MH - 1)));
+      ok('moldura nova (x=63) inteira e a linha do fundo (y=48) fechada, menos as 2 trilhas da mata sul', [...Array(MH).keys()].every(y => G.blocked(MW - 1, y)) && [...Array(MW).keys()].every(x => G.blocked(x, MH - 1) || Floresta.inTrail(x, MH - 1)));
       const newLand = G.obs.filter(o => o.x >= OW || o.y >= OH), newTrees = G.trees.filter(t => (t.x >= OW || t.y >= OH) && t.x < MW - 1 && t.y < MH - 1);
       ok('o terreno novo tem pedras, mato e árvores (não é um deserto)', newLand.length >= 30 && newTrees.length >= 60, newLand.length + ' obs / ' + newTrees.length + ' árvores');
       const R = [{ x: 45, y: 15, w: 18, h: 17 }, { x: 45, y: 32, w: 15, h: 12 }, { x: 5, y: 35, w: 14, h: 10 }];

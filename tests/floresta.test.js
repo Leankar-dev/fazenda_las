@@ -1,0 +1,62 @@
+'use strict';
+/* Testes UNITÁRIOS das matas (floresta.js), em Node puro, sem navegador:   node tests/floresta.test.js
+   O layout é determinístico e só DADOS: trilhas, clareiras, acuris e árvores. O desenho, a colisão e o machado são do game.js (cenário de navegador `floresta`). */
+const test = require('node:test'), assert = require('node:assert');
+const fs = require('fs'), path = require('path');
+const F = require('../floresta.js');
+
+const L = F.layout(), key = (x, y) => x + ',' + y;
+const trees = new Set(L.trees.map(t => key(t[0], t[1]))), acuris = new Set(L.acuris.map(a => key(a[0], a[1]))), seam = new Set(L.seamClear.map(c => key(c[0], c[1])));
+const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+
+test('as constantes batem com o game.js (fazenda 64 × 49; a mata cresce 14 linhas para cima e 14 para baixo)', () => {
+  const game = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8'), m = /LEGACY_MW = (\d+), LEGACY_MH = (\d+), MW = (\d+), MH = (\d+);/.exec(game); assert.ok(m);
+  assert.deepStrictEqual([F.MW, F.BASE_H], [+m[3], +m[4]]); assert.deepStrictEqual([F.NORTH, F.SOUTH, F.MINY, F.MAXY], [14, 14, -14, 62]);
+  assert.ok(/const NORTH = Floresta\.NORTH, SOUTH = Floresta\.SOUTH, MHS = MH \+ SOUTH, MHT = NORTH \+ MHS, MINY = -NORTH;/.test(game), 'o game.js deriva o mapa inteiro do Floresta');
+});
+test('o layout é determinístico (a mesma mata em todo jogo) e só mexe na mata e nas células das trilhas', () => {
+  const again = F.layout(); assert.deepStrictEqual(again, L);
+  for (const [x, y] of L.trees) assert.ok(F.inWild(x, y) && x >= 0 && x < F.MW && y >= F.MINY && y <= F.MAXY, 'árvore fora da mata: ' + x + ',' + y);
+  for (const [x, y] of L.seamClear) assert.ok(!F.inWild(x, y) && F.inTrail(x, y), 'a limpeza só vale para a trilha dentro da fazenda: ' + x + ',' + y);
+  assert.strictEqual(trees.size, L.trees.length, 'nenhuma árvore repetida');
+});
+test('a moldura externa do mapa inteiro é toda árvore; trilhas e clareiras nunca têm árvore comum', () => {
+  for (let y = F.MINY; y <= F.MAXY; y++) for (let x = 0; x < F.MW; x++) {
+    if (F.isBorder(x, y) && F.inWild(x, y)) assert.ok(trees.has(key(x, y)), 'moldura sem árvore: ' + x + ',' + y);
+    else if (F.inWild(x, y) && !F.isBorder(x, y) && (F.inTrail(x, y) || F.clearingAt(x, y))) assert.ok(!trees.has(key(x, y)), 'árvore na trilha/clareira: ' + x + ',' + y);
+  }
+});
+test('densidade da mata: ~60% dos tiles de mata têm árvore (nem deserto, nem parede maciça)', () => {
+  let n = 0, t = 0; for (let y = F.MINY + 1; y < F.MAXY; y++) for (let x = 1; x < F.MW - 1; x++) if (F.kindAt(x, y) === 'mata') { n++; if (trees.has(key(x, y)) || acuris.has(key(x, y))) t++; }
+  assert.ok(n > 1000 && t / n > .5 && t / n < .7, (t / n).toFixed(3) + ' de ' + n);
+});
+test('clareiras e trilhas cabem na sua mata, e as duas matas têm as suas (onça e queixada em cada uma)', () => {
+  for (const c of F.CLEARINGS) { const z = F.ZONES[c.zone]; assert.ok(c.x >= z.x && c.x + c.w <= z.x + z.w && c.y >= z.y && c.y + c.h <= z.y + z.h, c.id + ' cabe em ' + z.name); }
+  for (const z of ['norte', 'sul']) for (const h of ['onca', 'queixada']) assert.ok(F.CLEARINGS.some(c => c.zone === z && c.habitat === h), z + '/' + h);
+  for (const t of F.TRAILS) assert.ok(t.x >= 1 && t.x + t.w <= F.MW - 1 && t.y >= F.MINY + 1 && t.y + t.h <= F.MAXY, t.id + ' dentro do mapa');
+  assert.strictEqual(F.ZONES.norte.y + F.ZONES.norte.h, 0, 'a mata norte termina na linha 0 (a casa)'); assert.strictEqual(F.ZONES.sul.y, F.BASE_H, 'a mata sul começa depois da fazenda');
+});
+test('palmeiras ACURI: ≥ 8 em cada mata, ao redor das clareiras do queixada, fora de trilhas e fora da moldura; cada acuri é uma célula sem árvore comum', () => {
+  for (const z of ['norte', 'sul']) assert.ok(L.acuris.filter(a => F.zoneAt(a[0], a[1]) === z).length >= 8, 'acuris na mata ' + z);
+  for (const [x, y, v] of L.acuris) { assert.ok(F.inWild(x, y) && !F.isBorder(x, y) && !F.inTrail(x, y), 'acuri em lugar inválido: ' + x + ',' + y); assert.ok(v === 0 || v === 1); assert.ok(!trees.has(key(x, y))); }
+  assert.strictEqual(acuris.size, L.acuris.length, 'nenhuma acuri repetida');
+  for (const c of F.CLEARINGS.filter(c => c.habitat === 'queixada')) assert.ok(L.acuris.filter(([x, y]) => x >= c.x - 3 && x < c.x + c.w + 3 && y >= c.y - 3 && y < c.y + c.h + 3).length >= 5, 'acuris perto de ' + c.id);
+});
+test('ACESSÍVEL a pé: da fazenda dá para chegar em TODA clareira (busca em largura, sem atravessar árvore nem acuri; a fazenda só é aberta nas trilhas)', () => {
+  const free = (x, y) => {
+    if (x < 0 || x >= F.MW || y < F.MINY || y > F.MAXY) return false;
+    if (F.inWild(x, y)) return !trees.has(key(x, y)) && !acuris.has(key(x, y));
+    return seam.has(key(x, y)) || (y > 4 && y < 44);                       // a faixa de árvores da fazenda (y 0..4 e 44..48) só passa pelas trilhas
+  };
+  const bfs = (sx, sy) => { const seen = new Set([key(sx, sy)]), q = [[sx, sy]]; while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!seen.has(key(nx, ny)) && free(nx, ny)) { seen.add(key(nx, ny)); q.push([nx, ny]); } } } return seen; };
+  const fromNorth = bfs(12, 5), fromSouth = bfs(24, 43);
+  for (const c of F.CLEARINGS) { const reach = c.zone === 'norte' ? fromNorth : fromSouth; for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) if (!acuris.has(key(x, y))) assert.ok(reach.has(key(x, y)), c.id + ' inalcançável em ' + x + ',' + y); }
+  // as 4 saídas da fazenda existem de verdade (norte x 12–13 e 52–53 em y 0..4; sul x 24–25 e 56–57 em y 44..48)
+  for (const [x, y] of [[12, 0], [13, 4], [52, 0], [53, 4], [24, 44], [25, 48], [56, 44], [57, 48]]) assert.ok(seam.has(key(x, y)), 'saída ' + x + ',' + y);
+  assert.ok(fromNorth.has(key(52, 5)) && fromSouth.has(key(56, 43)), 'as duas trilhas de cada lado se encontram na fazenda');
+});
+test('kindAt/zoneAt: mata, trilha e clareira; a fazenda não é mata (continua arável)', () => {
+  assert.strictEqual(F.kindAt(8, 2), null); assert.strictEqual(F.kindAt(12, -3), 'trilha'); assert.strictEqual(F.kindAt(25, -11), 'clareira'); assert.strictEqual(F.kindAt(3, -5), 'mata'); assert.strictEqual(F.kindAt(50, 58), 'clareira');
+  assert.strictEqual(F.zoneAt(8, -1), 'norte'); assert.strictEqual(F.zoneAt(8, 49), 'sul'); assert.strictEqual(F.zoneAt(8, 48), null);
+  const c = F.CLEARINGS[0]; assert.ok(inRect(c, c.x, c.y) && !inRect(c, c.x + c.w, c.y));
+});

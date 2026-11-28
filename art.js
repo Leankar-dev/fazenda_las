@@ -365,6 +365,48 @@ const Art = (() => {
     });
   }
 
+  /* ---------------- ACURI (palmeira da mata) ----------------
+     Attalea phalerata: tronco liso, grosso e alto, coberto de restos das bainhas das folhas perto da copa; folhas pinadas enormes que arqueiam em todas as direções; sob a copa pende o CACHO
+     de frutos ovais marrom-alaranjados (o alimento dos queixadas). Duas variações (v 0 e 1: a 1 é mais alta). O desenho tem a base do tronco no centro da base da imagem; alguns frutos caídos no chão. */
+  function drawAcuri(v) {
+    return mk(176, 248, (g, W, H) => {
+      const r = mulberry32(900 + v * 13), cx = 88, base = H - 10, top = v === 0 ? 92 : 70, lean = v === 0 ? 6 : -7, crownX = cx + lean;
+      shadow(g, cx, base, 38, 10, .32);
+      // frutos caídos
+      for (const [dx, dy, a] of [[-26, 2, .5], [20, 4, -.4], [-8, 7, .2], [30, -1, .9], [-34, -2, -.7]]) { g.save(); g.translate(cx + dx, base + dy); g.rotate(a); ball(g, 0, 0, 5.2, '#d8933a', '#7a4418', .72); g.restore(); }
+      // tronco: coluna curva, mais grossa na base, com anéis e restos de bainhas perto da copa
+      const tg = g.createLinearGradient(cx - 9, 0, cx + 9, 0); tg.addColorStop(0, '#a98458'); tg.addColorStop(.55, '#7c5a36'); tg.addColorStop(1, '#4e3620');
+      g.fillStyle = tg; g.beginPath(); g.moveTo(cx - 12, base); g.quadraticCurveTo(cx - 8 + lean * .3, (base + top) / 2, crownX - 7, top + 6); g.lineTo(crownX + 7, top + 6); g.quadraticCurveTo(cx + 8 + lean * .3, (base + top) / 2, cx + 12, base); g.closePath(); g.fill();
+      g.fillStyle = '#6a4a2a'; g.beginPath(); g.moveTo(cx - 22, base + 2); g.quadraticCurveTo(cx - 12, base - 6, cx - 9, base - 22); g.lineTo(cx + 9, base - 22); g.quadraticCurveTo(cx + 12, base - 6, cx + 22, base + 2); g.closePath(); g.fill();      // base alargada
+      g.strokeStyle = 'rgba(40,24,10,.38)'; g.lineWidth = 1.4;
+      for (let y = base - 24; y > top + 22; y -= 9 + r() * 4) { const k = (base - y) / (base - top), x = cx + lean * k, w = 11 - 4 * k; g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x, y + 3, x + w, y); g.stroke(); }      // anéis
+      g.strokeStyle = 'rgba(30,18,6,.55)'; g.lineWidth = 2;
+      for (let i = 0; i < 16; i++) { const y = top + 8 + i * 4.4, k = (base - y) / (base - top), x = cx + lean * k + (r() - .5) * 12, d = i % 2 ? 1 : -1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + d * 7, y + 5); g.stroke(); }      // bainhas velhas junto da copa
+      // folhas de trás (mais escuras) e da frente: arqueiam para cima e para os lados, as de baixo pendem
+      const fronds = [];
+      for (let i = 0; i < 14; i++) { const a = -Math.PI + (i + .5) / 14 * Math.PI + (r() - .5) * .22; fronds.push({ a, len: 58 + r() * 26 - Math.abs(Math.cos(a)) * 0, front: i % 2 === 1, droop: (r() * .5 + .35) * (Math.abs(Math.cos(a)) > .7 ? 1 : .4) }); }
+      for (let i = 0; i < 5; i++) { const a = -Math.PI * .5 + (i - 2) * .32 + (r() - .5) * .1; fronds.push({ a, len: 44 + r() * 14, front: false, droop: .08, up: true }); }      // folhas novas, eretas
+      fronds.sort((p, q) => Number(p.front) - Number(q.front));
+      for (const f of fronds) {
+        const ex = crownX + Math.cos(f.a) * f.len, ey = top + Math.sin(f.a) * f.len * (f.up ? 1 : .62) + f.droop * f.len * .85, mx = crownX + Math.cos(f.a) * f.len * .55, my = top + Math.sin(f.a) * f.len * .78 - (f.up ? 0 : 10);
+        const dark = f.front ? '#2f8a2c' : '#1f5e22', lite = f.front ? '#7ac94a' : '#3f9a38';
+        g.strokeStyle = '#2a5a1e'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(crownX, top); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+        const N = 15;
+        for (let k = 1; k <= N; k++) {      // folíolos: pares de lâminas finas ao longo da nervura
+          const t = k / (N + 1), px = (1 - t) * (1 - t) * crownX + 2 * (1 - t) * t * mx + t * t * ex, py = (1 - t) * (1 - t) * top + 2 * (1 - t) * t * my + t * t * ey;
+          const tx = 2 * (1 - t) * (mx - crownX) + 2 * t * (ex - mx), ty = 2 * (1 - t) * (my - top) + 2 * t * (ey - my), ta = Math.atan2(ty, tx), l = (1 - t * .55) * 17;
+          for (const sgn of [-1, 1]) { const aa = ta + sgn * (.95 - t * .25); g.strokeStyle = (k + (sgn > 0 ? 1 : 0)) % 2 ? dark : lite; g.lineWidth = 2.1 - t * .8; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(aa) * l, py + Math.sin(aa) * l + t * 3); g.stroke(); }
+        }
+      }
+      // cacho de frutos sob a copa, com a haste (espata) marrom
+      const hx = crownX + 6, hy = top + 10;
+      g.strokeStyle = '#5a3c1c'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(hx - 2, hy - 4); g.quadraticCurveTo(hx + 12, hy + 8, hx + 9, hy + 22); g.stroke();
+      g.fillStyle = '#6e4a24'; g.beginPath(); g.ellipse(hx + 2, hy + 4, 7, 12, -.4, 0, TAU); g.fill();
+      for (let i = 0; i < 15; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 13, fx = hx + 9 + Math.cos(a) * d * .85, fy = hy + 22 + Math.sin(a) * d * 1.25; ball(g, fx, fy, 5.4 + r() * 1.4, '#f0b04a', '#9a5a20', 1.18); }
+      g.fillStyle = 'rgba(255,240,190,.45)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(hx + 4 + r() * 12, hy + 14 + r() * 18, 1.3, 0, TAU); g.fill(); }
+    });
+  }
+
   /* ---------------- ÁRVORES / PEDRAS / MATO ---------------- */
   function drawTree(v) {
     return mk(128, 176, (g, W, H) => {
@@ -578,10 +620,10 @@ const Art = (() => {
   const out = {
     TAU, mk, ball, leaf, shadow, mulberry32, crops, drawCan, drawChicken, drawEgg, icon,
     CW, CH, FRUIT_SP,
-    stall: null, sign: null, bin: null, well: null, coop: null, trees: [], rocks: [], stump: null, bushes: [],
+    stall: null, sign: null, bin: null, well: null, coop: null, trees: [], rocks: [], stump: null, bushes: [], acuri: [],
     init() {
       this.stall = drawStall(); this.sign = drawSign(); this.bin = drawBin(); this.well = drawWell(); this.coop = drawCoop();
-      this.trees = [0, 1, 2].map(drawTree); this.rocks = [0, 1].map(drawRock); this.stump = drawStump();
+      this.trees = [0, 1, 2].map(drawTree); this.acuri = [0, 1].map(drawAcuri); this.rocks = [0, 1].map(drawRock); this.stump = drawStump();
       this.bushes = [0, 1, 2].map(drawBush);
       // ícone do regador
       this.canIcon = mk(48, 48, g => drawCan(g, 22, 28, -.15, 1.05));
