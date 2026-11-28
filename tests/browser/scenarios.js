@@ -518,6 +518,40 @@
     },
   };
 
+  /* Vaca animada (sprite sheet vaca/sheet.png: 4 quadros de caminhada x 4 direções): a sheet carrega e é fatiada em 16 quadros com pés na base e tronco no centro; o ciclo avança
+     andando e volta ao repouso parado; a vaca solta desenha nas 4 direções sem erro e sem a sombra assada da fonte; o ícone da loja (busto) carrega */
+  S_['vaca-sprites'] = {
+    seed() { T.reset(); const st = T.fixtureState('save_v1_atual'); st.owned = { vaca: 2, porco: 0, cavalo: 0 }; T.setMainState(st); },
+    async run() {
+      await bootReady(); $('btnContinue').click(); const G = await gameReady(), A = G.Animals, im = A.IMGS.vaca, DIRS = ['down', 'up', 'left', 'right'];
+      ok('a sheet carregou inteira (720 x 476)', !!im.sheet && im.sheet.width === 720 && im.sheet.height === 476, im.sheet && im.sheet.width + 'x' + im.sheet.height);
+      ok('16 quadros: 4 direções x 4', !!im.frames && DIRS.every(d => im.frames[d] && im.frames[d].length === 4));
+      const info = f => {      // contagem de pixels visíveis, base (pés), centro de massa em x, borda e quanto sobra de cinza neutro (sombra assada) colado na base
+        const w = f.width, h = f.height, d = f.getContext('2d').getImageData(0, 0, w, h).data; let n = 0, y1 = -1, sx = 0, hash = 0, edge = 0, sh = 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 40) { n++; y1 = Math.max(y1, y); sx += x; hash = (hash * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13) | 0; if (x < 3 || x >= w - 3) edge++; } }
+        for (let y = Math.max(0, y1 - 3); y <= y1; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 200 && Math.abs(d[i] - d[i + 1]) < 4 && Math.abs(d[i + 1] - d[i + 2]) < 4 && d[i] > 105 && d[i] < 200) sh++; }
+        return { n, y1, cx: sx / n, hash, edge, sh };
+      };
+      const all = DIRS.flatMap(d => im.frames[d].map((f, i) => Object.assign(info(f), { d, i })));
+      ok('todos os quadros têm a vaca (pixels visíveis)', all.every(q => q.n > 1500), JSON.stringify(all.filter(q => q.n <= 1500)));
+      ok('os pés ficam na base da célula (alinhados ao chão)', all.every(q => q.y1 >= 113 && q.y1 <= 117), JSON.stringify(all.map(q => q.y1)));
+      ok('o tronco fica no centro da célula (centro de massa ±14 px) e nada encosta nas bordas: a fatia está na grade certa', all.every(q => Math.abs(q.cx - 90) < 14 && q.edge === 0), JSON.stringify(all.map(q => Math.round(q.cx) + '/' + q.edge)));
+      ok('sem sombra assada da fonte (cinza neutro colado nos pés)', all.every(q => q.sh < 25), JSON.stringify(all.map(q => q.sh)));
+      ok('as 4 direções são DIFERENTES entre si (cada linha tem a sua arte)', new Set(all.filter(q => q.i === 0).map(q => q.hash)).size === 4);
+      ok('os 4 quadros de cada direção são DIFERENTES (é uma animação)', DIRS.every(d => new Set(all.filter(q => q.d === d).map(q => q.hash)).size === 4));
+      const cows = A.cows(), c = cows[0]; ok('há vacas no curral', cows.length === 2 && c.kind === 'vaca');
+      c.moving = false; A.update(.05, G.S); ok('parada: fase do ciclo em 0 (quadro de repouso)', c.wp === 0, c.wp);
+      c.moving = true; c.tx = c.x + 400; c.ty = c.y; for (let i = 0; i < 10; i++) A.update(.1, G.S);
+      ok('andando: a fase avança com o tempo (4 quadros/s → ~4 em 1 s)', c.wp > 3.5 && c.wp < 4.5, c.wp);
+      c.moving = false; A.update(.05, G.S); ok('parou: volta ao repouso', c.wp === 0, c.wp);
+      for (const d of [0, 1, 2, 3]) { c.dir = d; c.moving = d % 2 === 0; c.tx = c.x + 30; c.ty = c.y; steps(G, 6); }
+      ok('solta, nas 4 direções (parada e andando): desenha sem erro', !window.__errs.length, window.__errs.join('|'));
+      G.openShop(); await wait(400); const ic = [...document.querySelectorAll('.item img')].find(i => /vaca\/icon\.png/.test(i.src));
+      ok('a loja mostra o ícone da vaca (busto 96x96)', !!ic && ic.complete && ic.naturalWidth === 96 && ic.naturalHeight === 96, ic && ic.naturalWidth);
+      ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
+
   /* Fase 2: o MOTIVO da cópia aparece no botão "Restaurar", e restaurar uma cópia que veio de OUTRO slot grava no slot selecionado (slot do envelope = o do destino) */
   S_['restaurar-motivo-slot'] = {
     seed() {
@@ -1164,7 +1198,7 @@
       ok('sheets da ovelha (10 linhas × 6) e do coelho (8 × 6) fatiadas em quadros 116×120 e 120×124', sh.frames && Object.keys(sh.frames).length === 10 && sh.frames.left.length === 6 && sh.frames.left[0].width === 116 && sh.frames.left[0].height === 120 && rb.frames && Object.keys(rb.frames).length === 8 && rb.frames.right[0].width === 120 && rb.frames.right[0].height === 124);
       const nonEmpty = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) return true; return false; };
       ok('os quadros de repouso e de pulo têm pixels (a sheet carregou de verdade)', nonEmpty(sh.frames.left[0]) && nonEmpty(sh.frames.shorn_down[3]) && nonEmpty(rb.frames.right[3]) && nonEmpty(rb.frames.eat_left[1]));
-      ok('o cavalo continua com 4 direções × 5 quadros (IMGS.cavalo.walk)', ['down', 'up', 'left', 'right'].every(d => A.IMGS.cavalo.walk[d].length === 5));
+      ok('o cavalo continua com 4 direções × 6 quadros (IMGS.cavalo.walk)', ['down', 'up', 'left', 'right'].every(d => A.IMGS.cavalo.walk[d].length === 6));
       steps(G, 60); G.endDay(false); steps(G, 20);
       ok('passar um dia leva os bichos de volta ao curral e não dá erro', A.list.filter(a => a.kind !== 'cachorro' && a !== A.horse).every(a => inPen(a, P.curral)) && !window.__errs.length, window.__errs.join('|'));
     },

@@ -1,14 +1,14 @@
 'use strict';
 /* ============================================================
    animais.js  -  recintos (pens), animais e companheiros da fazenda
-   Sprites: assets/animais/<animal>/*.png (recortados de docs/animais.jpeg). O CAVALO, a OVELHA e o COELHO são sprite sheets animadas (sheet.png + sheet.json, geradas por
-   tools/make-horse-sprites.py e tools/make-livestock-sprites.py); acessórios e cenário em assets/animais/props/.
+   Sprites: assets/animais/<animal>/*.png (recortados de docs/animais.jpeg). A VACA, o CAVALO, a OVELHA e o COELHO são sprite sheets animadas (sheet.png + sheet.json, geradas por
+   tools/make-cow-sprites.py, tools/make-horse-sprites.py e tools/make-livestock-sprites.py); acessórios e cenário em assets/animais/props/.
    Cachorro: companheiro que segue o jogador e cava tesouros. Vaca: ordenha diária. Porco: acha trufas. Cavalo: montaria. Ovelha e coelho: Fase 5 do plano (docs/melhorias/ovelhas_coelhos).
 
    COMO ESTÁ ORGANIZADO (Fase 4 do plano: refatorado para dados):
      • PENS ........ os recintos (curral, pasto das ovelhas, coelheira): área, portões, cerca, decoração, retalhos de chão. Acrescentar um recinto = acrescentar uma entrada.
      • KINDS ....... as espécies: tamanho, velocidade, recinto onde vivem, sprite/sheet, balão de "pronto" e o que o E faz. Nada de `if (kind === 'vaca')` espalhado.
-     • SHEETS ...... as sprite sheets (cavalo, ovelha, coelho): constantes iguais às dos sheet.json (tests/build.test.js confere).
+     • SHEETS ...... as sprite sheets (vaca, cavalo, ovelha, coelho): constantes iguais às dos sheet.json (tests/build.test.js confere).
    O jogo (game.js) pergunta por `inAnyPen`, `keepClear`, `IN`... e não conhece o layout. O mapa ANTIGO (curral de 15 × 12) continua descrito em LEGACY, só para o gerador do mundo sortear
    exatamente como antes (o mundo antigo não pode mudar: cenário `mapa-golden`).
    ============================================================ */
@@ -106,6 +106,14 @@ const Animals = (() => {
     ride: { right: [4, 5], left: [4, 5], down: [4, 5], up: [4, 5] },           // trote (quadros 4-5): o cavalo montado usa este laço
     fps: 5, fpsRide: 6,                                                        // quadros/s andando sozinho (4 passos) e montado (2 poses do trote)
   };
+  const COW = {
+    cell: [180, 119], cols: 4, ref: 109,                                       // ref = altura da vaca de lado (sem folga): K.h é a altura dela na tela
+    rows: { right: 0, left: 1, down: 2, up: 3 },
+    foot: { right: 143, left: 142, down: 65, up: 59 },                         // largura do corpo por direção (a sombra usa isto, não a da célula)
+    idle: { right: 2, left: 2, down: 2, up: 2 },                               // quadro de repouso (em pé); também é um dos 4 passos do ciclo
+    loop: { right: [0, 1, 2, 3], left: [0, 1, 2, 3], down: [0, 1, 2, 3], up: [0, 1, 2, 3] },     // ciclo de caminhada
+    fps: 4,                                                                    // quadros/s: a vaca anda devagar (20 px/s)
+  };
   const SHEEP = {
     cell: [116, 120], cols: 6, ref: 91,
     rows: { right: 0, left: 1, down: 2, up: 3, eat_right: 4, eat_left: 5, shorn_right: 6, shorn_left: 7, shorn_down: 8, shorn_up: 9 },
@@ -120,7 +128,7 @@ const Animals = (() => {
     frames: { right: 6, left: 6, down: 6, up: 6, eat_right: 4, eat_left: 4, alert_right: 4, alert_left: 4 },
     idle: 0, hop: [1, 2, 3, 4, 5], air: [2, 3, 4], fps: { hop: 10, eat: 6, alert: 3 },
   };
-  const SHEETS = { cavalo: HORSE, ovelha: SHEEP, coelho: RABBIT };
+  const SHEETS = { vaca: COW, cavalo: HORSE, ovelha: SHEEP, coelho: RABBIT };
 
   /* ---------------- espécies ----------------
      pen = recinto onde vive (null = anda por toda a fazenda) · owned = campo de S.owned · h/speed/step/bob = tamanho (px), velocidade (px/s) e balanço · touch = meia-largura da área de toque (px)
@@ -134,8 +142,8 @@ const Animals = (() => {
   const KINDS = {
     cachorro: { pen: null, h: 46, speed: 70, step: 15, bob: 2.4, touch: 46, right: 'profile_left', left: 'profile_right', ai: 'dog',
       interact: (S, a) => ({ type: 'cachorro', label: 'E — Fazer carinho', ref: a }) },
-    vaca: { pen: 'curral', owned: 'vaca', h: 72, speed: 20, step: 7, bob: 1.4, touch: 80, right: 'profile_left', left: 'profile_right',
-      shop: { name: 'Vaca', cost: 260, max: 4, img: 'assets/animais/vaca/front34.png', info: 'Dá leite todo dia (vende 42 ◎). Ordenhe com E.' },
+    vaca: { pen: 'curral', owned: 'vaca', h: 72, speed: 20, step: 7, bob: .6, touch: 80, sheet: 'vaca',       // sem right/left: usa a sheet (as pernas já se mexem nos quadros; o balanço é só um respiro)
+      shop: { name: 'Vaca', cost: 260, max: 4, img: 'assets/animais/vaca/icon.png', info: 'Dá leite todo dia (vende 42 ◎). Ordenhe com E.' },
       interact: (S, a) => ({ type: 'vaca', label: milkDone(S, a) ? 'Já ordenhada hoje' : 'E — Ordenhar', ref: a }),
       idle: (S, a) => milkDone(S, a),
       balloon: (S, a) => !milkDone(S, a) ? { prop: 'milk_bucket' } : null },

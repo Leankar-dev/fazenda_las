@@ -83,6 +83,20 @@ test('cavalo: walk_sheet.png, walk_sheet.json e as constantes HORSE do animais.j
   for (const d of meta.rows) assert.ok(H.idle[d] >= 0 && H.idle[d] < meta.columns);
   const ic = pngInfo(path.join(dir, 'icon.png')); assert.deepStrictEqual([ic.w, ic.h], [96, 96], 'ícone da loja 96x96');
 });
+test('vaca: sheet.png, sheet.json e as constantes COW do animais.js batem entre si; os 8 PNGs antigos foram removidos e a loja usa o ícone novo', () => {
+  const dir = path.join(ROOT, 'assets', 'animais', 'vaca'), meta = JSON.parse(fs.readFileSync(path.join(dir, 'sheet.json'), 'utf8')), png = pngInfo(path.join(dir, 'sheet.png'));
+  assert.deepStrictEqual([png.w, png.h], meta.size, 'tamanho do PNG == json'); assert.strictEqual(png.colorType, 6, 'RGBA (fundo transparente)');
+  assert.deepStrictEqual([meta.cell[0] * meta.columns, meta.cell[1] * meta.rows.length], meta.size, 'grade uniforme: colunas x célula');
+  const src = fs.readFileSync(path.join(ROOT, 'animais.js'), 'utf8'), blk = /const COW = (\{[\s\S]*?\n  \});/.exec(src); assert.ok(blk, 'bloco COW no animais.js');
+  const C = new Function('return ' + blk[1])();
+  assert.deepStrictEqual(C.cell, meta.cell); assert.strictEqual(C.cols, meta.columns); assert.strictEqual(C.ref, meta.bodyHeight);
+  assert.deepStrictEqual(C.foot, meta.footprintWidth); assert.deepStrictEqual(C.idle, meta.idleFrame); assert.deepStrictEqual(C.loop, meta.loop);
+  assert.deepStrictEqual(Object.keys(C.rows), meta.rows, 'ordem das linhas'); assert.deepStrictEqual(Object.values(C.rows), meta.rows.map((_, i) => i));
+  for (const d of meta.rows) assert.ok(meta.loop[d].includes(meta.idleFrame[d]) && meta.loop[d].every(i => i >= 0 && i < meta.columns), 'loop/repouso coerentes: ' + d);
+  const ic = pngInfo(path.join(dir, 'icon.png')); assert.deepStrictEqual([ic.w, ic.h], [96, 96], 'ícone da loja 96x96');
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['icon.png', 'sheet.json', 'sheet.png'], 'a pasta tem EXATAMENTE o que o jogo usa');
+  const game = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8'); assert.ok(src.includes('vaca/icon.png') && !/vaca\/(front|back|profile|bottomup|topdown)/.test(game + src), 'ninguém cita os sprites antigos');
+});
 test('cavalo: os 7 PNGs antigos foram removidos e a loja usa o ícone novo', () => {
   const dir = path.join(ROOT, 'assets', 'animais', 'cavalo'), left = fs.readdirSync(dir).sort();
   assert.deepStrictEqual(left, ['icon.png', 'walk_sheet.json', 'walk_sheet.png'], 'sobrou arquivo antigo: ' + left);

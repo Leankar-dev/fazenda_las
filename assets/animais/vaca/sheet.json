@@ -1,0 +1,62 @@
+{
+  "source": "docs/vaca_sprites.jpg",
+  "image": "sheet.png",
+  "cell": [
+    180,
+    119
+  ],
+  "columns": 4,
+  "rows": [
+    "right",
+    "left",
+    "down",
+    "up"
+  ],
+  "frames": 4,
+  "anchor": "pés na base da célula (PAD_B px acima da borda inferior) e centro do tronco no meio da célula",
+  "padBottom": 2,
+  "bodyHeight": 109,
+  "footprintWidth": {
+    "right": 143,
+    "left": 142,
+    "down": 65,
+    "up": 59
+  },
+  "idleFrame": {
+    "right": 2,
+    "left": 2,
+    "down": 2,
+    "up": 2
+  },
+  "loop": {
+    "right": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "left": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "down": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "up": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "size": [
+    720,
+    476
+  ],
+  "note": "colunas 0-3 = ciclo de caminhada (a 2 é o repouso: a vaca em pé). Direções do jogo: 0 baixo(front) · 1 cima(back) · 2 esquerda · 3 direita"
+}
