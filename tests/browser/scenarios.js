@@ -465,14 +465,14 @@
     },
   };
 
-  /* Cavalo animado (sprite sheet walk_sheet.png: 5 quadros x 4 direções): a sheet carrega e é fatiada em 20 quadros com pés na base; o ciclo avança andando e volta ao
+  /* Cavalo animado (sprite sheet walk_sheet.png: 6 quadros x 4 direções — 4 de caminhada + 2 de trote): a sheet carrega e é fatiada em 24 quadros com pés na base; o ciclo avança andando e volta ao
      repouso parado; montado e solto, nas 4 direções, desenha sem erro; o ícone da loja (busto) carrega */
   S_['cavalo-sprites'] = {
     seed() { T.reset(); const st = T.fixtureState('save_v1_atual'); st.owned = { vaca: 0, porco: 0, cavalo: 2 }; T.setMainState(st); },
     async run() {
       await bootReady(); $('btnContinue').click(); const G = await gameReady(), A = G.Animals, im = A.IMGS.cavalo, DIRS = ['down', 'up', 'left', 'right'];
-      ok('a sheet carregou inteira (920 x 640)', !!im.sheet && im.sheet.width === 920 && im.sheet.height === 640, im.sheet && im.sheet.width + 'x' + im.sheet.height);
-      ok('20 quadros: 4 direções x 5', !!im.walk && DIRS.every(d => im.walk[d] && im.walk[d].length === 5));
+      ok('a sheet carregou inteira (1476 x 628)', !!im.sheet && im.sheet.width === 1476 && im.sheet.height === 628, im.sheet && im.sheet.width + 'x' + im.sheet.height);
+      ok('24 quadros: 4 direções x 6', !!im.walk && DIRS.every(d => im.walk[d] && im.walk[d].length === 6));
       const info = f => {      // massa de pixels visíveis: contagem, base (pés), centro de massa em x e para que lado a CABEÇA aponta (topo mais à direita/esquerda do centro)
         const w = f.width, h = f.height, d = f.getContext('2d').getImageData(0, 0, w, h).data; let n = 0, y0 = h, y1 = -1, sx = 0, hash = 0, edge = 0;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 40) { n++; y0 = Math.min(y0, y); y1 = Math.max(y1, y); sx += x; hash = (hash * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13) | 0; if (x < 3 || x >= w - 3) edge++; } }
@@ -481,11 +481,11 @@
       };
       const all = DIRS.flatMap(d => im.walk[d].map((f, i) => Object.assign(info(f), { d, i })));
       ok('todos os quadros têm o cavalo (pixels visíveis)', all.every(q => q.n > 2000), JSON.stringify(all.filter(q => q.n <= 2000)));
-      ok('os pés ficam na base da célula (alinhados ao chão)', all.every(q => q.y1 >= 155 && q.y1 <= 158), JSON.stringify(all.map(q => q.y1)));
-      ok('o centro de massa fica no centro da célula (±4 px) e nada encosta nas bordas: a fatia está na grade certa', all.every(q => Math.abs(q.cx - 92) < 4 && q.edge === 0), JSON.stringify(all.map(q => Math.round(q.cx) + '/' + q.edge)));
+      ok('os pés ficam na base da célula (alinhados ao chão)', all.every(q => q.y1 >= 153 && q.y1 <= 156), JSON.stringify(all.map(q => q.y1)));
+      ok('o tronco fica no centro da célula (centro de massa ±14 px: cauda e pernas deslocam um pouco) e nada encosta nas bordas: a fatia está na grade certa', all.every(q => Math.abs(q.cx - 123) < 14 && q.edge === 0), JSON.stringify(all.map(q => Math.round(q.cx) + '/' + q.edge)));
       ok('direita: a cabeça aponta para a DIREITA; esquerda: para a ESQUERDA (linhas não trocadas)', all.filter(q => q.d === 'right').every(q => q.head > 15) && all.filter(q => q.d === 'left').every(q => q.head < -15), JSON.stringify(all.filter(q => q.d === 'right' || q.d === 'left').map(q => q.d[0] + Math.round(q.head))));
       ok('as 4 direções são DIFERENTES entre si (cada linha tem a sua arte)', new Set(all.filter(q => q.i === 0).map(q => q.hash)).size === 4);
-      ok('os 5 quadros de cada direção são DIFERENTES (é uma animação, não um quadro repetido)', DIRS.every(d => new Set(all.filter(q => q.d === d).map(q => q.hash)).size === 5));
+      ok('os 6 quadros de cada direção são DIFERENTES (é uma animação, não um quadro repetido)', DIRS.every(d => new Set(all.filter(q => q.d === d).map(q => q.hash)).size === 6));
       const h = A.horse; ok('há um cavalo no curral', !!h && h.kind === 'cavalo');
       h.moving = false; A.update(.05, G.S); ok('parado: fase do ciclo em 0 (quadro de repouso)', h.wp === 0, h.wp);
       h.moving = true; h.tx = h.x + 400; h.ty = h.y; for (let i = 0; i < 5; i++) A.update(.1, G.S);
@@ -496,13 +496,20 @@
       G.P.x = h.x + 70; G.P.y = h.y; ok('montar funciona', A.mount(h) && A.isRiding());
       for (const d of [0, 1, 2, 3]) { G.P.dir = d; steps(G, 8); }
       ok('montado, nas 4 direções: desenha sem erro', !window.__errs.length, window.__errs.join('|'));
-      // o ciclo desenhado (cavalo solto, andando para a direita, ao lado do jogador): percorre exatamente o `loop` (o 5º quadro repetido de lado fica de fora); parado usa o repouso
+      // o ciclo desenhado (cavalo solto, andando para a direita, ao lado do jogador): percorre exatamente o `loop` (os quadros 4-5 são o trote, só montado); parado usa o repouso
       A.dismount(); h.x = 36 * 64; h.y = 22 * 64; G.P.x = h.x - 90; G.P.y = h.y; steps(G, 40);      // dentro do curral (fora dele o cavalo solto não anda)      // a câmera acompanha o jogador: dá quadros para o cavalo entrar na tela
-      const pr = CanvasRenderingContext2D.prototype, dr0 = pr.drawImage, got = []; pr.drawImage = function (img, ...a) { if (img && img.width === 184 && img.height === 160) got.push(img); return dr0.call(this, img, ...a); };
+      const pr = CanvasRenderingContext2D.prototype, dr0 = pr.drawImage, got = []; pr.drawImage = function (img, ...a) { if (img && img.width === 246 && img.height === 157) got.push(img); return dr0.call(this, img, ...a); };
       const horseFrame = (wp, moving) => { got.length = 0; for (const o of A.list) if (o.kind === 'cavalo' && o !== h) { o.dir = 0; o.moving = false; o.wait = 99; } h.dir = 3; h.moving = moving; h.tx = 42 * 64; h.ty = 22 * 64; h.wait = 99; h.wp = wp; G.step(.05); const idx = Math.max(...got.map(c => im.walk.right.indexOf(c))); if (idx < 0) horseFrame.dbg = JSON.stringify({ drawn: got.length, dir: h.dir, moving: h.moving, x: Math.round(h.x), y: Math.round(h.y), px: Math.round(G.P.x), cam: [Math.round(G.cam.x), Math.round(G.cam.y)] }); return idx; };
       const seq = []; for (let k = 0; k < 8; k++) seq.push(horseFrame(k + .1, true));
       ok('andando para a direita: percorre os 4 quadros do laço, na ordem e repetindo (0,1,2,3,0,1,2,3)', seq.join(',') === '0,1,2,3,0,1,2,3', seq.join(',') + ' ' + (horseFrame.dbg || ''));
       ok('parado: usa o quadro de repouso da direção (pernas juntas)', horseFrame(0, false) === 2, horseFrame(0, false));
+      // montado: o laço é o do trote (quadros 4 e 5), não o da caminhada
+      A.mount(h); const P0 = G.P, own = n => Object.getOwnPropertyDescriptor(P0, n); const dm = own('moving'), dw = own('wk');      // o jogador "anda" (a lógica do passo zeraria isto sem teclas): fixa moving/wk só durante a medição
+      Object.defineProperty(P0, 'moving', { get: () => true, set() {}, configurable: true }); Object.defineProperty(P0, 'wk', { get: () => 1, set() {}, configurable: true }); P0.dir = 3;
+      const rid = []; for (let k = 0; k < 4; k++) { got.length = 0; h.wp = k + .1; G.step(.001); rid.push(Math.max(...got.map(c => im.walk.right.indexOf(c)))); }
+      for (const [n, d] of [['moving', dm], ['wk', dw]]) { delete P0[n]; if (d) Object.defineProperty(P0, n, d); }
+      ok('montado e andando: usa os quadros do trote (4,5,4,5)', rid.join(',') === '4,5,4,5', rid.join(','));
+      A.dismount();
       pr.drawImage = dr0;
       ok('desmontar funciona', !A.isRiding());
       G.openShop(); await wait(400); const ic = [...document.querySelectorAll('.item img')].find(i => /cavalo\/icon\.png/.test(i.src));

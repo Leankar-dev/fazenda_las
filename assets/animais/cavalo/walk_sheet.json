@@ -1,31 +1,31 @@
 {
   "image": "walk_sheet.png",
   "cell": [
-    184,
-    160
+    246,
+    157
   ],
-  "columns": 5,
+  "columns": 6,
   "rows": [
     "right",
     "left",
     "down",
     "up"
   ],
-  "frames": 5,
-  "anchor": "pés no centro-base da célula (PAD_B px acima da borda inferior)",
+  "frames": 6,
+  "anchor": "pés na base da célula (PAD_B px acima da borda inferior) e centro do tronco no meio da célula",
   "padBottom": 2,
-  "bodyHeight": 148,
+  "bodyHeight": 145,
   "footprintWidth": {
-    "right": 168,
-    "left": 169,
-    "down": 51,
-    "up": 50
+    "right": 185,
+    "left": 185,
+    "down": 58,
+    "up": 55
   },
   "idleFrame": {
     "right": 2,
-    "left": 3,
-    "down": 1,
-    "up": 4
+    "left": 2,
+    "down": 2,
+    "up": 2
   },
   "loop": {
     "right": [
@@ -44,20 +44,36 @@
       0,
       1,
       2,
-      3,
-      4
+      3
     ],
     "up": [
       0,
       1,
       2,
-      3,
-      4
+      3
+    ]
+  },
+  "ride": {
+    "right": [
+      4,
+      5
+    ],
+    "left": [
+      4,
+      5
+    ],
+    "down": [
+      4,
+      5
+    ],
+    "up": [
+      4,
+      5
     ]
   },
   "size": [
-    920,
-    640
+    1476,
+    628
   ],
-  "note": "ciclo de caminhada de 5 quadros por direção; \"idle\" = idleFrame (pernas mais juntas). Direções do jogo: 0 baixo(front) · 1 cima(back) · 2 esquerda · 3 direita"
+  "note": "colunas 0-3 = ciclo de caminhada (a 2 é o repouso, pernas juntas) · colunas 4-5 = trote (montado). Direções do jogo: 0 baixo(front) · 1 cima(back) · 2 esquerda · 3 direita"
 }

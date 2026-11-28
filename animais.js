@@ -98,12 +98,13 @@ const Animals = (() => {
   /* Grade uniforme: colunas = quadros · linhas = ações/direções. Os pés ficam no centro-base de cada célula. As constantes são IGUAIS às dos sheet.json (tests/build.test.js confere).
      rows: nome → linha · foot: largura do corpo por linha (a sombra usa isto) · idle: quadro de repouso · loop: quadros do ciclo por linha (`eat` etc. são extras) · fps: quadros/s */
   const HORSE = {
-    cell: [184, 160], cols: 5, ref: 148,                                       // ref = altura do cavalo de lado (sem folga): K.h é a altura dele na tela
+    cell: [246, 157], cols: 6, ref: 145,                                       // ref = altura do cavalo de lado (sem folga): K.h é a altura dele na tela
     rows: { right: 0, left: 1, down: 2, up: 3 },
-    foot: { right: 168, left: 169, down: 51, up: 50 },                         // largura do corpo por direção (a sombra usa isto, não a da célula)
-    idle: { right: 2, left: 3, down: 1, up: 4 },                               // quadro de repouso (pernas juntas)
-    loop: { right: [0, 1, 2, 3], left: [0, 1, 2, 3], down: [0, 1, 2, 3, 4], up: [0, 1, 2, 3, 4] },     // quadros do ciclo (de lado o 5º repete o 1º: fica de fora, senão o passo travaria a cada volta)
-    fps: 5, fpsRide: 9,                                                        // quadros/s andando sozinho e montado (o montado é quase 2x mais rápido)
+    foot: { right: 185, left: 185, down: 58, up: 55 },                         // largura do corpo por direção (a sombra usa isto, não a da célula)
+    idle: { right: 2, left: 2, down: 2, up: 2 },                               // quadro de repouso (pernas juntas); também é um dos 4 passos do ciclo
+    loop: { right: [0, 1, 2, 3], left: [0, 1, 2, 3], down: [0, 1, 2, 3], up: [0, 1, 2, 3] },     // ciclo de caminhada (quadros 0-3)
+    ride: { right: [4, 5], left: [4, 5], down: [4, 5], up: [4, 5] },           // trote (quadros 4-5): o cavalo montado usa este laço
+    fps: 5, fpsRide: 6,                                                        // quadros/s andando sozinho (4 passos) e montado (2 poses do trote)
   };
   const SHEEP = {
     cell: [116, 120], cols: 6, ref: 91,
@@ -528,7 +529,7 @@ const Animals = (() => {
     const im = IMGS[a.kind], K = KINDS[a.kind];
     if (K.pick && S) { const p = K.pick(a, S), SH = SHEETS[a.kind]; return { img: im.frames[p.row][p.frame], flip: false, foot: SH.foot[p.row] }; }
     if (K.sheet) {                                              // sprite sheet: linha pela direção (cavalo, ovelha e coelho andam; os extras eat_*/shorn_* entram na Fase 5)
-      const SH = SHEETS[a.kind], d = DIR_NAMES[a.dir] || 'down', L = SH.loop[d] || SH.loop.walk || SH.hop, idle = typeof SH.idle === 'number' ? SH.idle : SH.idle[d];
+      const SH = SHEETS[a.kind], d = DIR_NAMES[a.dir] || 'down', L = (SH.ride && a === horse && riding ? SH.ride[d] : null) || SH.loop[d] || SH.loop.walk || SH.hop, idle = typeof SH.idle === 'number' ? SH.idle : SH.idle[d];
       const fr = a.moving ? L[Math.floor(a.wp || 0) % L.length] : idle;
       return { img: im.frames[d][fr], flip: false, foot: SH.foot[d] };
     }
@@ -578,7 +579,7 @@ const Animals = (() => {
     const bob = P.wk > .2 ? Math.abs(Math.sin(a.t * K.step)) * K.bob : Math.sin(a.t * 1.6) * .5;
     const dir = P.dir, rider = dir === 0 ? CI.front_walk : dir === 1 ? CI.back : CI.left_stand;
     const frac = .7, rh = 104, rs = rh / rider.height, rw = rider.width * rs, ph = rider.height * frac * rs;
-    const saddle = P.y - h * .66 - bob;              // a linha do dorso do cavalo novo é mais alta que a do antigo
+    const saddle = P.y - h * .60 - bob;              // altura do dorso do cavalo appaloosa (o corpo cobre o quadril do cavaleiro)
     const drawRider = () => {
       g.save(); g.translate(P.x + (dir >= 2 ? (dir === 3 ? -3 : 3) : 0), saddle + 12);
       if (dir === 2) g.scale(-1, 1);

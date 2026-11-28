@@ -76,8 +76,9 @@ test('cavalo: walk_sheet.png, walk_sheet.json e as constantes HORSE do animais.j
   const src = fs.readFileSync(path.join(ROOT, 'animais.js'), 'utf8'), blk = /const HORSE = (\{[\s\S]*?\n  \});/.exec(src); assert.ok(blk, 'bloco HORSE no animais.js');
   const H = new Function('return ' + blk[1])();
   assert.deepStrictEqual(H.cell, meta.cell); assert.strictEqual(H.cols, meta.columns); assert.strictEqual(H.ref, meta.bodyHeight);
-  assert.deepStrictEqual(H.foot, meta.footprintWidth); assert.deepStrictEqual(H.idle, meta.idleFrame); assert.deepStrictEqual(H.loop, meta.loop);
+  assert.deepStrictEqual(H.foot, meta.footprintWidth); assert.deepStrictEqual(H.idle, meta.idleFrame); assert.deepStrictEqual(H.loop, meta.loop); assert.deepStrictEqual(H.ride, meta.ride);
   for (const d of meta.rows) assert.ok(meta.loop[d].includes(meta.idleFrame[d]) && meta.loop[d].every(i => i >= 0 && i < meta.columns), 'loop/repouso coerentes: ' + d);
+  for (const d of meta.rows) assert.ok(meta.ride[d].length >= 2 && meta.ride[d].every(i => i >= 0 && i < meta.columns && !meta.loop[d].includes(i)), 'trote usa quadros próprios: ' + d);
   assert.deepStrictEqual(Object.keys(H.rows), meta.rows, 'ordem das linhas'); assert.deepStrictEqual(Object.values(H.rows), meta.rows.map((_, i) => i));
   for (const d of meta.rows) assert.ok(H.idle[d] >= 0 && H.idle[d] < meta.columns);
   const ic = pngInfo(path.join(dir, 'icon.png')); assert.deepStrictEqual([ic.w, ic.h], [96, 96], 'ícone da loja 96x96');

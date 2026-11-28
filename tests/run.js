@@ -28,7 +28,7 @@ const SCENARIOS = [
   'pesca-lago', 'pesca-save',                                                        // Pesca: lago com peixes, doca, 7ª ferramenta, loja, lançar/fisgar/pescar, comer, vender, save hostil
   'personagens-sprites',                                                              // Fase de arte: fazendeiro e fazendeira com sprite sheet (5 quadros x 4 direções)
   'casa-principal',                                                                  // Fase de arte: casa de tijolos no lugar do celeiro (desenho, colisão, porta, luzes)
-  'cavalo-sprites',                                                                  // Fase de arte: cavalo animado (sprite sheet 5 quadros x 4 direções)
+  'cavalo-sprites',                                                                  // Fase de arte: cavalo animado (sprite sheet 6 quadros x 4 direções: caminhada + trote)
   'fixture-v3-ok', 'fixture-v3-truncado', 'fixture-v3-crc', 'fixture-v3-futuro',
   'fixture-v3-rebanho', 'fixture-v3-rebanho-hostil',                                      // Fase 7 (ovelhas): save com rebanho (tosquiadas, estruturas, produtos) e save hostil            // Fase 3: fixtures do schema 3 (mapa 64 x 49)
   'desempenho-rebanho',                                                                // Fase 7 (ovelhas): orçamento de desempenho com 27 bichos (lógica < 3 ms; quadro em software < 120 ms)
