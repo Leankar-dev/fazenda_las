@@ -1,7 +1,7 @@
 'use strict';
 /* Orçamento de desempenho da LÓGICA dos bichos, em Node (tempo real, de verdade):   node tests/desempenho.test.js
    O corredor de testes de navegador roda em tempo VIRTUAL, onde `performance.now()` não anda dentro de um laço síncrono, então o custo da lógica é medido aqui: o `animais.js` roda sob Node com um
-   ambiente de mentira (sem DOM, sem desenho) e o rebanho CHEIO (4 vacas + 4 porcos + 2 cavalos + 8 ovelhas + 8 coelhos + o cachorro = 27 bichos). O que NÃO se mede aqui: o desenho (precisa de GPU/aparelho
+   ambiente de mentira (sem DOM, sem desenho) e o rebanho CHEIO (4 vacas + 4 porcos + 4 cavalos + 8 ovelhas + 8 coelhos + o cachorro = 29 bichos). O que NÃO se mede aqui: o desenho (precisa de GPU/aparelho
    real). Limite: 1 ms por atualização (a 60 fps o quadro inteiro tem 16,7 ms; a lógica real costuma gastar centésimos de ms). Código de saída 0 = tudo passou. */
 const assert = require('assert');
 const fs = require('fs');
@@ -16,7 +16,7 @@ const mkEnv = P => ({
   blocked: () => false, isWater: () => false, boxBlocked: () => false, onScreen: () => true,
 });
 const roster = () => {
-  const S = Object.assign({ gold: 1e7, day: 5, min: 9 * 60, milk: 0, harvest: { cenoura: 0 }, owned: { vaca: 4, porco: 4, cavalo: 2, ...Rebanho.OWNED_DEFAULT }, milked: [], meatDone: [], truffleList: [], digs: [] }, Rebanho.defaults());
+  const S = Object.assign({ gold: 1e7, day: 5, min: 9 * 60, milk: 0, harvest: { cenoura: 0 }, owned: { vaca: 4, porco: 4, cavalo: 4, ...Rebanho.OWNED_DEFAULT }, milked: [], meatDone: [], truffleList: [], digs: [] }, Rebanho.defaults());
   for (const id of ['portao', 'tesoura', 'cocho', 'estacao', 'oficina', 'coelheira', 'coelheira', 'coelheira', 'coelheira', 'bebedouro', 'tigela', 'alface', 'toca']) Rebanho.buy(S, id);
   for (let i = 0; i < 8; i++) { Rebanho.buyAnimal(S, 'ovelha'); Rebanho.buyAnimal(S, 'coelho'); }
   const P = { x: 8 * 64, y: 7 * 64, dir: 0, moving: false, wk: 0 };
@@ -24,11 +24,11 @@ const roster = () => {
   return { S, P };
 };
 
-test('o rebanho cheio tem 27 bichos e a lógica custa menos de 1 ms por atualização (20.000 atualizações = 333 s de jogo)', () => {
-  const { S } = roster(); assert.strictEqual(Animals.list.length, 27);
+test('o rebanho cheio tem 29 bichos e a lógica custa menos de 1 ms por atualização (20.000 atualizações = 333 s de jogo)', () => {
+  const { S } = roster(); assert.strictEqual(Animals.list.length, 29);
   for (let i = 0; i < 2000; i++) Animals.update(.05, S);                         // aquecimento (o JIT)
   const N = 20000, t0 = process.hrtime.bigint(); for (let i = 0; i < N; i++) Animals.update(.05, S); const ms = Number(process.hrtime.bigint() - t0) / 1e6 / N;
-  console.log('       lógica: ' + ms.toFixed(4) + ' ms por atualização (27 bichos)');
+  console.log('       lógica: ' + ms.toFixed(4) + ' ms por atualização (29 bichos)');
   assert.ok(ms < 1, 'a lógica dos bichos custa ' + ms.toFixed(3) + ' ms por atualização');
 });
 test('escolher o quadro de cada ovelha e coelho (pickRow) também é barato: menos de 20 µs por bicho', () => {

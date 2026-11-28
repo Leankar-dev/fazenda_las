@@ -153,7 +153,7 @@ const Animals = (() => {
       idle: (S, a) => !meatReady(S, a),
       balloon: (S, a) => meatReady(S, a) ? { icon: 'meat' } : null },
     cavalo: { pen: 'curral', owned: 'cavalo', h: 104, speed: 38, step: 9, bob: .6, touch: 84, sheet: 'cavalo',       // sem right/left: usa a sheet; o balanço é só um respiro, as pernas já se mexem nos quadros
-      shop: { name: 'Cavalo', cost: 650, max: 2, img: 'assets/animais/cavalo/icon.png', info: 'Monte com E e cavalgue quase 2× mais rápido.' },
+      shop: { name: 'Cavalo', cost: 650, max: 4, img: 'assets/animais/cavalo/icon.png', info: 'Monte com E e cavalgue quase 2× mais rápido.' },
       interact: (S, a) => ({ type: 'cavalo', label: 'E — Montar', ref: a }) },
     // Fase 5: ovelha (tosquia, pastar, andar em rebanho) e coelho (pulo, mordiscar, orelhas, foge de quem corre). Descansam à noite (`rests`). As regras (tesoura, intervalo da lã, produto do dia) são do rebanho.js.
     ovelha: { pen: 'pasto', owned: 'ovelha', h: 54, speed: 22, step: 8, bob: 1.2, touch: 52, sheet: 'ovelha', ai: 'sheep', rests: true,
@@ -201,7 +201,7 @@ const Animals = (() => {
     const jobs = [];
     for (const k in KINDS) {
       IMGS[k] = {};
-      if (KINDS[k].sheet) { jobs.push(loader(`${BASE}${KINDS[k].sheet}/${k === 'cavalo' ? 'walk_sheet' : 'sheet'}.png`, IMGS[k], 'sheet').then(() => sliceSheet(k))); continue; }
+      if (KINDS[k].sheet) { jobs.push(loader(`${BASE}${KINDS[k].sheet}/sheet.png`, IMGS[k], 'sheet').then(() => sliceSheet(k))); continue; }
       for (const v of VIEWS) jobs.push(loader(`${BASE}${k}/${v}.png`, IMGS[k], v));
     }
     for (const p of PROPS) jobs.push(loader(`${BASE}props/${p}.png`, IMGS.props, p));

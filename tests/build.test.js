@@ -69,8 +69,8 @@ test('build: falha (código 1) se o index.html deixar de citar um arquivo de có
 
 /* ============================ sprites do cavalo (sheet) ============================ */
 const pngInfo = f => { const b = fs.readFileSync(f); assert.strictEqual(b.toString('latin1', 1, 4), 'PNG', f); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), colorType: b[25] }; };
-test('cavalo: walk_sheet.png, walk_sheet.json e as constantes HORSE do animais.js batem entre si (tamanho, grade, pegada da sombra, quadro de repouso)', () => {
-  const dir = path.join(ROOT, 'assets', 'animais', 'cavalo'), meta = JSON.parse(fs.readFileSync(path.join(dir, 'walk_sheet.json'), 'utf8')), png = pngInfo(path.join(dir, 'walk_sheet.png'));
+test('cavalo: sheet.png, sheet.json e as constantes HORSE do animais.js batem entre si (tamanho, grade, pegada da sombra, quadro de repouso)', () => {
+  const dir = path.join(ROOT, 'assets', 'animais', 'cavalo'), meta = JSON.parse(fs.readFileSync(path.join(dir, 'sheet.json'), 'utf8')), png = pngInfo(path.join(dir, 'sheet.png'));
   assert.deepStrictEqual([png.w, png.h], meta.size, 'tamanho do PNG == json'); assert.strictEqual(png.colorType, 6, 'RGBA (fundo transparente)');
   assert.deepStrictEqual([meta.cell[0] * meta.columns, meta.cell[1] * meta.rows.length], meta.size, 'grade uniforme: colunas x célula');
   const src = fs.readFileSync(path.join(ROOT, 'animais.js'), 'utf8'), blk = /const HORSE = (\{[\s\S]*?\n  \});/.exec(src); assert.ok(blk, 'bloco HORSE no animais.js');
@@ -99,7 +99,7 @@ test('vaca: sheet.png, sheet.json e as constantes COW do animais.js batem entre 
 });
 test('cavalo: os 7 PNGs antigos foram removidos e a loja usa o ícone novo', () => {
   const dir = path.join(ROOT, 'assets', 'animais', 'cavalo'), left = fs.readdirSync(dir).sort();
-  assert.deepStrictEqual(left, ['icon.png', 'walk_sheet.json', 'walk_sheet.png'], 'sobrou arquivo antigo: ' + left);
+  assert.deepStrictEqual(left, ['icon.png', 'sheet.json', 'sheet.png'], 'sobrou arquivo antigo: ' + left);
   const game = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8'), animais = fs.readFileSync(path.join(ROOT, 'animais.js'), 'utf8'); assert.ok(animais.includes("cavalo/icon.png") && !/cavalo\/(front|back|profile|bottomup)/.test(game + animais), 'ninguém cita os sprites antigos');
 });
 test('personagens: walk_sheet.png × walk_sheet.json × constantes WALKERS do game.js batem nos DOIS (grade, altura, laço, repouso); pastas só com o que o jogo usa', () => {

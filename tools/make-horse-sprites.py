@@ -6,11 +6,11 @@ A fonte é um JPEG 1280x720: grade 4 colunas x 3 linhas de células 320x240 com 
   linhas : 0 = parado · 1 = caminhada · 2 = trote/galope   (a célula 1,2 traz um cavalo de FRENTE no lugar de um de costas: a arte usa-o como quadro de frente)
 
 Saída em assets/animais/cavalo/:
-  walk_sheet.png   grade UNIFORME de 6 colunas (quadros) x 4 linhas (direções), células de CELL_W x CELL_H, fundo transparente
+  sheet.png   grade UNIFORME de 6 colunas (quadros) x 4 linhas (direções), células de CELL_W x CELL_H, fundo transparente
                    linha 0 = direita · 1 = esquerda · 2 = frente (anda para baixo) · 3 = costas (anda para cima)
                    colunas 0-3 = CICLO DE CAMINHADA [passo B, passo A, REPOUSO (pernas juntas), passo C] · colunas 4-5 = TROTE (o jogo usa montado)
                    cada quadro ancorado: PÉS na base da célula e o TRONCO (centro do corpo, sem cauda, pernas e crina) no centro dela
-  walk_sheet.json  metadados (célula, linhas, laços, repouso, largura da "pegada" para a sombra) — o jogo usa as mesmas constantes em animais.js
+  sheet.json  metadados (célula, linhas, laços, repouso, largura da "pegada" para a sombra) — o jogo usa as mesmas constantes em animais.js
   icon.png         busto 96x96 (cabeça e pescoço) para a loja
 
 Método:
@@ -157,7 +157,7 @@ for r, d in enumerate(ROW_NAMES):
         if r < 2 and k in LOOP: heights.append(h)
 foot = {d: int(np.median(widths[d])) for d in ROW_NAMES}                       # largura típica do corpo: a sombra usa isto, não a da célula
 os.makedirs(OUT, exist_ok=True)
-png = os.path.join(OUT, 'walk_sheet.png')
+png = os.path.join(OUT, 'sheet.png')
 cv2.imwrite(png, cv2.cvtColor(sheet, cv2.COLOR_RGBA2BGRA), [cv2.IMWRITE_PNG_COMPRESSION, 9])
 
 # ---------- 4. ícone da loja (aparece a 44 px): BUSTO quadrado (cabeça, pescoço e peito); o cavalo inteiro ficaria minúsculo ----------
@@ -176,12 +176,12 @@ icon = np.clip(small, 0, 255).astype(np.uint8)
 cv2.imwrite(os.path.join(OUT, 'icon.png'), cv2.cvtColor(icon, cv2.COLOR_RGBA2BGRA), [cv2.IMWRITE_PNG_COMPRESSION, 9])
 
 meta = {
-    'image': 'walk_sheet.png', 'cell': [CELL_W, CELL_H], 'columns': COLS, 'rows': ROW_NAMES, 'frames': COLS,
+    'image': 'sheet.png', 'cell': [CELL_W, CELL_H], 'columns': COLS, 'rows': ROW_NAMES, 'frames': COLS,
     'anchor': 'pés na base da célula (PAD_B px acima da borda inferior) e centro do tronco no meio da célula', 'padBottom': PAD_B,
     'bodyHeight': int(np.median(heights)), 'footprintWidth': foot, 'idleFrame': {d: IDLE for d in ROW_NAMES},
     'loop': {d: LOOP for d in ROW_NAMES}, 'ride': {d: RIDE for d in ROW_NAMES}, 'size': [CELL_W * COLS, CELL_H * 4],
     'note': 'colunas 0-3 = ciclo de caminhada (a 2 é o repouso, pernas juntas) · colunas 4-5 = trote (montado). Direções do jogo: 0 baixo(front) · 1 cima(back) · 2 esquerda · 3 direita',
 }
-with open(os.path.join(OUT, 'walk_sheet.json'), 'w', encoding='utf-8') as fh: json.dump(meta, fh, ensure_ascii=False, indent=2); fh.write('\n')
-print('walk_sheet.png', sheet.shape[1], 'x', sheet.shape[0], os.path.getsize(png), 'bytes · cell', CELL_W, 'x', CELL_H, '· icon.png', icon.shape[1], 'x', icon.shape[0],
+with open(os.path.join(OUT, 'sheet.json'), 'w', encoding='utf-8') as fh: json.dump(meta, fh, ensure_ascii=False, indent=2); fh.write('\n')
+print('sheet.png', sheet.shape[1], 'x', sheet.shape[0], os.path.getsize(png), 'bytes · cell', CELL_W, 'x', CELL_H, '· icon.png', icon.shape[1], 'x', icon.shape[0],
       '· bodyHeight', meta['bodyHeight'], '· pegadas', foot)

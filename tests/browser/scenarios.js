@@ -465,7 +465,7 @@
     },
   };
 
-  /* Cavalo animado (sprite sheet walk_sheet.png: 6 quadros x 4 direções — 4 de caminhada + 2 de trote): a sheet carrega e é fatiada em 24 quadros com pés na base; o ciclo avança andando e volta ao
+  /* Cavalo animado (sprite sheet cavalo/sheet.png: 6 quadros x 4 direções — 4 de caminhada + 2 de trote): a sheet carrega e é fatiada em 24 quadros com pés na base; o ciclo avança andando e volta ao
      repouso parado; montado e solto, nas 4 direções, desenha sem erro; o ícone da loja (busto) carrega */
   S_['cavalo-sprites'] = {
     seed() { T.reset(); const st = T.fixtureState('save_v1_atual'); st.owned = { vaca: 0, porco: 0, cavalo: 2 }; T.setMainState(st); },
@@ -904,7 +904,7 @@
     ok('energia e água numéricas e dentro da faixa', S.energy === 100 && Number.isFinite(S.water) && S.water >= 0 && S.water <= 50, S.energy + '/' + S.water);
     ok('relógio dentro do dia (06:00..24:00)', S.min >= 360 && S.min <= 1440, S.min);
     ok('posição finita, dir 0..3, laid 1|2 (o rev agora vive no envelope, não no estado)', Number.isFinite(G.P.x) && Number.isFinite(G.P.y) && S.dir >= 0 && S.dir <= 3 && (S.laid === 1 || S.laid === 2) && !('rev' in S), [G.P.x, S.dir, S.laid]);
-    ok('owned limitado ao máximo da loja (4/4/2) — nada de 8.000 animais', S.owned.vaca === 4 && S.owned.porco === 4 && S.owned.cavalo === 2 && G.Animals.list.length <= 11, JSON.stringify(S.owned) + ' animais=' + G.Animals.list.length);
+    ok('owned limitado ao máximo da loja (4/4/4) — nada de 8.000 animais', S.owned.vaca === 4 && S.owned.porco === 4 && S.owned.cavalo === 4 && G.Animals.list.length <= 13, JSON.stringify(S.owned) + ' animais=' + G.Animals.list.length);
     ok('sementes/melhoria/estatística negativas ou enormes viram valores válidos', S.seeds.cenoura === 0 && S.up.basket === 2 && S.stat.till === 0);
   });
   S_['hostil-estado-v2'] = hostile(...lastHostile, { v2: true });
@@ -1176,11 +1176,11 @@
       for (const id of ['curral', 'pasto', 'coelheira']) { const [mx, my] = mid(P[id]); let ok_ = R.has(mx + ',' + my); if (!ok_) for (let dy = -2; dy <= 2 && !ok_; dy++) for (let dx = -2; dx <= 2 && !ok_; dx++) ok_ = R.has((mx + dx) + ',' + (my + dy)); ok('a pé dá para chegar ao meio do ' + id + ' saindo da casa', ok_); }
       let corr = 0; for (let y = 16; y <= 42; y++) for (const x of [45, 46]) if (free(x, y)) corr++; ok('o corredor x=45..46 (y 16–42) está livre de árvore e mato', corr === 27 * 2, corr);
       ok('nenhuma árvore nos recintos e no corredor (a moldura do mapa não conta)', !G.trees.some(t => !t.border && A.keepClear(t.x, t.y)));
-      // lotação máxima do curral: 4 vacas, 4 porcos, 2 cavalos — todos nascem DENTRO do curral, em tile livre
-      for (const [k, n] of [['vaca', 4], ['porco', 4], ['cavalo', 2]]) while (S.owned[k] < n) { S.owned[k]++; A.add(k); }
+      // lotação máxima do curral: 4 vacas, 4 porcos, 4 cavalos — todos nascem DENTRO do curral, em tile livre
+      for (const [k, n] of [['vaca', 4], ['porco', 4], ['cavalo', 4]]) while (S.owned[k] < n) { S.owned[k]++; A.add(k); }
       const inPen = (a, p) => { const tx = Math.floor(a.x / 64), ty = Math.floor(a.y / 64); return tx >= p.in.x0 && tx <= p.in.x1 && ty >= p.in.y0 && ty <= p.in.y1 && !G.blocked(tx, ty); };
       const beasts = A.list.filter(a => a.kind !== 'cachorro');
-      ok('lotação máxima: ' + beasts.length + ' bichos nascem dentro do curral, em tile livre', beasts.length === 10 && beasts.every(a => inPen(a, P.curral)), beasts.filter(a => !inPen(a, P.curral)).length + ' fora');
+      ok('lotação máxima: ' + beasts.length + ' bichos nascem dentro do curral, em tile livre', beasts.length === 12 && beasts.every(a => inPen(a, P.curral)), beasts.filter(a => !inPen(a, P.curral)).length + ' fora');
       steps(G, 400, .1);
       ok('depois de 40 s andando, todos continuam dentro do curral (a cerca confina)', beasts.every(a => inPen(a, P.curral) || a === A.horse), beasts.filter(a => !inPen(a, P.curral)).map(a => a.kind + ':' + Math.round(a.x / 64) + ',' + Math.round(a.y / 64)).join(' '));
       // o que o E faz continua igual (refatorado para a tabela de espécies)
@@ -1192,7 +1192,7 @@
       S.meatDone[pig.idx] = 1; S.min = 9 * 60; r = A.at(...tile(pig), S); ok('porco sem carne: carinho', r && r.type === 'porco' && r.ready === false && r.label === 'E — Fazer carinho');
       // compatibilidade com o que o jogo usa e o catálogo da loja vem da tabela
       ok('IN/AREA/GATE e inArea/inIn/isFence continuam existindo (curral = principal)', A.IN === P.curral.in && A.AREA === P.curral.area && A.inArea(30, 16, 0) && A.inArea(55, 20, 0) && A.inIn(40, 20) && A.isFence(30, 16) && !A.isFence(30, 21));
-      const shop = A.shopCatalog(); ok('a loja: vaca 260/4, porco 180/4, cavalo 650/2 — saiu do animais.js', shop.vaca.cost === 260 && shop.vaca.max === 4 && shop.porco.cost === 180 && shop.cavalo.cost === 650 && shop.cavalo.max === 2 && !shop.ovelha && !shop.coelho);
+      const shop = A.shopCatalog(); ok('a loja: vaca 260/4, porco 180/4, cavalo 650/4 — saiu do animais.js', shop.vaca.cost === 260 && shop.vaca.max === 4 && shop.porco.cost === 180 && shop.cavalo.cost === 650 && shop.cavalo.max === 4 && !shop.ovelha && !shop.coelho);
       // as sheets da ovelha e do coelho carregam e são fatiadas
       const sh = A.IMGS.ovelha, rb = A.IMGS.coelho;
       ok('sheets da ovelha (10 linhas × 6) e do coelho (8 × 6) fatiadas em quadros 116×120 e 120×124', sh.frames && Object.keys(sh.frames).length === 10 && sh.frames.left.length === 6 && sh.frames.left[0].width === 116 && sh.frames.left[0].height === 120 && rb.frames && Object.keys(rb.frames).length === 8 && rb.frames.right[0].width === 120 && rb.frames.right[0].height === 124);
@@ -1341,16 +1341,16 @@
   };
 
   /* ---------- Fase 7 do plano das ovelhas: o REBANHO CHEIO roda no jogo de verdade ----------
-     4 vacas + 4 porcos + 2 cavalos + 8 ovelhas + 8 coelhos + cachorro (27 bichos) + 6 galinhas, câmera sobre os três recintos, 30 s de jogo. NÃO mede tempo: o corredor de testes roda com tempo VIRTUAL
+     4 vacas + 4 porcos + 4 cavalos + 8 ovelhas + 8 coelhos + cachorro (29 bichos) + 6 galinhas, câmera sobre os três recintos, 30 s de jogo. NÃO mede tempo: o corredor de testes roda com tempo VIRTUAL
      (`--virtual-time-budget`), em que `performance.now()` não anda durante um laço síncrono. O custo da lógica é medido em Node, de verdade: tests/desempenho.test.js. */
   S_['desempenho-rebanho'] = {
     seed() { T.reset(); },
     async run() {
       await bootReady(); const G = await startNew(0), A = G.Animals, S = G.S, R = G.Rebanho; S.gold = 1e7;
       for (const id of ['portao', 'tesoura', 'cocho', 'estacao', 'oficina', 'coelheira', 'coelheira', 'coelheira', 'coelheira', 'bebedouro', 'tigela', 'alface', 'toca']) R.buy(S, id); A.syncGear(G.solid, G.MW, S);
-      for (const [k, n] of [['vaca', 4], ['porco', 4], ['cavalo', 2]]) while (S.owned[k] < n) { S.owned[k]++; A.add(k); }
+      for (const [k, n] of [['vaca', 4], ['porco', 4], ['cavalo', 4]]) while (S.owned[k] < n) { S.owned[k]++; A.add(k); }
       for (let i = 0; i < 8; i++) { R.buyAnimal(S, 'ovelha'); A.add('ovelha'); R.buyAnimal(S, 'coelho'); A.add('coelho'); }
-      S.min = 9 * 60; ok('rebanho cheio: ' + A.list.length + ' bichos (27)', A.list.length === 27, A.list.length);
+      S.min = 9 * 60; ok('rebanho cheio: ' + A.list.length + ' bichos (29)', A.list.length === 29, A.list.length);
       for (let i = 0; i < 600; i++) A.update(.05, S);                       // 30 s de jogo
       for (const [cx, cy] of [[38, 24], [55, 23], [52, 38]]) { G.P.x = cx * 64; G.P.y = cy * 64; G.cam.x = Math.max(0, cx * 64 - 640); G.cam.y = Math.max(0, cy * 64 - 400); steps(G, 30); }
       const pens = { vaca: 'curral', porco: 'curral', ovelha: 'pasto', coelho: 'coelheira' }, inside = a => { const p = A.PENS[pens[a.kind]]; const tx = Math.floor(a.x / 64), ty = Math.floor(a.y / 64); return tx >= p.in.x0 && tx <= p.in.x1 && ty >= p.in.y0 && ty <= p.in.y1; };
