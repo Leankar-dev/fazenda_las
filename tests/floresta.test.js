@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path');
 const F = require('../floresta.js');
 
 const L = F.layout(), key = (x, y) => x + ',' + y;
-const trees = new Set(L.trees.map(t => key(t[0], t[1]))), acuris = new Set(L.acuris.map(a => key(a[0], a[1]))), seam = new Set(L.seamClear.map(c => key(c[0], c[1])));
+const trees = new Set(L.trees.map(t => key(t[0], t[1]))), acuris = new Set(L.acuris.map(a => key(a[0], a[1]))), embaubas = new Set(L.embaubas.map(a => key(a[0], a[1]))), seam = new Set(L.seamClear.map(c => key(c[0], c[1])));
 const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 test('as constantes batem com o game.js (fazenda 64 × 49; a mata cresce 14 linhas para cima e 14 para baixo)', () => {
@@ -27,7 +27,7 @@ test('a moldura externa do mapa inteiro é toda árvore; trilhas e clareiras nun
   }
 });
 test('densidade da mata: ~60% dos tiles de mata têm árvore (nem deserto, nem parede maciça)', () => {
-  let n = 0, t = 0; for (let y = F.MINY + 1; y < F.MAXY; y++) for (let x = 1; x < F.MW - 1; x++) if (F.kindAt(x, y) === 'mata') { n++; if (trees.has(key(x, y)) || acuris.has(key(x, y))) t++; }
+  let n = 0, t = 0; for (let y = F.MINY + 1; y < F.MAXY; y++) for (let x = 1; x < F.MW - 1; x++) if (F.kindAt(x, y) === 'mata') { n++; if (trees.has(key(x, y)) || acuris.has(key(x, y)) || embaubas.has(key(x, y))) t++; }
   assert.ok(n > 1000 && t / n > .5 && t / n < .7, (t / n).toFixed(3) + ' de ' + n);
 });
 test('clareiras e trilhas cabem na sua mata, e as duas matas têm as suas (onça e queixada em cada uma)', () => {
@@ -42,15 +42,27 @@ test('palmeiras ACURI: ≥ 8 em cada mata, ao redor das clareiras do queixada, f
   assert.strictEqual(acuris.size, L.acuris.length, 'nenhuma acuri repetida');
   for (const c of F.CLEARINGS.filter(c => c.habitat === 'queixada')) assert.ok(L.acuris.filter(([x, y]) => x >= c.x - 3 && x < c.x + c.w + 3 && y >= c.y - 3 && y < c.y + c.h + 3).length >= 5, 'acuris perto de ' + c.id);
 });
+test('embaúbas: 10 em cada mata, na BEIRA das clareiras e das trilhas (nunca dentro delas), fora da moldura, sem colidir com acuri ou árvore comum, com despensa e dependentes na tabela do ecossistema', () => {
+  for (const z of ['norte', 'sul']) assert.ok(L.embaubas.filter(a => F.zoneAt(a[0], a[1]) === z).length >= 8, 'embaúbas na mata ' + z);
+  const rd = (rc, x, y) => Math.max(rc.x - x, 0, x - (rc.x + rc.w - 1)) + Math.max(rc.y - y, 0, y - (rc.y + rc.h - 1));
+  for (const [x, y, v] of L.embaubas) {
+    assert.ok(F.inWild(x, y) && !F.isBorder(x, y) && !F.inTrail(x, y) && !F.clearingAt(x, y), 'embaúba em lugar inválido: ' + x + ',' + y); assert.ok(v === 0 || v === 1);
+    assert.ok(!trees.has(key(x, y)) && !acuris.has(key(x, y)), 'embaúba sobre outra árvore: ' + x + ',' + y);
+    assert.ok(F.TRAILS.some(t => rd(t, x, y) <= 2) || F.CLEARINGS.some(c => rd(c, x, y) <= 4), 'embaúba longe de trilha e clareira (é pioneira): ' + x + ',' + y);
+  }
+  assert.strictEqual(embaubas.size, L.embaubas.length, 'nenhuma embaúba repetida'); assert.ok(F.isEmbauba(L.embaubas[0][0], L.embaubas[0][1]) && !F.isEmbauba(0, 0));
+  assert.ok(F.ARVORES.embauba.fruits > 0 && F.ARVORES.embauba.leaves > 0 && F.ARVORES.acuri.fruits === 3);
+  assert.ok(F.DEPENDENTES.embauba.tucano && F.DEPENDENTES.embauba.preguica && F.DEPENDENTES.embauba.formiga_azteca && F.DEPENDENTES.acuri.queixada, 'a teia de quem depende de quem');
+});
 test('ACESSÍVEL a pé: da fazenda dá para chegar em TODA clareira (busca em largura, sem atravessar árvore nem acuri; a fazenda só é aberta nas trilhas)', () => {
   const free = (x, y) => {
     if (x < 0 || x >= F.MW || y < F.MINY || y > F.MAXY) return false;
-    if (F.inWild(x, y)) return !trees.has(key(x, y)) && !acuris.has(key(x, y));
+    if (F.inWild(x, y)) return !trees.has(key(x, y)) && !acuris.has(key(x, y)) && !embaubas.has(key(x, y));
     return seam.has(key(x, y)) || (y > 4 && y < 44);                       // a faixa de árvores da fazenda (y 0..4 e 44..48) só passa pelas trilhas
   };
   const bfs = (sx, sy) => { const seen = new Set([key(sx, sy)]), q = [[sx, sy]]; while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!seen.has(key(nx, ny)) && free(nx, ny)) { seen.add(key(nx, ny)); q.push([nx, ny]); } } } return seen; };
   const fromNorth = bfs(12, 5), fromSouth = bfs(24, 43);
-  for (const c of F.CLEARINGS) { const reach = c.zone === 'norte' ? fromNorth : fromSouth; for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) if (!acuris.has(key(x, y))) assert.ok(reach.has(key(x, y)), c.id + ' inalcançável em ' + x + ',' + y); }
+  for (const c of F.CLEARINGS) { const reach = c.zone === 'norte' ? fromNorth : fromSouth; for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) if (!acuris.has(key(x, y)) && !embaubas.has(key(x, y))) assert.ok(reach.has(key(x, y)), c.id + ' inalcançável em ' + x + ',' + y); }
   // as 4 saídas da fazenda existem de verdade (norte x 12–13 e 52–53 em y 0..4; sul x 24–25 e 56–57 em y 44..48)
   for (const [x, y] of [[12, 0], [13, 4], [52, 0], [53, 4], [24, 44], [25, 48], [56, 44], [57, 48]]) assert.ok(seam.has(key(x, y)), 'saída ' + x + ',' + y);
   assert.ok(fromNorth.has(key(52, 5)) && fromSouth.has(key(56, 43)), 'as duas trilhas de cada lado se encontram na fazenda');

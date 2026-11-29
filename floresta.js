@@ -1,6 +1,6 @@
 'use strict';
 /* ============================================================
-   floresta.js  -  as DUAS MATAS da fazenda (norte e sul): layout, trilhas, clareiras e palmeiras ACURI
+   floresta.js  -  as DUAS MATAS da fazenda (norte e sul): layout, trilhas, clareiras, palmeiras ACURI e árvores EMBAÚBA
    Este módulo é só DADOS e LÓGICA (sem DOM): o game.js planta as árvores, desenha o chão e o mapa, e os testes (tests/floresta.test.js) conferem o layout em Node.
 
    COMO O MUNDO CRESCEU (sem mexer em nada que já existia): a fazenda continua 64 × 49 (y 0..48, a casa em y 0..4). A mata NORTE fica ACIMA da casa (y -14..-1) e a mata SUL abaixo
@@ -11,7 +11,11 @@
      • CLEARINGS ... clareiras SEM árvore, reservadas para os bichos da mata que virão (onça, queixada...): o campo `habitat` diz para quem cada uma é
      • ACURI ....... a palmeira acuri (Attalea phalerata): o FRUTO dela alimenta os bichos da mata (o queixada vai comê-lo). Fica ao redor das clareiras de queixada e espalhada pela mata.
                      É solida, não se derruba (o machado só avisa) e cada uma carrega `fruits` (cachos) para a futura IA dos bichos consumirem.
-     • layout() .... as árvores (determinístico: mesma mata em todo jogo), as acuris e as células da fazenda que as trilhas atravessam (o jogo limpa as árvores velhas delas)
+     • EMBAÚBA ..... a árvore pioneira (Cecropia pachystachya): nasce na BEIRA das clareiras e das trilhas, onde bate sol. É a base de uma teia: o fruto (cachos em "dedos") e a folha alimentam
+                     tucano, sanhaço e (no futuro) a preguiça, e o tronco oco abriga a formiga AZTECA, que a defende. Também é sólida, não se derruba e carrega `fruits` e `leaves`.
+     • ECOSSISTEMA . a tabela de quem depende de quem (`ARVORES` + `DEPENDENTES`): é por ela que os bichos que virão (preguiça, queixada, onça...) vão achar comida. A fauna que já vive aqui
+                     (pássaros, besouros, formigas) está em fauna.js.
+     • layout() .... as árvores (determinístico: mesma mata em todo jogo), as acuris, as embaúbas e as células da fazenda que as trilhas atravessam (o jogo limpa as árvores velhas delas)
    ============================================================ */
 const Floresta = (() => {
   const MW = 64, BASE_H = 49, NORTH = 14, SOUTH = 14;
@@ -42,6 +46,21 @@ const Floresta = (() => {
     [48, 57, 0], [51, 60, 1], [54, 57, 0], [57, 60, 1], [59, 57, 0], [47, 60, 0], [33, 50, 1], [44, 51, 0], [38, 58, 1],                                     // sul
   ];
 
+  /* embaúbas: [x, y, variação 0|1]. Beira de trilha e de clareira (pioneira: precisa de luz), nunca dentro delas; entre as clareiras e nas pontas, onde o jogador passa e os bichos vão procurar o fruto. */
+  const EMBAUBA_POS = [
+    [16, -11, 0], [34, -10, 1], [37, -12, 0], [36, -9, 1], [60, -11, 0], [22, -6, 1], [30, -6, 0], [44, -6, 1], [16, -6, 0], [58, -5, 1],                    // norte
+    [30, 53, 0], [36, 52, 1], [42, 53, 0], [50, 52, 1], [27, 58, 1], [44, 59, 1], [45, 57, 0], [61, 58, 1], [22, 53, 0], [40, 52, 1],                      // sul
+  ];
+  /* A despensa de cada árvore da mata (o que os bichos que virão podem comer) e quem depende dela. `fruits` = cachos de fruto, `leaves` = folhas novas; o jogo copia isso para cada árvore. */
+  const ARVORES = {
+    acuri: { name: 'Acuri', sci: 'Attalea phalerata', fruits: 3, leaves: 0 },
+    embauba: { name: 'Embaúba', sci: 'Cecropia pachystachya', fruits: 4, leaves: 3 },
+  };
+  const DEPENDENTES = {
+    acuri: { queixada: 'fruto', arara_azul: 'fruto (o coco da acuri é o prato dela)' },
+    embauba: { tucano: 'fruto', sanhaco: 'fruto', preguica: 'folha (futuro)', formiga_azteca: 'mora no tronco oco e defende a árvore' },
+  };
+
   const inWild = (x, y) => y < 0 || y >= BASE_H;                                   // mata: fora do terreno arável da fazenda
   const inTrail = (x, y) => TRAILS.some(t => inRect(t, x, y));
   const clearingAt = (x, y) => CLEARINGS.find(c => inRect(c, x, y)) || null;
@@ -49,13 +68,14 @@ const Floresta = (() => {
   const zoneAt = (x, y) => y < 0 ? 'norte' : y >= BASE_H ? 'sul' : null;
   const isBorder = (x, y) => x === 0 || x === MW - 1 || y === MINY || y === MAXY;   // a moldura externa do mapa inteiro
   const isAcuri = (x, y) => ACURI_POS.some(a => a[0] === x && a[1] === y);
+  const isEmbauba = (x, y) => EMBAUBA_POS.some(a => a[0] === x && a[1] === y);
 
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   const DENSITY = .6;                                                              // chance de árvore em cada tile da mata
-  /* O layout: as árvores de TODAS as células da mata que não são trilha nem clareira (mais a moldura externa), as acuris e as células da FAZENDA que as trilhas atravessam. */
+  /* O layout: as árvores de TODAS as células da mata que não são trilha nem clareira (mais a moldura externa), as acuris, as embaúbas e as células da FAZENDA que as trilhas atravessam. */
   function layout() {
-    const r = rng(20261128), trees = [], acuris = [], seamClear = [];
+    const r = rng(20261128), trees = [], acuris = [], embaubas = [], seamClear = [];
     for (let y = MINY; y <= MAXY; y++) {
       if (!inWild(0, y)) {
         if (inTrail(12, y) || inTrail(24, y) || inTrail(52, y) || inTrail(56, y)) for (let x = 0; x < MW; x++) if (inTrail(x, y)) seamClear.push([x, y]);
@@ -63,16 +83,17 @@ const Floresta = (() => {
       }
       for (let x = 0; x < MW; x++) {
         const q = r(), u = r(), v = u < .46 ? 0 : u < .92 ? 2 : 1;                // (sempre sorteia: mexer numa trilha não muda o resto da mata) · variações: mais copas verdes (0) e pinheiros (2); a macieira (1) é rara
-        if (isAcuri(x, y)) continue;
+        if (isAcuri(x, y) || isEmbauba(x, y)) continue;
         if (isBorder(x, y)) { trees.push([x, y, v]); continue; }
         if (inTrail(x, y) || clearingAt(x, y)) continue;
         if (q < DENSITY) trees.push([x, y, v]);
       }
     }
     for (const [x, y, v] of ACURI_POS) acuris.push([x, y, v]);
-    return { trees, acuris, seamClear };
+    for (const [x, y, v] of EMBAUBA_POS) embaubas.push([x, y, v]);
+    return { trees, acuris, embaubas, seamClear };
   }
 
-  return { MW, BASE_H, NORTH, SOUTH, MINY, MAXY, TRAILS, CLEARINGS, ZONES, ACURI_POS, inWild, inTrail, clearingAt, kindAt, zoneAt, isBorder, isAcuri, layout, DENSITY };
+  return { MW, BASE_H, NORTH, SOUTH, MINY, MAXY, TRAILS, CLEARINGS, ZONES, ACURI_POS, EMBAUBA_POS, ARVORES, DEPENDENTES, inWild, inTrail, clearingAt, kindAt, zoneAt, isBorder, isAcuri, isEmbauba, layout, DENSITY };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Floresta;      // testes em Node: require('../floresta.js')

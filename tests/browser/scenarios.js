@@ -1109,6 +1109,20 @@
       const ac = AC.find(t => t.x === 45 && t.y === -10), standAt = (tx, ty, dir) => { G.P.x = (tx + .5) * 64; G.P.y = (ty + .55) * 64; G.P.dir = dir; };
       S.energy = 100; G.selectTool(5); const hp0 = ac.hp, w0 = S.wood; for (let k = 0; k < 4; k++) { standAt(45, -11, 0); G.useTool(45, -10); steps(G, 14); }
       ok('o machado NÃO derruba a acuri (a palmeira continua em pé, sem madeira)', G.treeGrid[G.idx(45, -10)] === ac && ac.hp === hp0 && S.wood === w0, S.wood);
+      // embaúbas: sólidas, intocáveis (o machado só avisa), com fruto, folha e formigas Azteca para a teia da mata
+      const EM = G.trees.filter(t => t.embauba), em = EM[0];
+      ok('embaúbas: ' + Floresta.EMBAUBA_POS.length + ' árvores, sólidas, com 4 cachos de fruto, 3 de folha e 7 formigas Azteca, fora da trilha e da clareira', EM.length === Floresta.EMBAUBA_POS.length && EM.every(t => G.treeGrid[G.idx(t.x, t.y)] === t && G.blocked(t.x, t.y) && t.fruits === 4 && t.leaves === 3 && t.ants === 7 && !FL.inTrail(t.x, t.y) && !FL.clearingAt(t.x, t.y) && !t.acuri), EM.length);
+      S.energy = 100; G.selectTool(5); const hpE = em.hp, wE = S.wood; for (let k = 0; k < 4; k++) { standAt(em.x, em.y + 1, 1); G.useTool(em.x, em.y); steps(G, 14); }
+      ok('o machado NÃO derruba a embaúba (continua em pé, sem madeira)', G.treeGrid[G.idx(em.x, em.y)] === em && em.hp === hpE && S.wood === wE && !S.felled.some(f => f[0] === em.x && f[1] === em.y), S.wood);
+      // a fauna das matas: pássaros, besouros e formigas (ambiente; nada disso vai para o save)
+      const FA = G.fauna;
+      ok('a fauna existe: 36 pássaros de 7 espécies, 22 besouros de 4, 6 formigueiros e 12 trilhas de saúva', !!FA && FA.birds.length === 36 && new Set(FA.birds.map(b => b.sp)).size === 7 && FA.beetles.length === 22 && new Set(FA.beetles.map(b => b.k)).size === 4 && FA.nests.length === 6 && FA.trails.length === 12, FA && [FA.birds.length, FA.beetles.length, FA.nests.length, FA.trails.length].join('/'));
+      S.min = 9 * 60; S.rain = false; G.P.x = 30 * 64; G.P.y = -6 * 64; G.cam.y = -11 * 64; steps(G, 60);
+      const vis = FA.birds.filter(b => b.state !== 'gone' && b.al > .9).length; ok('de dia, sem chuva, os pássaros estão na mata (todos visíveis)', vis === 36, vis);
+      ok('o save não ganhou nada da fauna (ambiente)', !('fauna' in S) && !JSON.stringify(S).includes('"sanhaco"'), '');
+      S.min = 21 * 60; steps(G, 60); const nv = FA.birds.filter(b => b.state !== 'gone').length; ok('à noite os pássaros dormem (somem da mata) e os besouros do dia também', nv === 0 && FA.beetles.filter(b => !G.Fauna.BEETLES[b.k].night).every(b => b.al === 0), nv);
+      S.min = 9 * 60; steps(G, 400); ok('de manhã eles voltam (todos, cada um com poleiro)', FA.birds.every(b => b.state !== 'gone' && (b.perch || b.to)), FA.birds.filter(b => b.state === 'gone').length);
+      ok('desenhou embaúbas, formigas, besouros e pássaros sem erro JS', !window.__errs.length, window.__errs.join('|'));
       const lay = FL.layout().trees, tr = lay.find(([x, y]) => y < -2 && y > -7 && x > 20 && x < 38 && !G.blocked(x, y + 1) && G.treeGrid[G.idx(x, y)]) || lay.find(([x, y]) => y < 0 && y > -12 && !G.blocked(x, y + 1) && G.treeGrid[G.idx(x, y)]);
       ok('achei uma árvore comum da mata para derrubar (com o tile de baixo livre)', !!tr, JSON.stringify(tr));
       if (tr) {

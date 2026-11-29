@@ -607,6 +607,197 @@ const Art = (() => {
     g.restore();
   }
 
+  /* ---------------- EMBAÚBA (árvore da mata) ----------------
+     Cecropia pachystachya: tronco fino, reto e claro, marcado por ANÉIS (as cicatrizes das folhas); raízes escora (pernas) na base; poucos galhos que sobem em candelabro, cada um terminando num tufo
+     de folhas GRANDES em forma de mão aberta (9 lobos), verdes por cima e prateadas por baixo (as que pendem mostram o lado branco); do galho pendem os "dedos" do fruto (amarelo-esverdeados).
+     Duas variações (a 1 é mais baixa e inclinada). O tronco é o lugar das formigas Azteca: `embaubaTrunk(v, f)` dá o ponto do tronco (f: 0 = pé, 1 = copa) em coordenadas do sprite, relativas à base
+     (o jogo desenha com a base da imagem no pé da árvore). */
+  const EMB = [{ top: 116, lean: 5 }, { top: 138, lean: -7 }], EMB_W = 208, EMB_H = 270, EMB_CX = 104;
+  function embaubaTrunk(v, f) {
+    const e = EMB[v], base = EMB_H - 10, y = base - 26 - (base - 26 - (e.top + 22)) * f, k = (base - y) / (base - e.top), x = EMB_CX + e.lean * k;
+    return { x: x - EMB_W / 2, y: y - EMB_H, w: 10 - 3 * f };
+  }
+  function lobedLeaf(g, x, y, R, rot, squash, silver, r) {
+    const N = 9; g.save(); g.translate(x, y); g.rotate(rot); g.scale(1, squash);
+    const pts = []; for (let i = 0; i < N * 2; i++) { const a = i * Math.PI / N, rr = i % 2 ? R * .6 : R * (.92 + r() * .12); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+    g.beginPath(); for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; if (i === 0) g.moveTo(mx, my); else g.quadraticCurveTo(p[0], p[1], mx, my); }
+    g.quadraticCurveTo(pts[0][0], pts[0][1], (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2); g.closePath();
+    const gr = g.createRadialGradient(-R * .2, -R * .25, R * .1, 0, 0, R); if (silver) { gr.addColorStop(0, '#f1f6ee'); gr.addColorStop(1, '#aebfa8'); } else { gr.addColorStop(0, '#7ccf52'); gr.addColorStop(.6, '#3f9a3c'); gr.addColorStop(1, '#25682c'); }
+    g.fillStyle = gr; g.fill(); g.strokeStyle = silver ? 'rgba(70,90,70,.55)' : 'rgba(18,60,20,.5)'; g.lineWidth = 1.1; g.stroke();
+    g.strokeStyle = silver ? 'rgba(90,110,88,.6)' : 'rgba(200,245,150,.5)'; g.lineWidth = 1;
+    for (let i = 0; i < N; i++) { const a = i * TAU / N; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * R * .8, Math.sin(a) * R * .8); g.stroke(); }
+    g.fillStyle = silver ? '#8a9c82' : '#2c6a26'; g.beginPath(); g.arc(0, 0, R * .09, 0, TAU); g.fill();
+    g.restore();
+  }
+  function drawEmbauba(v) {
+    return mk(EMB_W, EMB_H, (g, W, H) => {
+      const r = mulberry32(1200 + v * 17), e = EMB[v], cx = EMB_CX, base = H - 10, top = e.top, crownX = cx + e.lean;
+      shadow(g, cx, base, 34, 9, .3);
+      // raízes escora: pernas finas que saem do tronco e abrem para o chão
+      g.lineCap = 'round';
+      for (const [dx, up] of [[-26, 34], [-13, 40], [14, 38], [27, 32]]) {
+        g.strokeStyle = '#6f6048'; g.lineWidth = 4.2; g.beginPath(); g.moveTo(cx + Math.sign(dx) * 3, base - up); g.quadraticCurveTo(cx + dx * .5, base - up * .3, cx + dx, base + 1); g.stroke();
+        g.strokeStyle = 'rgba(210,195,160,.45)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(cx + Math.sign(dx) * 2, base - up); g.quadraticCurveTo(cx + dx * .45, base - up * .3, cx + dx - Math.sign(dx), base - 1); g.stroke();
+      }
+      // tronco claro e liso, com anéis
+      const tg = g.createLinearGradient(cx - 8, 0, cx + 8, 0); tg.addColorStop(0, '#d8cfb4'); tg.addColorStop(.5, '#b4a98c'); tg.addColorStop(1, '#7c7158');
+      g.fillStyle = tg; g.beginPath(); g.moveTo(cx - 8, base - 6); g.quadraticCurveTo(cx - 6 + e.lean * .3, (base + top) / 2, crownX - 5, top + 18); g.lineTo(crownX + 5, top + 18); g.quadraticCurveTo(cx + 6 + e.lean * .3, (base + top) / 2, cx + 8, base - 6); g.closePath(); g.fill();
+      for (let y = base - 26; y > top + 22; y -= 11 + r() * 3) { const k = (base - y) / (base - top), x = cx + e.lean * k, w = 8 - 3 * k; g.strokeStyle = 'rgba(70,58,38,.5)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x, y + 2.6, x + w, y); g.stroke(); g.strokeStyle = 'rgba(255,250,230,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - w + 1, y - 2); g.quadraticCurveTo(x, y + .6, x + w - 1, y - 2); g.stroke(); }
+      // galhos em candelabro e as folhas
+      const tips = v === 0 ? [[-48, -12], [-24, -44], [4, -64], [32, -42], [50, -10]] : [[-44, -8], [-14, -40], [20, -50], [46, -16]];
+      const sil = v === 0 ? [[-54, 28, -1.0], [52, 30, 1.0], [-26, 38, -.5]] : [[-50, 32, -.9], [48, 32, .9]];
+      for (const [dx, dy, rot] of sil) lobedLeaf(g, crownX + dx, top + dy, 31, rot, .78, true, r);          // as de baixo pendem: aparece o lado prateado
+      g.strokeStyle = '#7a6a50'; for (const [dx, dy] of tips) { g.lineWidth = 4.2; g.beginPath(); g.moveTo(crownX, top + 20); g.quadraticCurveTo(crownX + dx * .35, top + dy * .55 + 12, crownX + dx, top + dy); g.stroke(); }
+      // os dedos do fruto (espigas pendentes), presos no galho da frente
+      const fx = crownX + (v === 0 ? 12 : -10), fy = top + 22;
+      g.strokeStyle = '#6a5a3c'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(fx, fy - 6); g.lineTo(fx, fy + 2); g.stroke();
+      for (let i = 0; i < 5; i++) { const ox = (i - 2) * 4.6 + (r() - .5) * 2, len = 26 + r() * 10, fg = g.createLinearGradient(0, fy, 0, fy + len); fg.addColorStop(0, '#d2dc6c'); fg.addColorStop(1, '#8aa63a'); g.fillStyle = fg; g.beginPath(); g.moveTo(fx + ox - 2, fy + 2); g.lineTo(fx + ox - 1.7, fy + len); g.quadraticCurveTo(fx + ox, fy + len + 4, fx + ox + 1.7, fy + len); g.lineTo(fx + ox + 2, fy + 2); g.closePath(); g.fill(); g.strokeStyle = 'rgba(70,90,20,.45)'; g.lineWidth = .8; g.stroke(); }
+      for (const [dx, dy] of tips) lobedLeaf(g, crownX + dx, top + dy, 36 + r() * 6, (r() - .5) * .5, .56 + r() * .08, false, r);        // as de cima, abertas para o céu
+      lobedLeaf(g, crownX + 4, top - 18, 29, 0, .62, false, r);
+    });
+  }
+
+  /* ---------------- PÁSSAROS ----------------
+     Um desenhista só, comandado por uma "cara" de cada espécie (cores, bico, cauda, tamanho). Cada pássaro tem 5 quadros virados para a direita: EMPOLEIRADO (pés na origem) e VOANDO em 4 batidas de asa
+     (centro na origem). O jogo espelha, inclina e dimensiona (sing/peck/preen) por cima. */
+  const BIRD_LOOK = {
+    tucano: { s: 1.1, back: '#1b181b', belly: '#1b181b', head: '#1b181b', throat: '#f6f1e2', rump: '#f2ecd8', wing: '#2a252a', bill: { c1: '#ffb02a', c2: '#e2561a', len: 24, h: 9.5, tip: '#1d1819', curve: .16 }, tail: { len: 15, w: 7.4, c: '#1b181b' }, ring: '#3aa0e2', leg: '#6a8aa6' },
+    arara_azul: { s: 1.35, back: '#2c44b8', belly: '#3452cc', head: '#2c44b8', wing: '#1c2d98', bill: { c1: '#2a2a2e', c2: '#111', len: 10.5, h: 8.4, tip: '#111', hook: 1 }, tail: { len: 34, w: 6, c: '#1c2d98' }, face: '#f1c814', ring: '#f1c814', leg: '#4a4448' },
+    arara_vermelha: { s: 1.3, back: '#d82a1c', belly: '#e03a22', head: '#d82a1c', wing: '#2b76d2', wing2: '#e9c01c', bill: { c1: '#f2e9d2', c2: '#d8caa6', len: 10, h: 8, tip: '#2a2428', hook: 1 }, tail: { len: 34, w: 6, c: '#d82a1c', end: '#2b76d2' }, face: '#f6f0e6', ring: '#e8e0d0', leg: '#6a5a58' },
+    bem_te_vi: { s: .86, back: '#7b5a37', belly: '#f4d02c', head: '#171515', throat: '#fbfbf4', brow: '#ffffff', wing: '#5f4429', bill: { c1: '#2a2626', c2: '#171515', len: 8, h: 3.8, tip: '#171515' }, tail: { len: 14, w: 5.4, c: '#5f4429' }, leg: '#2a2626' },
+    sabia: { s: .9, back: '#8a6a52', belly: '#dc7a2c', head: '#6e5240', throat: '#e7dccf', wing: '#715646', bill: { c1: '#eab42c', c2: '#d99a1a', len: 7, h: 3.4, tip: '#d99a1a' }, tail: { len: 14, w: 5.4, c: '#6e5240' }, ring: '#eab42c', leg: '#d99a1a' },
+    sanhaco: { s: .8, back: '#8da7c6', belly: '#aebfd4', head: '#8da7c6', wing: '#5c80b4', bill: { c1: '#4a4e56', c2: '#33363c', len: 6.2, h: 3.6, tip: '#33363c' }, tail: { len: 13, w: 5, c: '#5c80b4' }, leg: '#33363c' },
+    tie: { s: .8, back: '#c4182a', belly: '#d4202e', head: '#c4182a', wing: '#2b0c12', bill: { c1: '#e2dfd2', c2: '#bdbbb0', len: 6.4, h: 3.6, tip: '#bdbbb0' }, tail: { len: 13, w: 5.4, c: '#2b0c12' }, leg: '#3a3030' },
+  };
+  const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
+  function shade(hex, k) { const n = parseInt(hex.slice(1), 16), f = c => Math.round(clampN(c + (k < 0 ? c * k : (255 - c) * k), 0, 255)); return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')'; }
+  function billPath(g, x, y, b) {
+    const ph = b.h / 2, L = b.len;
+    if (b.hook) { g.beginPath(); g.moveTo(x - 1, y - ph); g.quadraticCurveTo(x + L * .7, y - ph - 1, x + L, y + ph * .2); g.quadraticCurveTo(x + L - 1, y + ph * 1.6, x + L * .55, y + ph * 1.1); g.lineTo(x - 1, y + ph); g.closePath(); return; }
+    g.beginPath(); g.moveTo(x - 1, y - ph); g.quadraticCurveTo(x + L * .6, y - ph - (b.curve || 0) * L * .35, x + L, y + (b.curve || 0) * L * .22); g.quadraticCurveTo(x + L * .6, y + ph * .9 + (b.curve || 0) * L * .12, x - 1, y + ph); g.closePath();
+  }
+  function drawBill(g, x, y, b) {
+    billPath(g, x, y, b); const gr = g.createLinearGradient(x, y - b.h / 2, x, y + b.h / 2); gr.addColorStop(0, b.c1); gr.addColorStop(1, b.c2); g.fillStyle = gr; g.fill(); g.strokeStyle = 'rgba(30,20,10,.55)'; g.lineWidth = .9; g.stroke();
+    if (b.tip && b.tip !== b.c2 && !b.hook) { g.save(); billPath(g, x, y, b); g.clip(); g.fillStyle = b.tip; g.fillRect(x + b.len * .82, y - b.h, b.len, b.h * 2); g.restore(); }
+    if (b.hook) { g.save(); billPath(g, x, y, b); g.clip(); g.fillStyle = b.tip; g.fillRect(x, y + b.h * .1, b.len, b.h); g.restore(); }
+  }
+  function drawBirdPerched(g, L) {
+    const t = L.tail; g.save(); g.scale(L.s, L.s);
+    g.save(); g.translate(-6, -14); g.rotate(2.7); g.fillStyle = t.c; g.beginPath(); g.moveTo(0, -t.w / 2); g.lineTo(t.len, -t.w * .38); g.quadraticCurveTo(t.len + 2, 0, t.len, t.w * .38); g.lineTo(0, t.w / 2); g.closePath(); g.fill(); if (t.end) { g.fillStyle = t.end; g.fillRect(t.len * .78, -t.w * .42, t.len * .24, t.w * .84); } g.restore();
+    g.strokeStyle = L.leg; g.lineWidth = 1.7; g.lineCap = 'round'; for (const dx of [-1.5, 2.5]) { g.beginPath(); g.moveTo(dx, -8); g.lineTo(dx, -.5); g.stroke(); g.beginPath(); g.moveTo(dx - 2, 0); g.lineTo(dx + 2.4, 0); g.stroke(); }
+    g.save(); g.translate(0, -17); g.rotate(-.62);
+    g.fillStyle = L.back; g.beginPath(); g.ellipse(0, 0, 11, 7.6, 0, 0, TAU); g.fill();
+    g.save(); g.beginPath(); g.ellipse(0, 0, 11, 7.6, 0, 0, TAU); g.clip(); g.fillStyle = L.belly; g.beginPath(); g.ellipse(3.2, 3.4, 10.5, 5.8, .1, 0, TAU); g.fill(); if (L.rump) { g.fillStyle = L.rump; g.fillRect(-12, -5, 4, 4); } g.restore();
+    g.restore();
+    g.fillStyle = L.wing; g.beginPath(); g.ellipse(-3.2, -17.5, 8.6, 4.2, -.66, 0, TAU); g.fill(); if (L.wing2) { g.fillStyle = L.wing2; g.beginPath(); g.ellipse(-.4, -19.2, 4.6, 1.8, -.66, 0, TAU); g.fill(); }
+    g.fillStyle = L.head; g.beginPath(); g.arc(7.4, -28.6, 5.6, 0, TAU); g.fill();
+    if (L.throat) { g.fillStyle = L.throat; g.beginPath(); g.ellipse(9.4, -24.2, 3.8, 3.2, .3, 0, TAU); g.fill(); }
+    if (L.face) { g.fillStyle = L.face; g.beginPath(); g.ellipse(10.6, -27, 3.2, 2.6, 0, 0, TAU); g.fill(); }
+    if (L.brow) { g.strokeStyle = L.brow; g.lineWidth = 1.5; g.beginPath(); g.moveTo(4.8, -31.4); g.lineTo(11.2, -30); g.stroke(); }
+    drawBill(g, 11.6, -28.4, L.bill);
+    if (L.ring) { g.strokeStyle = L.ring; g.lineWidth = 1.5; g.beginPath(); g.arc(8.4, -29.6, 2.5, 0, TAU); g.stroke(); }
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(8.4, -29.6, 1.7, 0, TAU); g.fill(); g.fillStyle = '#100c0a'; g.beginPath(); g.arc(8.8, -29.6, 1.1, 0, TAU); g.fill();
+    g.restore();
+  }
+  function drawBirdFlying(g, L, el) {          // el: elevação da asa (1 = para cima, 0 = aberta, -1 = para baixo)
+    const t = L.tail; g.save(); g.scale(L.s, L.s); g.rotate(-.1);
+    g.fillStyle = t.c; g.beginPath(); g.moveTo(-7, -2.6); g.lineTo(-7 - t.len * 1.05, -1.4); g.quadraticCurveTo(-9 - t.len * 1.05, 0, -7 - t.len * 1.05, 1.6); g.lineTo(-7, 2.6); g.closePath(); g.fill(); if (t.end) { g.fillStyle = t.end; g.fillRect(-7 - t.len * 1.05, -2, t.len * .24, 3.6); }
+    const wing = (far) => {
+      const sx = 1, sy = -2.2, Lw = (far ? 15 : 19) + (L.s > 1.2 ? 4 : 0), tipx = sx - 4 - Lw * .28 * (1 - Math.abs(el) * .3), tipy = sy - Lw * .92 * el + (el < 0 ? 2 : 0);
+      g.fillStyle = far ? shade(L.wing, -.18) : L.wing; g.beginPath(); g.moveTo(sx + 5, sy); g.quadraticCurveTo(tipx + 9, tipy + (el > 0 ? 5 : -5), tipx, tipy); g.quadraticCurveTo(tipx - 3, tipy + (el > 0 ? 7 : -7), sx - 10, sy + 1); g.closePath(); g.fill();
+      if (!far && L.wing2) { g.fillStyle = L.wing2; g.beginPath(); g.moveTo(sx + 2, sy); g.quadraticCurveTo(tipx + 9, tipy * .7, tipx + 3, tipy * .65); g.lineTo(sx - 5, sy + .5); g.closePath(); g.fill(); }
+    };
+    wing(true);
+    g.fillStyle = L.back; g.beginPath(); g.ellipse(0, 0, 11.5, 5.2, 0, 0, TAU); g.fill();
+    g.save(); g.beginPath(); g.ellipse(0, 0, 11.5, 5.2, 0, 0, TAU); g.clip(); g.fillStyle = L.belly; g.beginPath(); g.ellipse(1, 3.2, 11, 3.6, 0, 0, TAU); g.fill(); g.restore();
+    g.fillStyle = L.head; g.beginPath(); g.arc(11.4, -1.4, 4.7, 0, TAU); g.fill();
+    if (L.throat) { g.fillStyle = L.throat; g.beginPath(); g.ellipse(12.2, 1.2, 3, 2.2, .2, 0, TAU); g.fill(); }
+    if (L.face) { g.fillStyle = L.face; g.beginPath(); g.ellipse(13.6, -.6, 2.6, 2.2, 0, 0, TAU); g.fill(); }
+    drawBill(g, 14.8, -1.2, L.bill);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(12.6, -2.4, 1.5, 0, TAU); g.fill(); g.fillStyle = '#100c0a'; g.beginPath(); g.arc(12.9, -2.4, .95, 0, TAU); g.fill();
+    wing(false);
+    g.restore();
+  }
+  function drawBirds() {
+    const out = {};
+    for (const id in BIRD_LOOK) {
+      const L = Object.assign({}, BIRD_LOOK[id]); L.s *= 1.15; const big = L.s * 70 + 30 | 0, W = Math.round(big * 1.7), H = Math.round(big * 1.35);
+      out[id] = {
+        w: W, h: H, perch: mk(W, H, g => { g.translate(W * .46, H - 6); drawBirdPerched(g, L); }),
+        fly: [1, 0, -1, 0].map(el => mk(W, H, g => { g.translate(W * .52, H * .55); drawBirdFlying(g, L, el); })),
+      };
+    }
+    return out;
+  }
+  /* Desenha um pássaro (estado do fauna.js): sombra no chão e o sprite (empoleirado com seus gestos, ou voando com as batidas de asa) no ar. `al` = transparência (aparece/some). */
+  function drawBird(g, sprites, b, time) {
+    const sp = sprites[b.sp]; if (!sp || b.al <= 0) return;
+    const flying = b.state === 'fly', h = b.h;
+    g.save(); g.globalAlpha = b.al * clampN(.34 - h / 520, .12, .34); g.fillStyle = '#000'; g.beginPath(); g.ellipse(b.x, b.y, 9 * (1 - Math.min(.4, h / 400)), 3.2, 0, 0, TAU); g.fill(); g.restore();
+    g.save(); g.globalAlpha = b.al;
+    if (flying) {
+      const im = sp.fly[Math.floor((time * 11 + b.phase * 3) % 4)], desc = b.to && b.from && b.to.h < b.from.h;
+      g.translate(b.x, b.y - h - 4); g.scale(b.dir, 1); g.rotate(desc ? .14 : -.1); g.drawImage(im, -sp.w * .52, -sp.h * .55);
+    } else {
+      const a = b.at, bob = Math.sin(time * 2 + b.phase) * .35;
+      g.translate(b.x, b.y - h); g.scale(b.dir, 1);
+      if (b.anim === 'peck') { const k = Math.max(0, Math.sin(a * 9)); g.rotate(k * .42); g.translate(0, k * 1.5); }
+      else if (b.anim === 'preen') g.rotate(Math.sin(a * 7) * .07 - .06);
+      else if (b.anim === 'sing') { g.rotate(-.12); g.scale(1 + Math.sin(a * 22) * .025, 1 - Math.sin(a * 22) * .03); }
+      else g.translate(0, bob);
+      g.drawImage(sp.perch, -sp.w * .46, -sp.h + 6);
+    }
+    g.restore();
+  }
+
+  /* ---------------- BESOUROS (vistos de cima, andando) e FORMIGAS ---------------- */
+  function drawBeetle(g, kind, x, y, ang, leg, moving, al) {
+    g.save(); g.globalAlpha = al; g.translate(x, y);
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(0, 2.2, kind === 'rinoceronte' ? 9.5 : 6.6, 3.6, 0, 0, TAU); g.fill();
+    g.rotate(kind === 'rola_bosta' ? ang + Math.PI : ang);
+    const big = kind === 'rinoceronte' ? 1.55 : kind === 'joaninha' ? .78 : kind === 'esmeralda' ? 1.02 : .95;
+    g.scale(big * 1.3, big * 1.3);
+    if (kind === 'rola_bosta') { g.save(); g.rotate(Math.PI); ball(g, 11.5, 0, 5.2, '#8a5a30', '#3c2410'); g.strokeStyle = 'rgba(30,16,6,.45)'; g.lineWidth = .8; g.beginPath(); g.arc(11.5, 0, 3.1, leg * .9, leg * .9 + 2.2); g.stroke(); g.restore(); }
+    g.strokeStyle = '#1b1410'; g.lineWidth = .9; g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) { const ph = moving ? Math.sin(leg * 1.6 + i * 2.1 + (sd > 0 ? Math.PI : 0)) : 0, bx = 2.8 - i * 3.2; g.beginPath(); g.moveTo(bx, sd * 2.2); g.lineTo(bx + ph * 1.6 + (i - 1) * .9, sd * 6.4); g.stroke(); }
+    if (kind === 'joaninha') {
+      g.fillStyle = '#16100e'; g.beginPath(); g.arc(4.8, 0, 2, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.fillRect(5.6, -1.7, .9, .9); g.fillRect(5.6, .8, .9, .9);
+      ball(g, -.6, 0, 5.3, '#ef3a2c', '#aa1810'); g.fillStyle = '#16100e'; for (const [dx, dy] of [[-2, -2.4], [-2, 2.4], [1, -1.4], [1, 1.4], [-4, 0]]) { g.beginPath(); g.arc(dx, dy, .95, 0, TAU); g.fill(); }
+      g.strokeStyle = 'rgba(20,10,8,.6)'; g.lineWidth = .6; g.beginPath(); g.moveTo(3.8, 0); g.lineTo(-5.6, 0); g.stroke();
+    } else {
+      const pal = kind === 'esmeralda' ? ['#58f09a', '#0d7a50'] : kind === 'rinoceronte' ? ['#7a4126', '#3a1c0e'] : ['#3a3a44', '#0e0e12'];
+      if (kind === 'rinoceronte') { g.strokeStyle = '#2a140a'; g.lineWidth = 2; g.beginPath(); g.moveTo(8.6, 0); g.quadraticCurveTo(12.8, -.4, 13.6, -3.6); g.stroke(); g.lineWidth = 1.3; g.beginPath(); g.moveTo(6, 0); g.lineTo(8.4, 0); g.stroke(); }
+      g.fillStyle = kind === 'esmeralda' ? '#0d6a44' : '#16100e'; g.beginPath(); g.ellipse(7.9, 0, 2.2, 2.4, 0, 0, TAU); g.fill();
+      ball(g, -1.6, 0, 6.2, pal[0], pal[1], .76);
+      g.fillStyle = kind === 'esmeralda' ? '#14a874' : kind === 'rinoceronte' ? '#5a2e18' : '#2a2a32'; g.beginPath(); g.ellipse(4.2, 0, 2.7, 3.3, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = .7; g.beginPath(); g.moveTo(2.2, 0); g.lineTo(-7.4, 0); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(-2.6, -2, 2.2, .9, -.2, 0, TAU); g.fill();
+      g.strokeStyle = '#1b1410'; g.lineWidth = .6; g.beginPath(); g.moveTo(9, -.8); g.lineTo(11, -2); g.moveTo(9, .8); g.lineTo(11, 2); g.stroke();
+    }
+    g.restore();
+  }
+  /* uma formiga de lado a lado (de cima): `col` = cor do corpo; `carry` = cor do pedaço de folha que ela leva (ou null); `big` = escala */
+  function drawAnt(g, x, y, ang, t, col, carry, big) {
+    g.save(); g.translate(x, y); g.rotate(ang); const s = big || 1; g.scale(s, s);
+    g.strokeStyle = col; g.lineWidth = .7; g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) { const ph = Math.sin(t * 16 + i * 2.1 + (sd > 0 ? Math.PI : 0)) * 1.1; g.beginPath(); g.moveTo(-.4 + (i - 1) * 1.1, 0); g.lineTo(-.4 + (i - 1) * 1.1 + ph, sd * 3); g.stroke(); }
+    g.fillStyle = col; g.beginPath(); g.ellipse(-3.2, 0, 2.5, 1.9, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(-.3, 0, 1.5, 1.2, 0, 0, TAU); g.fill(); g.beginPath(); g.arc(2.2, 0, 1.45, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(3.2, -.6); g.lineTo(4.6, -1.8); g.moveTo(3.2, .6); g.lineTo(4.6, 1.8); g.stroke();
+    g.restore();
+    if (carry) { g.save(); g.translate(x + Math.cos(ang) * 1.4, y - 4.2 * s); g.rotate(Math.sin(t * 5 + x) * .08 + .35); g.fillStyle = carry; g.beginPath(); g.ellipse(0, 0, 3.8 * s, 2.5 * s, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(20,70,20,.55)'; g.lineWidth = .5; g.beginPath(); g.moveTo(-3.4 * s, 0); g.lineTo(3.4 * s, 0); g.stroke(); g.restore(); }
+  }
+  function drawNest(v) {          // formigueiro de saúva: monte de terra solta com a boca de entrada
+    return mk(76, 42, (g, W, H) => {
+      const r = mulberry32(2300 + v), c1 = v ? '#a8683a' : '#9a7448', c2 = v ? '#6a3a1e' : '#5e4528';
+      shadow(g, 38, 31, 31, 7, .3);
+      const gr = g.createRadialGradient(32, 14, 3, 38, 26, 36); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(5, 32); g.quadraticCurveTo(10, 14, 38, 10); g.quadraticCurveTo(66, 14, 71, 32); g.quadraticCurveTo(38, 38, 5, 32); g.fill();
+      for (let i = 0; i < 46; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 30, x = 38 + Math.cos(a) * d, y = 28 + Math.sin(a) * d * .42 - 4; g.fillStyle = `rgba(${r() < .5 ? '60,34,16' : '190,140,90'},${.35 + r() * .35})`; g.beginPath(); g.ellipse(x, y, 1.4 + r() * 2, 1 + r() * 1.2, 0, 0, TAU); g.fill(); }
+      g.fillStyle = '#1a0e06'; g.beginPath(); g.ellipse(36, 22, 6.5, 3, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(36, 23.4, 5, 2, 0, 0, TAU); g.fill();
+      g.fillStyle = '#6a8a3a'; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(18 + r() * 40, 30 + r() * 4, 2.4, 1.3, r(), 0, TAU); g.fill(); }      // pedacinhos de folha na boca do ninho
+    });
+  }
+
   /* ---------------- ícones de HUD (dataURL) ---------------- */
   function icon(canvas, size = 48) {
     const c = mk(size, size, g => {
@@ -618,12 +809,12 @@ const Art = (() => {
   }
 
   const out = {
-    TAU, mk, ball, leaf, shadow, mulberry32, crops, drawCan, drawChicken, drawEgg, icon,
+    TAU, mk, ball, leaf, shadow, mulberry32, crops, drawCan, drawChicken, drawEgg, icon, drawBird, drawBeetle, drawAnt, embaubaTrunk, BIRD_LOOK,
     CW, CH, FRUIT_SP,
-    stall: null, sign: null, bin: null, well: null, coop: null, trees: [], rocks: [], stump: null, bushes: [], acuri: [],
+    stall: null, sign: null, bin: null, well: null, coop: null, trees: [], rocks: [], stump: null, bushes: [], acuri: [], embauba: [], birds: null, nests: [],
     init() {
       this.stall = drawStall(); this.sign = drawSign(); this.bin = drawBin(); this.well = drawWell(); this.coop = drawCoop();
-      this.trees = [0, 1, 2].map(drawTree); this.acuri = [0, 1].map(drawAcuri); this.rocks = [0, 1].map(drawRock); this.stump = drawStump();
+      this.trees = [0, 1, 2].map(drawTree); this.acuri = [0, 1].map(drawAcuri); this.embauba = [0, 1].map(drawEmbauba); this.birds = drawBirds(); this.nests = [0, 1].map(drawNest); this.rocks = [0, 1].map(drawRock); this.stump = drawStump();
       this.bushes = [0, 1, 2].map(drawBush);
       // ícone do regador
       this.canIcon = mk(48, 48, g => drawCan(g, 22, 28, -.15, 1.05));

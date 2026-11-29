@@ -195,6 +195,7 @@
   const tileFx = new Map();
   let butterflies = [], birds = [], flies = [], splashes = [], clouds = [], cloudSprites = null;
   let birdT = 14, leafT = 1, shakeT = 0, dispGold = 0, moodT = 0;
+  let fauna = null, faunaSndT = 0;      // a vida das matas (fauna.js): pássaros, besouros e formigas; só ambiente, não vai para o save
   const easeOutBack = u => 1 + 2.70158 * Math.pow(u - 1, 3) + 1.70158 * Math.pow(u - 1, 2);
 
   function newState() {
@@ -275,11 +276,12 @@
     Animals.relayout(solid, MW);
     for (let k = trees.length - 1; k >= 0; k--) { const t = trees[k]; if (!t.border && Animals.keepClear(t.x, t.y)) { solid[idx(t.x, t.y)] = 0; treeGrid[idx(t.x, t.y)] = null; trees.splice(k, 1); } }
     // CAMADA 4 — as MATAS (floresta.js): a norte, acima da casa, e a sul, abaixo do fundo; as trilhas atravessam a faixa de árvores da fazenda (as árvores velhas delas saem) e as palmeiras ACURI
-    // (solidas, protegidas do machado, com cachos de fruto para os bichos da mata) ficam ao redor das clareiras. Tudo determinístico: a mesma mata em todo jogo; só as árvores derrubadas (`felled`) mudam.
+    // (solidas, protegidas do machado, com cachos de fruto para os bichos da mata) ficam ao redor das clareiras, e as EMBAÚBAS (idem) na beira das clareiras e das trilhas. Tudo determinístico: a mesma mata em todo jogo; só as árvores derrubadas (`felled`) mudam.
     const FL = Floresta.layout();
     for (const [x, y] of FL.seamClear) { const i = idx(x, y), t = treeGrid[i]; if (t) { trees.splice(trees.indexOf(t), 1); treeGrid[i] = null; solid[i] = 0; } }
     for (const [x, y, v] of FL.trees) plant(x, y, v);
-    for (const [x, y, v] of FL.acuris) { const i = idx(x, y), tr = { x, y, v, border: false, acuri: true, hp: 1e9, fruits: 3 }; solid[i] = 1; trees.push(tr); treeGrid[i] = tr; }
+    for (const [x, y, v] of FL.acuris) { const i = idx(x, y), tr = { x, y, v, border: false, acuri: true, hp: 1e9, fruits: Floresta.ARVORES.acuri.fruits }; solid[i] = 1; trees.push(tr); treeGrid[i] = tr; }
+    for (const [x, y, v] of FL.embaubas) { const i = idx(x, y), E = Floresta.ARVORES.embauba, tr = { x, y, v, border: false, embauba: true, hp: 1e9, fruits: E.fruits, leaves: E.leaves, ants: Fauna.AZTECA.perTree }; solid[i] = 1; trees.push(tr); treeGrid[i] = tr; }      // a embaúba: sólida, intocável, com fruto e folha para os bichos e formigas Azteca no tronco
     Animals.markSolid(solid, MW, S);      // (inclui o que o jogador já comprou para o pasto e a coelheira)
     trees.sort((a, b) => a.y - b.y);
     // variação do chão
@@ -647,6 +649,18 @@
       sleep()   { [523, 659, 784, 1046].forEach((f, i) => tone(f, .5, 'sine', .15, 0, i * .18)); },
       level()   { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .3, 'triangle', .18, 0, i * .1)); },
       chirp()   { const f = rnd(2400, 3600); tone(f, .07, 'sine', .06, 500); tone(f + 300, .07, 'sine', .06, 500, .1); if (Math.random() < .5) tone(f + 500, .06, 'sine', .05, 300, .2); },
+      call(kind, v = 1) {      // o canto de cada pássaro da mata (v = volume pela distância)
+        const q = Math.max(.15, v);
+        switch (kind) {
+          case 'tucano': tone(820, .14, 'sawtooth', .045 * q, -160); tone(760, .14, 'sawtooth', .045 * q, -160, .22); tone(800, .14, 'sawtooth', .04 * q, -160, .44); break;
+          case 'arara': tone(560, .3, 'sawtooth', .06 * q, 200); tone(420, .24, 'sawtooth', .045 * q, -140, .06); break;
+          case 'bemtevi': tone(1900, .1, 'sine', .07 * q, 200); tone(2350, .08, 'sine', .07 * q, -100, .16); tone(2700, .2, 'sine', .08 * q, 300, .28); break;
+          case 'sabia': [2200, 2650, 2400, 3050, 2750, 3200].forEach((f, i) => tone(f, .09, 'sine', .05 * q, 90, i * .1)); break;
+          case 'sanhaco': tone(4300, .05, 'sine', .04 * q, 300); tone(4600, .05, 'sine', .04 * q, 300, .09); tone(4200, .06, 'sine', .035 * q, 200, .18); break;
+          default: tone(3400, .08, 'sine', .05 * q, -400); tone(3000, .1, 'sine', .05 * q, -200, .11);
+        }
+      },
+      flutter(v = 1) { noise(.2, .07 * Math.max(.2, v), 2400, 'highpass', 0, 1600); },
       step()    { noise(.05, .06, 600, 'lowpass'); },
       egg()     { tone(880, .08, 'sine', .15); tone(1175, .12, 'sine', .15, 0, .07); },
       baa(q)    { tone(330, .5, 'sawtooth', q ? .035 : .08, -70); tone(520, .38, 'sine', q ? .02 : .05, -120, .04); tone(300, .3, 'sawtooth', q ? .02 : .05, 20, .22); },
@@ -1088,7 +1102,7 @@
 
   // Luvas: frutas das árvores e leite das vacas (as plantas da horta seguem em toolCheck)
   function luvasCheck(tx, ty, ob) {
-    { const ac = treeGrid[idx(tx, ty)]; if (ac && ac.acuri) return { ok: false, msg: 'Os frutos da acuri são dos bichos da mata.' }; }
+    { const ac = treeGrid[idx(tx, ty)]; if (ac && ac.acuri) return { ok: false, msg: 'Os frutos da acuri são dos bichos da mata.' }; if (ac && ac.embauba) return { ok: false, msg: 'Os frutos da embaúba são dos tucanos e dos sanhaços — e a formiga Azteca mora no tronco.' }; }
     if (ob && ob.type === 'ftree') {
       const sp = TREE_SP[TREE_KEYS[ob.v]], st = treeStage(ob);
       if (st < 2) return { ok: false, msg: sp.name + ' ainda é uma muda (' + Math.min(ob.age, TREE_ADULT) + '/' + TREE_ADULT + ' dias)' };
@@ -1133,6 +1147,7 @@
       case 'machado':
         if (ob && ob.type === 'ftree') return { ok: true, k: 'chop' };
         if (treeGrid[i] && treeGrid[i].acuri) return { ok: false, msg: 'A palmeira acuri alimenta os bichos da mata: deixe-a em pé.' };
+        if (treeGrid[i] && treeGrid[i].embauba) return { ok: false, msg: 'A embaúba é casa das formigas e comida dos pássaros: deixe-a em pé.' };
         if (treeGrid[i]) return { ok: true, k: 'chop' };
         if (ob && (ob.type === 'rock' || ob.type === 'stump')) return { ok: false, msg: 'Use a picareta (5)' };
         return { ok: false };
@@ -1631,12 +1646,12 @@
     ...Floresta.CLEARINGS.map(c => ({ n: 'Clareira ' + (c.habitat === 'onca' ? 'da onça' : 'dos queixadas') + ' (' + c.zone + ')', e: c.habitat === 'onca' ? '🐆' : '🐗', x: c.x + c.w / 2, y: c.y + c.h / 2 })),
     ...Animals.PEN_LIST.map(p => ({ n: p.name, e: { curral: '🐄', pasto: '🐑', coelheira: '🐇' }[p.id] || '🐾', x: (p.in.x0 + p.in.x1 + 1) / 2, y: (p.in.y0 + p.in.y1 + 1) / 2 })),
   ];
-  const MAP_COL = { acuri: '#d98a2a', mata: '#4f7d3a', clareira: '#9cc060', trilha: '#b98a52', grass: '#6e9f47', water: '#4a90c8', tree: '#2c5a28', rock: '#8c8c8c', stump: '#7a5a3a', ftree: '#3f7d35', bush: '#58893a', build: '#9a6a3a', path: '#cda56e', till: '#7a5230', wet: '#4a3020', fence: '#b98350', pen: '#c9b87a' };
+  const MAP_COL = { acuri: '#d98a2a', embauba: '#c9d24a', mata: '#4f7d3a', clareira: '#9cc060', trilha: '#b98a52', grass: '#6e9f47', water: '#4a90c8', tree: '#2c5a28', rock: '#8c8c8c', stump: '#7a5a3a', ftree: '#3f7d35', bush: '#58893a', build: '#9a6a3a', path: '#cda56e', till: '#7a5230', wet: '#4a3020', fence: '#b98350', pen: '#c9b87a' };
   function mapTileColor(x, y) {
     if (isWater(x, y)) return MAP_COL.water;
     if (isPath(x, y)) return MAP_COL.path;
     const s = S.soil[idx(x, y)]; if (s) return s === 2 ? MAP_COL.wet : MAP_COL.till;
-    if (treeGrid[idx(x, y)]) return treeGrid[idx(x, y)].acuri ? MAP_COL.acuri : MAP_COL.tree;
+    if (treeGrid[idx(x, y)]) return treeGrid[idx(x, y)].acuri ? MAP_COL.acuri : treeGrid[idx(x, y)].embauba ? MAP_COL.embauba : MAP_COL.tree;
     if (Floresta.inWild(x, y)) { const k = Floresta.kindAt(x, y); return k === 'trilha' ? MAP_COL.trilha : k === 'clareira' ? MAP_COL.clareira : MAP_COL.mata; }
     const o = obsAt(x, y); if (o) return MAP_COL[o.type] || MAP_COL.bush;
     if (Animals.isFence(x, y)) return MAP_COL.fence;
@@ -1659,7 +1674,7 @@
     mapZ = Math.max(4, Math.min(12, Math.floor(Math.min((innerWidth - 80) / MW, (innerHeight - 250) / MHT))));
     const names = LANDMARKS().map(l => l.e + ' ' + l.n).join(' &nbsp;·&nbsp; ');
     setModal(`<h2>🗺 Mapa da fazenda</h2><canvas id="mapCv" width="${MW * mapZ}" height="${MHT * mapZ}" style="display:block;margin:6px auto;max-width:100%;border:3px solid var(--wood-d);border-radius:6px;image-rendering:pixelated"></canvas>
-      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles, mais a mata do norte (acima da casa) e a do sul (🌴 acuri)</p>
+      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles, mais a mata do norte (acima da casa) e a do sul (🌴 acuri · 🌿 embaúba)</p>
       <div class="modalBtns"><button class="mb" data-a="close">Fechar (G ou Esc)</button></div>`);
     mapT = 0; drawMap();
   }
@@ -2161,6 +2176,7 @@
   }
   function initAmbient() {
     clouds = []; butterflies = []; birds = []; flies = []; splashes = [];
+    fauna = Fauna.create(Floresta.layout(), Floresta);
     for (let i = 0; i < 6; i++) clouds.push({ x: rnd(0, MW * TS), y: rnd(MINY * TS, MHS * TS), v: i % 2, s: rnd(1.3, 2.3), sp: rnd(9, 20) });
   }
   const BF_COLS = ['#ffb347', '#7fc8ff', '#ff9ad5', '#ffe66d', '#c9a0ff'];
@@ -2197,6 +2213,8 @@
       if (f.x < cam.x - 40) f.x += vw + 80; else if (f.x > cam.x + vw + 40) f.x -= vw + 80;
       if (f.y < cam.y - 40) f.y += vh + 80; else if (f.y > cam.y + vh + 40) f.y -= vh + 80;
     }
+    // a vida das matas (fauna.js): de dia e sem chuva os pássaros aparecem; os eventos viram som
+    if (fauna) { Fauna.update(fauna, dt, { px: P.x, py: P.y, day: S.min < 18 * 60, rain: S.rain, blocked }); for (const ev of Fauna.drain(fauna)) faunaSound(ev); }
     // folhas ao vento
     leafT -= dt;
     if (leafT <= 0 && !S.rain && S.min < 19 * 60) {
@@ -2208,6 +2226,42 @@
       if (Math.random() < dt * 45) splashes.push({ x: Math.random() * W, y: Math.random() * H, l: 0 });
     }
     for (let i = splashes.length - 1; i >= 0; i--) { splashes[i].l += dt; if (splashes[i].l > .35) splashes.splice(i, 1); }
+  }
+
+  /* ---------------- a vida das matas: formigas, besouros e pássaros ---------------- */
+  function faunaSound(ev) {
+    if (Snd.muted || !running || time - faunaSndT < .5) return;
+    const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (d > 10) return;
+    faunaSndT = time; const v = clamp(1 - d / 10, .15, 1);
+    if (ev.t === 'call') Snd.call(ev.call, v); else Snd.flutter(v);
+  }
+  function drawAztecas(t) {                              // as formigas Azteca subindo e descendo o tronco da embaúba (desenhadas dentro do balanço da árvore)
+    const seed = t.x * 31 + t.y * 17;
+    for (let k = 0; k < Fauna.AZTECA.perTree; k++) {
+      const a = Fauna.aztecaAt(seed, k, time), p = Art.embaubaTrunk(t.v, a.f);
+      Art.drawAnt(g, p.x + a.off * p.w / 10, p.y, a.dir > 0 ? -Math.PI / 2 : Math.PI / 2, time * .9 + k, '#d98a1e', null, 1.2);
+    }
+  }
+  function drawFaunaGround(vx0, vy0, vx1, vy1) {         // as filas de saúvas no chão (por baixo de tudo)
+    if (!fauna) return;
+    const seen = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
+    for (const tr of fauna.trails) {
+      const a = tr.pts[0], b = tr.pts[tr.pts.length - 1];
+      if (!seen((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 260)) continue;
+      g.save(); g.strokeStyle = 'rgba(60,36,18,.2)'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(a[0], a[1]); for (let i = 1; i < tr.pts.length; i++) g.lineTo(tr.pts[i][0], tr.pts[i][1]); g.stroke(); g.restore();
+      for (const an of tr.ants) { const p = Fauna.antAt(tr, an); if (!seen(p.x, p.y, 16)) continue; Art.drawAnt(g, p.x, p.y, p.ang, time + an.u * .1, '#45210f', an.carry ? (an.leaf ? '#8ad44f' : '#5fbf3a') : null, 1.15); }
+    }
+  }
+  function drawFaunaSorted(list, vx0, vy0, vx1, vy1) {   // formigueiros, besouros e pássaros empoleirados: entram na ordem de profundidade com as árvores
+    if (!fauna) return;
+    const seen = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
+    for (const n of fauna.nests) if (seen(n.x, n.y, 60)) list.push({ y: n.y + 4, d: () => g.drawImage(Art.nests[n.v], n.x - 38, n.y - 30) });
+    for (const e of fauna.beetles) if (e.al > 0 && seen(e.x, e.y, 30)) list.push({ y: e.y, d: () => Art.drawBeetle(g, e.k, e.x, e.y, e.ang, e.leg, e.state === 'walk', e.al) });
+    for (const b of fauna.birds) if (b.state === 'perch' && b.al > 0 && seen(b.x, b.y - b.h, 90)) list.push({ y: b.y + 2, d: () => Art.drawBird(g, Art.birds, b, time) });
+  }
+  function drawFlyers(vx0, vy0, vx1, vy1) {             // pássaros da mata em voo: por cima de tudo (passam sobre as copas)
+    if (!fauna) return;
+    for (const b of fauna.birds) if (b.state === 'fly' && b.al > 0 && b.x > vx0 - 120 && b.x < vx1 + 120 && b.y - b.h > vy0 - 120 && b.y - b.h < vy1 + 120) Art.drawBird(g, Art.birds, b, time);
   }
 
   function drawSkyLife() {
@@ -2434,15 +2488,17 @@
         g.restore();
       }
     }
+    drawFaunaGround(cam.x, cam.y, cam.x + vw, cam.y + vh);
     hint.text = '';
     if (!modalOpen) { const [tx, ty] = targetTile(); if (inb(tx, ty) && !(act && act.lock && false)) drawIndicator(tx, ty); }
 
     // itens ordenados por profundidade
     const list = [];
     drawBuildings(list, x0, y0, x1, y1);
+    drawFaunaSorted(list, cam.x, cam.y, cam.x + vw, cam.y + vh);
     for (const t of trees) {
-      if (t.x < x0 - 1 || t.x > x1 + 1 || t.y < y0 - (t.acuri ? 4 : 2) || t.y > y1 + 3) continue;
-      list.push({ y: (t.y + 1) * TS - 8, d: () => { const im = t.acuri ? Art.acuri[t.v] : Art.trees[t.v]; g.save(); g.translate(t.x * TS + 32 + (t.shake > 0 ? Math.sin(t.shake * 80) * 3 : 0), (t.y + 1) * TS + 4); g.rotate(Math.sin(time * .9 + t.x * .7 + t.y * .3) * (t.acuri ? .016 : .011) * windAmt()); g.drawImage(im, -im.width / 2, -im.height); g.restore(); } });
+      if (t.x < x0 - 1 || t.x > x1 + 1 || t.y < y0 - (t.acuri || t.embauba ? 4 : 2) || t.y > y1 + 3) continue;
+      list.push({ y: (t.y + 1) * TS - 8, d: () => { const im = t.embauba ? Art.embauba[t.v] : t.acuri ? Art.acuri[t.v] : Art.trees[t.v]; g.save(); g.translate(t.x * TS + 32 + (t.shake > 0 ? Math.sin(t.shake * 80) * 3 : 0), (t.y + 1) * TS + 4); g.rotate(Math.sin(time * .9 + t.x * .7 + t.y * .3) * (t.embauba ? .014 : t.acuri ? .016 : .011) * windAmt()); g.drawImage(im, -im.width / 2, -im.height); if (t.embauba) drawAztecas(t); g.restore(); } });
     }
     for (const o of obs) {
       if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1 + 1) continue;
@@ -2506,7 +2562,7 @@
     list.sort((a, b) => a.y - b.y);
     for (const it of list) it.d();
 
-    drawSkyLife();
+    drawSkyLife(); drawFlyers(cam.x, cam.y, cam.x + vw, cam.y + vh);
     // partículas
     for (const p of parts) {
       const t = p.life / p.max;
@@ -2701,7 +2757,7 @@
       SaveManager.session.startNew(prev); save();
     }
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { get fauna() { return fauna; }, Fauna, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {
