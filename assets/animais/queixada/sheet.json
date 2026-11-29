@@ -1,0 +1,93 @@
+{
+  "image": "sheet.png",
+  "cell": [
+    80,
+    111
+  ],
+  "columns": 4,
+  "rows": [
+    "idle_right",
+    "idle_left",
+    "idle_down",
+    "idle_up",
+    "walk_right",
+    "walk_left",
+    "walk_down",
+    "walk_up",
+    "run_right",
+    "run_left",
+    "run_down",
+    "run_up",
+    "attack_right",
+    "attack_left",
+    "attack_down",
+    "attack_up",
+    "die_right",
+    "die_left",
+    "die_down",
+    "die_up"
+  ],
+  "frames": 4,
+  "anchor": "pés na base da célula (PAD_B px acima da borda inferior) e centro do tronco no meio da célula",
+  "padBottom": 2,
+  "bodyHeight": 76,
+  "footprintWidth": {
+    "idle_right": 52,
+    "idle_left": 54,
+    "idle_down": 42,
+    "idle_up": 40,
+    "walk_right": 54,
+    "walk_left": 55,
+    "walk_down": 43,
+    "walk_up": 41,
+    "run_right": 56,
+    "run_left": 56,
+    "run_down": 42,
+    "run_up": 40,
+    "attack_right": 56,
+    "attack_left": 56,
+    "attack_down": 41,
+    "attack_up": 40,
+    "die_right": 56,
+    "die_left": 61,
+    "die_down": 44,
+    "die_up": 40
+  },
+  "loop": {
+    "idle": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "walk": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "run": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "attack": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "die": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "size": [
+    320,
+    2220
+  ],
+  "note": "linha = <ação>_<direção>; ações idle/walk/run/attack/die, direções right/left/down(de frente, anda para baixo)/up(de costas, anda para cima) · die toca UMA vez (o último quadro é o bicho deitado)"
+}

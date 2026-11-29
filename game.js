@@ -59,7 +59,17 @@
   const DIR_NAMES = ['down', 'up', 'left', 'right'];                           // P.dir: 0 baixo · 1 cima · 2 esquerda · 3 direita
   const TILE_LIST = ['casa', 'tile_bare', 'tile_muddy', 'tile_loose', 'tile_grassA', 'tile_grassB', 'tile_grassC', 'tile_grassD', 'tile_wood'];
   const CHAR_IMGS = {};
+  const QIMGS = {};                       // sprite sheet dos queixadas (assets/animais/queixada/sheet.png) recortado em QIMGS.frames[linha][quadro]
   const PIMGS = {};                       // sprites de pesca (assets/pesca/*.png): peixes, equipamentos, boia, doca, estaca, margem
+  // recorta a sheet dos queixadas em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: QUEIXADA). Sheet que não carregou = quadros vazios (nunca lança).
+  function sliceQueixada() {
+    const Z = Fauna.QUEIXADA, sh = QIMGS.sheet, [cw, ch] = Z.cell, rows = Z.actions.flatMap(a => Z.dirs.map(d => a + '_' + d));
+    const ok = !!sh && sh.width >= cw * Z.cols && sh.height >= ch * rows.length; QIMGS.frames = {};
+    rows.forEach((n, r) => {
+      QIMGS.frames[n] = [];
+      for (let f = 0; f < Z.cols; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); QIMGS.frames[n].push(c); }
+    });
+  }
   // recorta a sheet de UM personagem em canvas (quadros) e deriva as imagens que o cavaleiro usa (`back`, `left_stand` = recortes justos do repouso; `left_stand` olha para a DIREITA, como no sprite antigo). Sheet que não carregou = quadros vazios.
   function sliceWalker(ci, W) {
     const sh = ci.sheet, [cw, ch] = W.cell, ok = !!sh && sh.width >= cw * W.cols && sh.height >= ch * DIR_NAMES.length, walk = {};
@@ -659,6 +669,13 @@
           case 'sanhaco': tone(4300, .05, 'sine', .04 * q, 300); tone(4600, .05, 'sine', .04 * q, 300, .09); tone(4200, .06, 'sine', .035 * q, 200, .18); break;
           default: tone(3400, .08, 'sine', .05 * q, -400); tone(3000, .1, 'sine', .05 * q, -200, .11);
         }
+      },
+      queixada(kind, v = 1) {      // o bando: grunhido, estalo de dentes (alerta), guincho (fuga) e o crocar do fruto
+        const q = Math.max(.15, v);
+        if (kind === 'grunt') { tone(118, .13, 'sawtooth', .06 * q, -34); tone(104, .15, 'sawtooth', .055 * q, -30, .17); noise(.1, .05 * q, 500, 'lowpass', .02, 300); }
+        else if (kind === 'clack') [0, .07, .14, .22, .3, .37].forEach(d => noise(.03, .13 * q, 2600, 'highpass', d, 4200));
+        else if (kind === 'squeal') { tone(880, .2, 'sawtooth', .05 * q, -420); tone(700, .24, 'sawtooth', .045 * q, -300, .13); noise(.2, .05 * q, 900, 'bandpass', 0, 500); }
+        else noise(.07, .05 * q, 1700, 'bandpass', 0, 900);
       },
       flutter(v = 1) { noise(.2, .07 * Math.max(.2, v), 2400, 'highpass', 0, 1600); },
       step()    { noise(.05, .06, 600, 'lowpass'); },
@@ -2214,7 +2231,7 @@
       if (f.y < cam.y - 40) f.y += vh + 80; else if (f.y > cam.y + vh + 40) f.y -= vh + 80;
     }
     // a vida das matas (fauna.js): de dia e sem chuva os pássaros aparecem; os eventos viram som
-    if (fauna) { Fauna.update(fauna, dt, { px: P.x, py: P.y, day: S.min < 18 * 60, rain: S.rain, blocked }); for (const ev of Fauna.drain(fauna)) faunaSound(ev); }
+    if (fauna) { Fauna.update(fauna, dt, { px: P.x, py: P.y, day: S.min < 18 * 60, rain: S.rain, night: S.min >= Fauna.Q.rest, blocked }); for (const ev of Fauna.drain(fauna)) faunaSound(ev); queixadaFx(dt); }
     // folhas ao vento
     leafT -= dt;
     if (leafT <= 0 && !S.rain && S.min < 19 * 60) {
@@ -2230,10 +2247,22 @@
 
   /* ---------------- a vida das matas: formigas, besouros e pássaros ---------------- */
   function faunaSound(ev) {
+    if (ev.t === 'q' && ev.kind === 'eat' && running) burst(ev.x, ev.y - 10, 4, ['#d8933a', '#f0b04a', '#7a4418'], { min: 15, max: 50, up: 45, r0: 1.2, r1: 2.4, life: .8 });      // migalhas do fruto da acuri (o visual não depende do som)
     if (Snd.muted || !running || time - faunaSndT < .5) return;
     const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (d > 10) return;
     faunaSndT = time; const v = clamp(1 - d / 10, .15, 1);
-    if (ev.t === 'call') Snd.call(ev.call, v); else Snd.flutter(v);
+    if (ev.t === 'call') Snd.call(ev.call, v); else if (ev.t === 'q') Snd.queixada(ev.kind, v); else Snd.flutter(v);
+  }
+  let zzT = 2;
+  function queixadaFx(dt) {                              // poeira de quem corre e os "z" de quem dorme (só o que aparece na tela)
+    if (!fauna) return;
+    const vw = W / zoom, vh = H / zoom, seen = m => m.x > cam.x - 40 && m.x < cam.x + vw + 40 && m.y > cam.y - 40 && m.y < cam.y + vh + 80;
+    zzT -= dt; let z = false; if (zzT <= 0) { zzT = rnd(1.6, 3); z = true; }
+    for (const m of fauna.queixadas) {
+      if (!seen(m)) continue;
+      if (m.act === 'run' && Math.random() < dt * 9) burst(m.x - Math.cos(m.ang) * 14, m.y - 2, 1, ['#b8a07a', '#9a8460', '#cdb98f'], { min: 8, max: 26, up: 22, r0: 1.6, r1: 3.4, life: .8, g: 60 });
+      else if (m.act === 'sleep' && z && Math.random() < .5) floatText(m.x + (m.side === 'left' ? -14 : 14), m.y - 22, 'z', '#cfe3ff');
+    }
   }
   function drawAztecas(t) {                              // as formigas Azteca subindo e descendo o tronco da embaúba (desenhadas dentro do balanço da árvore)
     const seed = t.x * 31 + t.y * 17;
@@ -2257,7 +2286,19 @@
     const seen = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
     for (const n of fauna.nests) if (seen(n.x, n.y, 60)) list.push({ y: n.y + 4, d: () => g.drawImage(Art.nests[n.v], n.x - 38, n.y - 30) });
     for (const e of fauna.beetles) if (e.al > 0 && seen(e.x, e.y, 30)) list.push({ y: e.y, d: () => Art.drawBeetle(g, e.k, e.x, e.y, e.ang, e.leg, e.state === 'walk', e.al) });
+    for (const m of fauna.queixadas) if (seen(m.x, m.y - 40, 70)) list.push({ y: m.y, d: () => drawQueixada(m) });
     for (const b of fauna.birds) if (b.state === 'perch' && b.al > 0 && seen(b.x, b.y - b.h, 90)) list.push({ y: b.y + 2, d: () => Art.drawBird(g, Art.birds, b, time) });
+  }
+  function drawQueixada(m) {                            // um queixada do bando: o quadro vem do fauna.js (ação + direção), aqui só se escala, ancora nos pés e dá vida (balanço, fuçar, respirar)
+    const Z = Fauna.QUEIXADA, f = Fauna.queixadaFrame(m), img = QIMGS.frames && QIMGS.frames[f.row] && QIMGS.frames[f.row][f.frame]; if (!img) return;
+    const sc = Z.h / Z.ref * m.size, w = Z.cell[0] * sc, h = Z.cell[1] * sc, moving = m.act === 'walk' || m.act === 'run';
+    Art.shadow(g, m.x, m.y - 1, Z.foot[f.row] * sc * .5, 5 * m.size + 1, .3);
+    g.save(); g.translate(m.x, m.y - (moving ? Math.abs(Math.sin(m.clk * Z.fps[m.act] * Math.PI)) * (m.act === 'run' ? 2 : 1) : 0));
+    if (m.act === 'eat') {                                // fuça o chão: a cabeça desce e sobe
+      const k = Math.max(0, Math.sin(m.clk * 5)), side = m.dir === 'right' ? 1 : m.dir === 'left' ? -1 : 0;
+      g.rotate(side * k * .08); g.translate(0, k * 1.6); if (!side) g.scale(1, 1 - k * .035);
+    } else if (m.act === 'sleep') g.scale(1, 1 + Math.sin(m.clk * 1.5) * .014);      // respira
+    g.drawImage(img, -w / 2, -h + 3 * sc, w, h); g.restore();
   }
   function drawFlyers(vx0, vy0, vx1, vy1) {             // pássaros da mata em voo: por cima de tudo (passam sobre as copas)
     if (!fauna) return;
@@ -2757,7 +2798,7 @@
       SaveManager.session.startNew(prev); save();
     }
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { get fauna() { return fauna; }, Fauna, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {
@@ -2796,6 +2837,7 @@
         jobs.push(load(C.folder + '/' + C.front, ci, 'front_walk'));
       }
       jobs.push(...Animals.load(load));
+      jobs.push(load('assets/animais/queixada/sheet.png', QIMGS, 'sheet').then(sliceQueixada));
       for (const n of Pesca.SPRITES) jobs.push(load(Pesca.spriteUrl(n), PIMGS, n));
       await Promise.all(jobs);
       Pesca.makeTints(PIMGS);

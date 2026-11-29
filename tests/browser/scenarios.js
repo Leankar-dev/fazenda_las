@@ -117,6 +117,7 @@
   async function waitStart(cond) { let n = 0; while (!cond() && n++ < 100) await wait(100); }
   async function startNew(card = 0) { $('btnNew').click(); await wait(100); document.querySelectorAll('.charCard')[card].click(); return gameReady(); }
   const steps = (G, n, dt = .05) => { for (let i = 0; i < n; i++) G.step(dt); };
+  const tick = (G, n, dt = .1) => { for (let i = 0; i < n; i++) G.tick(dt); };      // só a lógica, SEM desenhar (cada G.step desenha, e sem GPU isso custa ~0,5 s): para esperas longas
   // enche o localStorage ATÉ ESTOURAR DE VERDADE (cota real do navegador, não simulada)
   function fillStorage() {
     let i = 0;
@@ -1117,12 +1118,26 @@
       // a fauna das matas: pássaros, besouros e formigas (ambiente; nada disso vai para o save)
       const FA = G.fauna;
       ok('a fauna existe: 36 pássaros de 7 espécies, 22 besouros de 4, 6 formigueiros e 12 trilhas de saúva', !!FA && FA.birds.length === 36 && new Set(FA.birds.map(b => b.sp)).size === 7 && FA.beetles.length === 22 && new Set(FA.beetles.map(b => b.k)).size === 4 && FA.nests.length === 6 && FA.trails.length === 12, FA && [FA.birds.length, FA.beetles.length, FA.nests.length, FA.trails.length].join('/'));
-      S.min = 9 * 60; S.rain = false; G.P.x = 30 * 64; G.P.y = -6 * 64; G.cam.y = -11 * 64; steps(G, 60);
+      S.min = 9 * 60; S.rain = false; G.P.x = 30 * 64; G.P.y = -6 * 64; G.cam.y = -11 * 64; tick(G, 60, .05); steps(G, 2);
       const vis = FA.birds.filter(b => b.state !== 'gone' && b.al > .9).length; ok('de dia, sem chuva, os pássaros estão na mata (todos visíveis)', vis === 36, vis);
       ok('o save não ganhou nada da fauna (ambiente)', !('fauna' in S) && !JSON.stringify(S).includes('"sanhaco"'), '');
-      S.min = 21 * 60; steps(G, 60); const nv = FA.birds.filter(b => b.state !== 'gone').length; ok('à noite os pássaros dormem (somem da mata) e os besouros do dia também', nv === 0 && FA.beetles.filter(b => !G.Fauna.BEETLES[b.k].night).every(b => b.al === 0), nv);
-      S.min = 9 * 60; steps(G, 400); ok('de manhã eles voltam (todos, cada um com poleiro)', FA.birds.every(b => b.state !== 'gone' && (b.perch || b.to)), FA.birds.filter(b => b.state === 'gone').length);
+      S.min = 21 * 60; tick(G, 30); steps(G, 2); const nv = FA.birds.filter(b => b.state !== 'gone').length; ok('à noite os pássaros dormem (somem da mata) e os besouros do dia também', nv === 0 && FA.beetles.filter(b => !G.Fauna.BEETLES[b.k].night).every(b => b.al === 0), nv);
+      S.min = 9 * 60; tick(G, 200); steps(G, 2); ok('de manhã eles voltam (todos, cada um com poleiro)', FA.birds.every(b => b.state !== 'gone' && (b.perch || b.to)), FA.birds.filter(b => b.state === 'gone').length);
       ok('desenhou embaúbas, formigas, besouros e pássaros sem erro JS', !window.__errs.length, window.__errs.join('|'));
+      // os queixadas: sprite sheet carregado e recortado; dois bandos nas clareiras; alerta, fuga e sono no jogo de verdade (a lógica fina está em tests/fauna.test.js)
+      const QZ = G.Fauna.QUEIXADA, QI = G.QIMGS, rowsQ = QZ.actions.flatMap(a => QZ.dirs.map(d => a + '_' + d)), vizinho = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n; };
+      const vazio = rowsQ.filter(r => !(QI.frames && QI.frames[r] && QI.frames[r].length === 4 && QI.frames[r].every(c => c.width === 80 && c.height === 111 && vizinho(c) > 800)));
+      ok('queixadas: o sheet carregou e foi recortado em 20 linhas × 4 quadros de 80 × 111, todos com o bicho desenhado', vazio.length === 0 && QI.sheet.width === 320 && QI.sheet.height === 2220, vazio.join(','));
+      ok('dois bandos de 6 queixadas (2 filhotes), um em cada clareira dos queixadas, fora de tronco', FA.herds.length === 2 && FA.queixadas.length === 12 && FA.queixadas.every(m => !G.blocked(Math.floor(m.x / 64), Math.floor(m.y / 64))) && FA.herds.every(h => FA.queixadas.filter(m => m.herd === h && m.young).length === 2));
+      S.min = 9 * 60; S.rain = false; const hd = FA.herds[0], dm = (x, y) => Math.min(...hd.members.map(m => Math.hypot(m.x - x, m.y - y)));
+      const longe = (d) => { const m0 = hd.members[0]; for (let s = 0; s < 1200; s += 4) if (dm(m0.x + s, m0.y) >= d) return m0.x + s; };
+      G.P.y = hd.members[0].y; G.P.x = longe(240); G.cam.x = G.P.x - 400; G.cam.y = G.P.y - 300; steps(G, 4);
+      ok('o jogador a ~240 px: o bando fica em ALERTA (2 sentinelas no quadro de ataque)', hd.mood === 'alert' && hd.members.filter(m => m.act === 'attack').length === 2, hd.mood);
+      G.P.x = longe(120); const d0 = dm(G.P.x, G.P.y); tick(G, 8, .05); steps(G, 1); const correndo = hd.members.filter(m => m.act === 'run').length; tick(G, 30);
+      ok('o jogador a ~120 px: o bando FOGE (a maioria corre) e se afasta de quem chegou', correndo >= 4 && hd.members.reduce((t, m) => t + Math.hypot(m.x - G.P.x, m.y - G.P.y), 0) / 6 > d0 + 40, hd.mood + ' ' + correndo);
+      G.P.x = -5000; tick(G, 300); steps(G, 2); ok('sem ninguém por perto o bando volta ao normal e come (as acuris perdem fruto caído)', hd.mood === 'calm' && FA.acuri.some(a => a.fallen < 3), hd.mood);
+      S.min = 21 * 60; tick(G, 200); steps(G, 3); ok('à noite o bando dorme deitado (o quadro "die" deitado)', hd.mood === 'sleep' && hd.members.every(m => m.act === 'sleep') && hd.members.every(m => /^die_(left|right)$/.test(G.Fauna.queixadaFrame(m).row)), hd.members.map(m => m.act).join());
+      S.min = 9 * 60; tick(G, 30); steps(G, 4); ok('desenhou os queixadas (de dia e de noite, parados, correndo e dormindo) sem erro JS', !window.__errs.length, window.__errs.join('|'));
       const lay = FL.layout().trees, tr = lay.find(([x, y]) => y < -2 && y > -7 && x > 20 && x < 38 && !G.blocked(x, y + 1) && G.treeGrid[G.idx(x, y)]) || lay.find(([x, y]) => y < 0 && y > -12 && !G.blocked(x, y + 1) && G.treeGrid[G.idx(x, y)]);
       ok('achei uma árvore comum da mata para derrubar (com o tile de baixo livre)', !!tr, JSON.stringify(tr));
       if (tr) {

@@ -50,7 +50,7 @@ test('de dia os pássaros ficam e mudam de poleiro; passam por empoleirado e voa
   }
   assert.ok(seen.has('perch') && seen.has('fly'));
   for (const b of w.birds) { const tx = Math.floor(b.x / TS), ty = Math.floor(b.y / TS); assert.strictEqual(F.zoneAt(tx, ty), b.zone, b.sp + ' saiu da mata: ' + tx + ',' + ty); }
-  assert.ok(w.events.some(e => e.t === 'call') && w.events.every(e => e.t === 'call' || e.t === 'alarm'));
+  assert.ok(w.events.some(e => e.t === 'call') && w.events.every(e => ['call', 'alarm', 'q'].includes(e.t)));
   assert.ok(w.events.length === Fa.drain(w).length && w.events.length === 0, 'drain esvazia a fila');
 });
 test('susto: quem chega perto faz o pássaro voar para longe, e o bando que está por perto sai junto; de longe ninguém se assusta', () => {
@@ -107,4 +107,76 @@ test('a lógica da fauna é barata: < 0,5 ms por atualização com o jogador and
   for (let i = 0; i < 2000; i++) Fa.update(w, .05, ctx);
   const N = 20000, t0 = process.hrtime.bigint(); for (let i = 0; i < N; i++) { ctx.px = 30 * TS + Math.sin(i / 200) * 400; Fa.update(w, .05, ctx); if ((i & 63) === 0) Fa.drain(w); } const ms = Number(process.hrtime.bigint() - t0) / 1e6 / N;
   assert.ok(ms < .5, ms.toFixed(4) + ' ms');
+});
+
+/* ============================ queixadas ============================ */
+const Q = Fa.Q, QZ = Fa.QUEIXADA, ROWS = QZ.actions.flatMap(a => QZ.dirs.map(d => a + '_' + d));
+const dmin = (h, px, py) => Math.min(...h.members.map(m => Math.hypot(m.x - px, m.y - py)));
+const standable = (w, h, m) => { const tx = Math.floor(m.x / TS), ty = Math.floor(m.y / TS); return !solid(tx, ty) && F.zoneAt(tx, ty) === h.zone && !F.isBorder(tx, ty); };
+const playerAt = (h, dist) => {                                        // um ponto cuja distância ao bicho MAIS PERTO do bando é `dist`, vindo de fora da clareira
+  const m0 = h.members[0]; let cx = 0, cy = 0; for (const m of h.members) { cx += m.x; cy += m.y; } cx /= h.members.length; cy /= h.members.length;
+  const L2 = Math.hypot(m0.x - cx, m0.y - cy) || 1, ux = (m0.x - cx) / L2 || 1, uy = (m0.y - cy) / L2;
+  for (let s = 0; s < 900; s += 4) { const px = m0.x + ux * s, py = m0.y + uy * s; if (dmin(h, px, py) >= dist) return [px, py]; }
+};
+const day = { px: -9999, py: -9999, day: true, rain: false, night: false, blocked: solid };
+
+test('queixadas: um bando de 6 (2 filhotes) em cada clareira dos queixadas (norte e sul), em tiles livres e dentro da área do bando; uma despensa por acuri', () => {
+  const w = Fa.create(L, F); assert.strictEqual(w.herds.length, 2); assert.strictEqual(w.queixadas.length, 12); assert.strictEqual(w.acuri.length, L.acuris.length);
+  for (const h of w.herds) {
+    assert.strictEqual(h.clearing.habitat, 'queixada'); assert.strictEqual(h.members.length, Q.size); assert.strictEqual(h.members.filter(m => m.young).length, Q.young);
+    for (const m of h.members) { assert.ok(standable(w, h, m) && m.x > h.rect.x0 && m.x < h.rect.x1 && m.y > h.rect.y0 && m.y < h.rect.y1, 'nasceu fora: ' + m.x + ',' + m.y); assert.ok(m.size === (m.young ? .78 : 1)); assert.ok(!solid(Math.floor(m.bed.x / TS), Math.floor(m.bed.y / TS)), 'cama em tronco'); }
+  }
+  assert.deepStrictEqual(w.herds.map(h => h.zone).sort(), ['norte', 'sul']); assert.ok(w.acuri.every(a => a.fallen === 3));
+});
+test('queixadas calmos (10 min, jogador longe): andam, ficam juntos, nunca entram em tronco nem saem da mata, e COMEM o fruto caído das acuris (que se repõe devagar)', () => {
+  const w = Fa.create(L, F), ev = []; let moved = 0; const start = w.queixadas.map(m => [m.x, m.y]), acts = new Set();
+  for (let t = 0; t < 600; t += .05) {
+    Fa.update(w, .05, day); for (const e of Fa.drain(w)) if (e.t === 'q') ev.push(e.kind);
+    for (const h of w.herds) for (const m of h.members) { assert.ok(Number.isFinite(m.x + m.y + m.ang) && standable(w, h, m), 'queixada em lugar inválido: ' + m.x + ',' + m.y); acts.add(m.act); }
+    for (const a of w.acuri) assert.ok(a.fallen >= 0 && a.fallen <= Q.maxFallen);
+  }
+  w.queixadas.forEach((m, i) => { if (Math.hypot(m.x - start[i][0], m.y - start[i][1]) > 40) moved++; });
+  assert.ok(moved >= 8, 'a maioria se mexeu: ' + moved); assert.ok(acts.has('walk') && acts.has('idle') && acts.has('eat') && !acts.has('run') && !acts.has('sleep') && !acts.has('attack'), [...acts].join());
+  assert.ok(ev.filter(k => k === 'eat').length >= 10 && ev.includes('grunt') && !ev.includes('squeal') && !ev.includes('clack'), 'eventos: ' + JSON.stringify(count(ev, k => k)));
+  for (const h of w.herds) { let cx = 0, cy = 0; for (const m of h.members) { cx += m.x; cy += m.y; } cx /= Q.size; cy /= Q.size; assert.ok(h.members.every(m => Math.hypot(m.x - cx, m.y - cy) < 520), 'o bando ficou junto'); }
+});
+test('alerta: o jogador a ~230 px pára o bando (encaram; 2 sentinelas estalam os dentes no quadro de ataque); depois de 9 s o bando se acostuma e volta ao normal', () => {
+  const w = Fa.create(L, F), h = w.herds[0]; run(w, 2, day);
+  const [px, py] = playerAt(h, 230), ctx = { ...day, px, py }, pos = h.members.map(m => [m.x, m.y]);
+  assert.ok(dmin(h, px, py) > Q.flee && dmin(h, px, py) < Q.alert);
+  Fa.update(w, .05, ctx); assert.strictEqual(h.mood, 'alert'); assert.ok(Fa.drain(w).some(e => e.t === 'q' && e.kind === 'clack'));
+  assert.strictEqual(h.members.filter(m => m.guard).length, 2); assert.ok(h.members.filter(m => m.guard).every(m => m.act === 'attack' && !m.young) && h.members.filter(m => !m.guard).every(m => m.act === 'idle'));
+  run(w, 3, ctx); h.members.forEach((m, i) => assert.ok(Math.hypot(m.x - pos[i][0], m.y - pos[i][1]) < 30, 'em alerta o bando fica parado')); assert.strictEqual(h.mood, 'alert');
+  run(w, Q.patience + 1, ctx); assert.strictEqual(h.mood, 'calm', 'depois de um tempo se acostuma'); assert.ok(h.members.every(m => !m.guard && m.act !== 'attack'));
+});
+test('fuga: o jogador a < 165 px faz o bando todo correr para longe; sai da fuga quando ele se afasta; o outro bando nem liga', () => {
+  const w = Fa.create(L, F), h = w.herds[0], other = w.herds[1]; run(w, 2, day);
+  const [px, py] = playerAt(h, 110), ctx = { ...day, px, py }, d0 = h.members.reduce((s, m) => s + Math.hypot(m.x - px, m.y - py), 0);
+  Fa.update(w, .05, ctx); assert.strictEqual(h.mood, 'flee'); assert.ok(Fa.drain(w).some(e => e.t === 'q' && e.kind === 'squeal')); assert.strictEqual(other.mood, 'calm');
+  const seen = new Set(); for (let t = 0; t < 4; t += .05) { Fa.update(w, .05, ctx); h.members.forEach(m => { seen.add(m.act); assert.ok(standable(w, h, m)); }); }
+  const d1 = h.members.reduce((s, m) => s + Math.hypot(m.x - px, m.y - py), 0); assert.ok(seen.has('run') && d1 > d0 + 6 * 60, 'fugiu: ' + Math.round(d0 / 6) + ' → ' + Math.round(d1 / 6));
+  run(w, 8, day); assert.strictEqual(h.mood, 'calm', 'o jogador se foi: volta ao normal');
+});
+test('noite: o bando vai para as camas e dorme deitado (quadro "die" deitado); de dia acorda; o jogador muito perto acorda e assusta', () => {
+  const w = Fa.create(L, F), h = w.herds[0], night = { ...day, night: true };
+  run(w, 30, night); assert.strictEqual(h.mood, 'sleep'); assert.ok(h.members.every(m => m.act === 'sleep'), h.members.map(m => m.act).join());
+  for (const m of h.members) { const f = Fa.queixadaFrame(m); assert.ok(/^die_(left|right)$/.test(f.row) && f.frame === QZ.lying, f.row); }
+  const [px, py] = playerAt(h, 120); Fa.update(w, .05, { ...night, px, py }); assert.strictEqual(h.mood, 'sleep', 'a 120 px ainda dorme (só acorda MUITO perto)');
+  const m0 = h.members[0]; Fa.update(w, .05, { ...night, px: m0.x + 40, py: m0.y }); assert.strictEqual(h.mood, 'flee');
+  run(w, 8, day); assert.strictEqual(h.mood, 'calm'); assert.ok(h.members.every(m => m.act !== 'sleep'));
+});
+test('queixadaFrame: toda linha existe no sheet (ação_direção) e o quadro cabe nas 4 colunas, em qualquer estado, por 5 min de jogo com o jogador passando por perto', () => {
+  const w = Fa.create(L, F), rowSet = new Set(ROWS), seen = new Set(), h = w.herds[0], ctx = { ...day };
+  for (let t = 0; t < 300; t += .05) {
+    ctx.night = t > 240; ctx.px = h.home.x + Math.sin(t / 7) * 500; ctx.py = h.home.y + 200 + Math.cos(t / 5) * 240; Fa.update(w, .05, ctx);
+    for (const m of w.queixadas) { const f = Fa.queixadaFrame(m); assert.ok(rowSet.has(f.row) && Number.isInteger(f.frame) && f.frame >= 0 && f.frame < QZ.cols, f.row + '/' + f.frame); seen.add(f.row.split('_')[0]); }
+  }
+  assert.ok(['idle', 'walk', 'run', 'attack', 'die'].every(a => seen.has(a)), [...seen].join());
+});
+test('as constantes QUEIXADA batem com assets/animais/queixada/sheet.json e com o PNG (tamanho, grade, linhas, pegadas)', () => {
+  const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'assets', 'animais', 'queixada'), meta = JSON.parse(fs.readFileSync(path.join(dir, 'sheet.json'), 'utf8'));
+  const b = fs.readFileSync(path.join(dir, 'sheet.png')); assert.strictEqual(b.toString('latin1', 1, 4), 'PNG'); assert.strictEqual(b[25], 6, 'RGBA (fundo transparente)');
+  assert.deepStrictEqual([b.readUInt32BE(16), b.readUInt32BE(20)], meta.size, 'tamanho do PNG == json'); assert.deepStrictEqual([meta.cell[0] * meta.columns, meta.cell[1] * meta.rows.length], meta.size, 'grade uniforme');
+  assert.deepStrictEqual(meta.cell, QZ.cell); assert.strictEqual(meta.columns, QZ.cols); assert.deepStrictEqual(meta.rows, ROWS); assert.deepStrictEqual(meta.footprintWidth, QZ.foot); assert.strictEqual(meta.bodyHeight, QZ.ref);
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['sheet.json', 'sheet.png'], 'a pasta só tem o que o jogo usa');
 });

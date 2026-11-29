@@ -12,6 +12,9 @@
      • BEETLES ..... rola-bosta (empurra a bolinha), besouro-rinoceronte, besouro-esmeralda e joaninha: andam e param pelo chão da mata, desviam de tronco e correm de quem chega perto.
      • TRAILS ...... trilhas de formigas-saúva (uma fila de formigas indo ao tronco e voltando com um pedaço de folha), cada uma saindo de um FORMIGUEIRO. A saúva não sobe na embaúba: ali manda a Azteca.
      • AZTECA ...... as formigas do tronco da embaúba: `aztecaAt` dá a posição (fração do tronco, sentido) de cada uma num instante.
+     • QUEIXADAS ... um BANDO de 6 (4 adultos e 2 filhotes) em cada clareira dos queixadas (floresta.js: habitat 'queixada'). Calmos: andam juntos, fuçam e COMEM o fruto caído das acuris (cada acuri
+                     tem `fallen`, que se repõe devagar: é a dependência do ecossistema, Floresta.DEPENDENTES.acuri.queixada); com o jogador a < 300 px ficam em ALERTA (encaram e estalam os dentes: a
+                     sentinela usa o quadro de "ataque"); a < 165 px o bando todo FOGE (corre) para o canto mais longe da clareira; de noite DORMEM deitados. O sprite é assets/animais/queixada/sheet.png.
    ============================================================ */
 const Fauna = (() => {
   const TS = 64;
@@ -39,6 +42,28 @@ const Fauna = (() => {
   const AZTECA = { perTree: 7, speed: .16 };                         // formigas por embaúba; fração do tronco por segundo
   const ANT = { perTrail: 10, trails: 2, nests: 3 };                // formigas por trilha; trilhas por formigueiro; formigueiros por mata
 
+  /* O sprite sheet dos queixadas (assets/animais/queixada/sheet.png + sheet.json, gerados por tools/make-peccary-sprites.py): 4 colunas (quadros) x 20 linhas '<ação>_<direção>'.
+     As constantes são IGUAIS às do sheet.json (tests/build.test.js confere). `h` = altura do bicho adulto de lado na tela (px); `fps` = quadros/s de cada ação. */
+  const QUEIXADA = {
+    cell: [80, 111], cols: 4, ref: 76, h: 52,
+    actions: ['idle', 'walk', 'run', 'attack', 'die'], dirs: ['right', 'left', 'down', 'up'],
+    foot: { idle_right: 52, idle_left: 54, idle_down: 42, idle_up: 40, walk_right: 54, walk_left: 55, walk_down: 43, walk_up: 41, run_right: 56, run_left: 56, run_down: 42, run_up: 40, attack_right: 56, attack_left: 56, attack_down: 41, attack_up: 40, die_right: 56, die_left: 61, die_down: 44, die_up: 40 },
+    fps: { idle: 2.2, walk: 6, run: 11, attack: 7, die: 4 }, lying: 3,         // `lying` = o quadro do 'die' com o bicho deitado (usado para dormir)
+  };
+  /* O comportamento do bando (px, px/s, s). */
+  const Q = { size: 6, young: 2, walk: 24, run: 108, alert: 300, flee: 165, safe: 400, patience: 9, leash: 3 * TS, rest: 20.5 * 60, regen: 22, maxFallen: 4 };
+  const dirOf = (a, cur) => {                                        // direção do sprite para um ângulo, com histerese (não pisca entre 'right' e 'down' andando na diagonal)
+    const c = Math.cos(a), s = Math.sin(a), side = cur === 'left' || cur === 'right';
+    if (side ? Math.abs(s) > Math.abs(c) * 1.35 : Math.abs(c) > Math.abs(s) * 1.35) return Math.abs(c) > Math.abs(s) ? (c > 0 ? 'right' : 'left') : (s > 0 ? 'down' : 'up');
+    return side ? (c > 0 ? 'right' : 'left') : (s > 0 ? 'down' : 'up');
+  };
+  /* Que quadro do sprite sheet mostrar para um queixada (a ação vem do comportamento): deitado dormindo = último quadro do 'die'; comendo = parado (o jogo balança a cabeça por cima). */
+  function queixadaFrame(m) {
+    if (m.act === 'sleep') return { row: 'die_' + m.side, frame: QUEIXADA.lying };
+    const act = m.act === 'eat' ? 'idle' : m.act;
+    return { row: act + '_' + m.dir, frame: Math.floor(m.clk * QUEIXADA.fps[act] + m.id) % QUEIXADA.cols };
+  }
+
   /* Onde a formiga Azteca está AGORA no tronco da embaúba: f (0 = pé, 1 = copa), dir (+1 sobe, -1 desce), off (lado, px). Cada árvore e cada formiga têm a sua fase. */
   function aztecaAt(treeSeed, k, time) {
     const ph = (((treeSeed * 0.731 + k * 0.37) % 2) + 2) % 2, spd = AZTECA.speed * (.7 + .6 * ((k * 0.618) % 1));
@@ -61,7 +86,7 @@ const Fauna = (() => {
     const isOcc = (x, y) => occ.has(x + ',' + y);
     const rectDist = (rc, x, y) => Math.max(rc.x - x, 0, x - (rc.x + rc.w - 1)) + Math.max(rc.y - y, 0, y - (rc.y + rc.h - 1));      // "distância" Manhattan até um retângulo (0 = dentro)
     const nearOpen = (x, y, d) => F.TRAILS.some(t => rectDist(t, x, y) <= d) || F.CLEARINGS.some(c => rectDist(c, x, y) <= d);
-    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], events: [], callCd: 0 };
+    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], acuri: [], herds: [], queixadas: [], events: [], callCd: 0 };
     for (const z of ['norte', 'sul']) for (const k of ['embauba', 'acuri', 'arvore', 'chao']) w.perch[z][k] = [];
 
     // ---- poleiros: a copa das árvores que dão para a trilha/clareira (e cuja frente está livre, para o bicho aparecer), todas as acuris e embaúbas, e o chão aberto
@@ -90,6 +115,21 @@ const Fauna = (() => {
       let x, y, tries = 0; const Z = F.ZONES[z];
       do { x = 2 + Math.floor(r() * (F.MW - 4)); y = Z.y + 1 + Math.floor(r() * (Z.h - 2)); tries++; } while (tries < 200 && (isOcc(x, y) || F.isBorder(x, y) || !nearOpen(x, y, 4)));
       w.beetles.push({ id: id++, k: kind, zone: z, x: x * TS + 10 + r() * 44, y: y * TS + 10 + r() * 44, ang: r() * 6.28, state: 'walk', t: 2 + r() * 6, al: 1, fleeT: 0, leg: r() * 9 });
+    }
+
+    // ---- os bandos de queixadas: um em cada clareira dos queixadas, em tiles livres; a despensa são as acuris (o fruto caído)
+    for (const [x, y] of L.acuris) w.acuri.push({ x, y, zone: F.zoneAt(x, y), fallen: 3, t: r() * Q.regen });
+    for (const c of F.CLEARINGS.filter(c => c.habitat === 'queixada')) {
+      const h = { id: w.herds.length, zone: c.zone, clearing: c, rect: { x0: (c.x - 3) * TS, y0: (c.y - 3) * TS, x1: (c.x + c.w + 3) * TS, y1: (c.y + c.h + 3) * TS }, home: { x: (c.x + c.w / 2) * TS, y: (c.y + c.h / 2) * TS }, members: [], mood: 'calm', alertT: 0, fleeT: 0, cd: 0, refuge: null, callCd: 6 + r() * 10 };
+      w.herds.push(h);
+      const free = (x, y) => { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); return F.inWild(tx, ty) && F.zoneAt(tx, ty) === c.zone && !F.isBorder(tx, ty) && !isOcc(tx, ty); };
+      const spot = (cx, cy, rad) => { for (let k = 0; k < 60; k++) { const a = r() * 6.2832, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; if (free(x, y)) return [x, y]; } return null; };
+      const cx = (c.x + 3 + r() * (c.w - 6)) * TS, cy = (c.y + 1 + r() * (c.h - 2)) * TS;
+      for (let k = 0; k < Q.size; k++) {
+        const [x, y] = spot(cx, cy, 90) || spot(h.home.x, h.home.y, 200) || [h.home.x, h.home.y], bed = spot(h.home.x, h.home.y, 150) || [x, y];
+        const m = { id: id++, herd: h, young: k >= Q.size - Q.young, size: k >= Q.size - Q.young ? .78 : 1, x, y, ang: r() * 6.28, dir: ['right', 'left', 'down', 'up'][Math.floor(r() * 4)], side: r() < .5 ? 'left' : 'right', act: 'idle', t: 1 + r() * 4, clk: r() * 9, turn: r() < .5 ? 1 : -1, sp: .9 + r() * .2, goal: null, food: null, bed: { x: bed[0], y: bed[1] }, guard: false, eatT: 0 };
+        m.side = m.dir === 'left' || m.dir === 'right' ? m.dir : m.side; h.members.push(m); w.queixadas.push(m);
+      }
     }
 
     // ---- formigueiros e as trilhas das saúvas: saem do formigueiro e vão até o pé de uma árvore (nunca embaúba), em linha reta livre de tronco
@@ -216,11 +256,107 @@ const Fauna = (() => {
     if (e.fleeT <= 0 && e.t <= 0) { e.state = 'pause'; e.t = 1 + w.r() * 3.5; }
   }
 
+  /* ---------- os bandos de queixadas ---------- */
+  const faceTo = (m, tx, ty) => { m.ang = Math.atan2(ty - m.y, tx - m.x); m.dir = dirOf(m.ang, m.dir); if (m.dir === 'left' || m.dir === 'right') m.side = m.dir; };
+  function canStand(w, h, x, y, ctx) {
+    const F = w.F, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+    return x > h.rect.x0 && x < h.rect.x1 && y > h.rect.y0 && y < h.rect.y1 && F.inWild(tx, ty) && F.zoneAt(tx, ty) === h.zone && !F.isBorder(tx, ty) && !(ctx.blocked || w.solid)(tx, ty);
+  }
+  function stepTo(w, h, m, tx, ty, speed, dt, ctx) {                 // anda em direção ao ponto, desviando de tronco (tenta ângulos cada vez mais abertos); false = não conseguiu andar
+    const base = Math.atan2(ty - m.y, tx - m.x);
+    for (const off of [0, .5, -.5, 1, -1, 1.6, -1.6]) {
+      const a = base + off * m.turn, nx = m.x + Math.cos(a) * speed * dt, ny = m.y + Math.sin(a) * speed * dt;
+      if (canStand(w, h, nx, ny, ctx)) { m.x = nx; m.y = ny; m.ang = a; m.dir = dirOf(a, m.dir); if (m.dir === 'left' || m.dir === 'right') m.side = m.dir; return true; }
+    }
+    return false;
+  }
+  function separate(w, h, m, ctx) {                                  // os bichos do bando não se sobrepõem
+    for (const o of h.members) {
+      if (o === m) continue; const dx = m.x - o.x, dy = m.y - o.y, d = Math.hypot(dx, dy);
+      if (d < 24 && d > .01) { const k = (24 - d) / d * .5, nx = m.x + dx * k, ny = m.y + dy * k; if (canStand(w, h, nx, ny, ctx)) { m.x = nx; m.y = ny; } }
+    }
+  }
+  function pickFood(w, h, m, ctx) {                                  // uma acuri da mata com fruto caído, perto do bando, e um lugar livre ao pé dela para comer
+    const near = w.acuri.filter(a => a.zone === h.zone && a.fallen > 0 && Math.hypot(a.x * TS + 32 - h.home.x, (a.y + 1) * TS - h.home.y) < 9 * TS).sort((p, q) => p.fallen - q.fallen);
+    for (let k = 0; k < 6 && near.length; k++) {
+      const a = near[Math.floor(w.r() * near.length)], sx = a.x * TS + 32 + (w.r() - .5) * 70, sy = (a.y + 1) * TS + 10 + w.r() * 14;
+      if (canStand(w, h, sx, sy, ctx)) { m.food = a; m.goal = { x: sx, y: sy }; return true; }
+    }
+    return false;
+  }
+  function startFlee(w, h, ctx) {                                    // o canto da clareira (ou da mata em volta) mais longe do jogador, que o bando consiga pisar
+    let best = null, bd = -1;
+    for (let k = 0; k < 24; k++) {
+      const x = h.rect.x0 + (.1 + w.r() * .8) * (h.rect.x1 - h.rect.x0), y = h.rect.y0 + (.1 + w.r() * .8) * (h.rect.y1 - h.rect.y0), d = Math.hypot(x - ctx.px, y - ctx.py);
+      if (d > bd && canStand(w, h, x, y, ctx)) { bd = d; best = { x, y }; }
+    }
+    h.refuge = best || h.home; h.fleeT = 3;
+    w.events.push({ t: 'q', kind: 'squeal', x: h.members[0].x, y: h.members[0].y });
+  }
+  function updateHerd(w, h, dt, ctx) {
+    let dmin = Infinity, near = [];
+    for (const m of h.members) { const d = Math.hypot(m.x - ctx.px, m.y - ctx.py); if (d < dmin) dmin = d; near.push([d, m]); }
+    h.cd -= dt; h.callCd -= dt;
+    let want;                                                        // o humor do bando: a noite dorme; o jogador perto assusta; um pouco mais longe põe em alerta (por um tempo: depois o bando se acostuma)
+    if (ctx.night) want = dmin < Q.flee * .6 ? 'flee' : 'sleep';
+    else if (dmin < Q.flee) want = 'flee';
+    else if (h.mood === 'flee' && (h.fleeT > 0 || dmin < Q.safe)) want = 'flee';
+    else if (dmin < Q.alert && h.alertT < Q.patience && h.cd <= 0) want = 'alert';
+    else want = 'calm';
+    if (dmin > Q.alert * 1.4) h.alertT = 0;
+    if (want !== h.mood) {
+      const was = h.mood; h.mood = want;
+      if (want === 'flee' && (was !== 'flee')) startFlee(w, h, ctx);
+      else if (want === 'alert') { h.alertT = 0; near.sort((a, b) => a[0] - b[0]); let g = 0; near.forEach(([, m]) => { m.guard = !m.young && g++ < 2; }); w.events.push({ t: 'q', kind: 'clack', x: near[0][1].x, y: near[0][1].y }); }
+      else if (want === 'calm') { h.cd = was === 'flee' ? 5 : 0; for (const m of h.members) { m.guard = false; m.act = 'idle'; m.t = .5 + w.r() * 2; m.goal = null; m.food = null; } }
+      else if (want === 'sleep') for (const m of h.members) { m.guard = false; m.act = 'walk'; m.goal = m.bed; m.food = null; m.t = 14; }
+    }
+    if (h.mood === 'alert') h.alertT += dt;
+    if (h.mood === 'flee') h.fleeT -= dt;
+    if (h.mood === 'calm' && h.callCd <= 0) { h.callCd = 12 + w.r() * 20; const m = h.members[Math.floor(w.r() * h.members.length)]; w.events.push({ t: 'q', kind: 'grunt', x: m.x, y: m.y }); }
+    let cx = 0, cy = 0; for (const m of h.members) { cx += m.x; cy += m.y; } cx /= h.members.length; cy /= h.members.length;
+    for (const m of h.members) {
+      m.clk += dt;
+      if (h.mood === 'flee') {
+        const gx = h.refuge.x + (m.id % 3 - 1) * 26, gy = h.refuge.y + (m.id % 2 ? 18 : -18);
+        if (Math.hypot(gx - m.x, gy - m.y) > 22 && stepTo(w, h, m, gx, gy, Q.run * m.sp, dt, ctx)) m.act = 'run';
+        else { m.act = 'idle'; faceTo(m, ctx.px, ctx.py); }
+      } else if (h.mood === 'alert') {
+        m.act = m.guard ? 'attack' : 'idle'; faceTo(m, ctx.px, ctx.py);
+      } else if (h.mood === 'sleep') {
+        if (m.act !== 'sleep') { m.t -= dt; if (m.t > 0 && Math.hypot(m.bed.x - m.x, m.bed.y - m.y) > 10 && stepTo(w, h, m, m.bed.x, m.bed.y, Q.walk * 1.4 * m.sp, dt, ctx)) m.act = 'walk'; else { m.act = 'sleep'; m.t = 0; } }
+      } else {
+        m.t -= dt;
+        if (m.act === 'walk') {
+          const g = m.goal;
+          if (!g || Math.hypot(g.x - m.x, g.y - m.y) < 10 || !stepTo(w, h, m, g.x, g.y, Q.walk * m.sp, dt, ctx)) {
+            if (m.food && g && Math.hypot(g.x - m.x, g.y - m.y) < 40 && m.food.fallen > 0) { m.food.fallen--; m.act = 'eat'; m.eatT = 0; m.t = 5 + w.r() * 4; faceTo(m, m.food.x * TS + 32, (m.food.y + 1) * TS - 8); w.events.push({ t: 'q', kind: 'eat', x: m.x, y: m.y }); }
+            else { m.act = 'idle'; m.t = 1.5 + w.r() * 3; m.food = null; }
+            m.goal = null;
+          }
+        } else if (m.act === 'eat') {
+          m.eatT += dt; if (m.eatT > 1.3) { m.eatT = 0; w.events.push({ t: 'q', kind: 'eat', x: m.x, y: m.y }); }
+          if (m.t <= 0) { m.act = 'idle'; m.t = 1 + w.r() * 2; m.food = null; }
+        } else if (m.t <= 0) {                                       // parado: escolhe o que fazer
+          const q = w.r(), far = Math.hypot(cx - m.x, cy - m.y) > 220;
+          if (far) { m.goal = { x: cx + (w.r() - .5) * 90, y: cy + (w.r() - .5) * 60 }; m.act = 'walk'; }
+          else if (q < .4 && pickFood(w, h, m, ctx)) m.act = 'walk';
+          else if (q < .8) { m.goal = { x: cx + (w.r() - .5) * 220, y: cy + (w.r() - .5) * 120 }; m.act = 'walk'; }
+          else m.t = 2 + w.r() * 4;
+          if (m.act === 'walk' && m.goal && !canStand(w, h, m.goal.x, m.goal.y, ctx)) { m.act = 'idle'; m.t = 1; m.goal = null; }
+        }
+      }
+      if (m.act === 'walk' || m.act === 'run') separate(w, h, m, ctx);
+    }
+  }
+
   function update(w, dt, ctx) {
     dt = Math.min(dt, .1); w.time += dt;
     const active = !!ctx.day && !ctx.rain;
     for (const b of w.birds) updateBird(w, b, dt, ctx, active);
     for (const e of w.beetles) updateBeetle(w, e, dt, ctx, active);
+    for (const a of w.acuri) { a.t += dt; if (a.t >= Q.regen) { a.t = 0; if (a.fallen < Q.maxFallen) a.fallen++; } }      // as acuris deixam cair fruto devagar
+    for (const h of w.herds) updateHerd(w, h, dt, ctx);
     for (const tr of w.trails) for (const a of tr.ants) {
       a.u += a.v * a.sp * dt;
       if (a.u >= tr.len) { a.u = tr.len; a.v = -1; a.carry = true; } else if (a.u <= 0) { a.u = 0; a.v = 1; a.carry = false; }
@@ -228,6 +364,6 @@ const Fauna = (() => {
   }
   function drain(w) { const e = w.events; w.events = []; return e; }
 
-  return { TS, BIRDS, BEETLES, AZTECA, ANT, create, update, drain, antAt, aztecaAt };
+  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, queixadaFrame, create, update, drain, antAt, aztecaAt };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Fauna;      // testes em Node: require('../fauna.js')
