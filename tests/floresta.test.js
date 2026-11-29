@@ -54,6 +54,18 @@ test('embaúbas: 10 em cada mata, na BEIRA das clareiras e das trilhas (nunca de
   assert.ok(F.ARVORES.embauba.fruits > 0 && F.ARVORES.embauba.leaves > 0 && F.ARVORES.acuri.fruits === 3);
   assert.ok(F.DEPENDENTES.embauba.tucano && F.DEPENDENTES.embauba.preguica && F.DEPENDENTES.embauba.formiga_azteca && F.DEPENDENTES.acuri.queixada, 'a teia de quem depende de quem');
 });
+test('ÁGUA: um córrego e poças em cada mata, na mata (não na fazenda), sem árvore dentro, atravessando o tronco da trilha (o vau), sem tapar clareira, e as árvores especiais fora da água', () => {
+  const water = new Set(); for (const r of F.WATER) { assert.ok(F.ZONES[r.zone] && r.x >= 1 && r.x + r.w <= F.MW - 1 && r.y > F.MINY && r.y + r.h <= F.MAXY && F.inWild(r.x, r.y) && F.inWild(r.x + r.w - 1, r.y + r.h - 1), r.id + ' dentro da mata'); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { water.add(key(x, y)); assert.strictEqual(F.zoneAt(x, y), r.zone, r.id + ' na zona certa'); assert.ok(F.inWater(x, y) && F.kindAt(x, y) === 'agua' && F.waterAt(x, y) !== null); } }
+  for (const z of ['norte', 'sul']) { assert.ok(F.WATER.some(r => r.zone === z && r.kind === 'corrego') && F.WATER.some(r => r.zone === z && r.kind === 'poca'), 'córrego e poça em ' + z); }
+  for (const [x, y] of L.trees) assert.ok(!water.has(key(x, y)), 'árvore na água: ' + x + ',' + y);
+  for (const [x, y] of [...L.acuris, ...L.embaubas]) assert.ok(!water.has(key(x, y)), 'acuri/embaúba na água: ' + x + ',' + y);
+  for (const c of F.CLEARINGS) for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) assert.ok(!water.has(key(x, y)), c.id + ' tem água dentro: ' + x + ',' + y);
+  const ford = F.TRAILS.filter(t => F.WATER.some(r => r.kind === 'corrego' && t.x < r.x + r.w && t.x + t.w > r.x && t.y < r.y + r.h && t.y + t.h > r.y)); assert.ok(ford.some(t => t.id === 'tronco_norte') && ford.some(t => t.id === 'tronco_sul'), 'o córrego cruza o tronco da trilha em cada mata (vau)');
+  assert.ok(!F.inWater(8, 2) && !F.inWater(30, 20) && F.waterAt(8, 2) === null, 'a fazenda não tem esta água (o lago dela é do game.js)');
+  assert.ok(F.DEPENDENTES.agua.queixada && F.DEPENDENTES.agua.pantera && F.DEPENDENTES.queixada.pantera, 'a cadeia: água para todos e a pantera caça o queixada');
+  // beira da água: perto de clareira (os bichos vêm beber ali): a poça do norte fica entre a clareira da onça e a dos queixadas
+  const pn = F.WATER.find(r => r.id === 'poca_norte'), co = F.CLEARINGS.find(c => c.id === 'clareira_onca_norte'), cq = F.CLEARINGS.find(c => c.id === 'clareira_queixada_norte'); assert.ok(pn.x > co.x + co.w - 1 && pn.x + pn.w - 1 < cq.x, 'poça entre as duas clareiras');
+});
 test('ACESSÍVEL a pé: da fazenda dá para chegar em TODA clareira (busca em largura, sem atravessar árvore nem acuri; a fazenda só é aberta nas trilhas)', () => {
   const free = (x, y) => {
     if (x < 0 || x >= F.MW || y < F.MINY || y > F.MAXY) return false;

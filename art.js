@@ -667,6 +667,7 @@ const Art = (() => {
     bem_te_vi: { s: .86, back: '#7b5a37', belly: '#f4d02c', head: '#171515', throat: '#fbfbf4', brow: '#ffffff', wing: '#5f4429', bill: { c1: '#2a2626', c2: '#171515', len: 8, h: 3.8, tip: '#171515' }, tail: { len: 14, w: 5.4, c: '#5f4429' }, leg: '#2a2626' },
     sabia: { s: .9, back: '#8a6a52', belly: '#dc7a2c', head: '#6e5240', throat: '#e7dccf', wing: '#715646', bill: { c1: '#eab42c', c2: '#d99a1a', len: 7, h: 3.4, tip: '#d99a1a' }, tail: { len: 14, w: 5.4, c: '#6e5240' }, ring: '#eab42c', leg: '#d99a1a' },
     sanhaco: { s: .8, back: '#8da7c6', belly: '#aebfd4', head: '#8da7c6', wing: '#5c80b4', bill: { c1: '#4a4e56', c2: '#33363c', len: 6.2, h: 3.6, tip: '#33363c' }, tail: { len: 13, w: 5, c: '#5c80b4' }, leg: '#33363c' },
+    martim_pescador: { s: .86, back: '#44708c', belly: '#c9732e', head: '#44708c', throat: '#f6f3ea', wing: '#2f566e', bill: { c1: '#2a2a2e', c2: '#16161a', len: 15, h: 6.6, tip: '#16161a' }, tail: { len: 11, w: 5, c: '#2f566e' }, ring: '#f6f3ea', leg: '#3a3030' },
     tie: { s: .8, back: '#c4182a', belly: '#d4202e', head: '#c4182a', wing: '#2b0c12', bill: { c1: '#e2dfd2', c2: '#bdbbb0', len: 6.4, h: 3.6, tip: '#bdbbb0' }, tail: { len: 13, w: 5.4, c: '#2b0c12' }, leg: '#3a3030' },
   };
   const clampN = (v, a, b) => v < a ? a : v > b ? b : v;

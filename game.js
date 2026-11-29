@@ -59,6 +59,7 @@
   const DIR_NAMES = ['down', 'up', 'left', 'right'];                           // P.dir: 0 baixo · 1 cima · 2 esquerda · 3 direita
   const TILE_LIST = ['casa', 'tile_bare', 'tile_muddy', 'tile_loose', 'tile_grassA', 'tile_grassB', 'tile_grassC', 'tile_grassD', 'tile_wood'];
   const CHAR_IMGS = {};
+  const PAIMGS = {};                      // sprite sheet das panteras (assets/animais/pantera/sheet.png): PAIMGS.frames[linha][quadro] e PAIMGS.eyes[linha][quadro] (onde estão os olhos amarelos, para brilhar à noite)
   const QIMGS = {};                       // sprite sheet dos queixadas (assets/animais/queixada/sheet.png) recortado em QIMGS.frames[linha][quadro]
   const PIMGS = {};                       // sprites de pesca (assets/pesca/*.png): peixes, equipamentos, boia, doca, estaca, margem
   // recorta a sheet dos queixadas em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: QUEIXADA). Sheet que não carregou = quadros vazios (nunca lança).
@@ -68,6 +69,26 @@
     rows.forEach((n, r) => {
       QIMGS.frames[n] = [];
       for (let f = 0; f < Z.cols; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); QIMGS.frames[n].push(c); }
+    });
+  }
+  // recorta a sheet das panteras (fauna.js: PANTERA): linha = '<ação>_<direção>', só os quadros que existem (idle e attack têm 1). Acha os OLHOS (amarelos) de cada quadro: o brilho noturno sai deles.
+  function slicePantera() {
+    const Z = Fauna.PANTERA, sh = PAIMGS.sheet, [cw, ch] = Z.cell, rows = Z.actions.flatMap(a => Z.dirs.map(d => a + '_' + d));
+    const ok = !!sh && sh.width >= cw * Z.cols && sh.height >= ch * rows.length; PAIMGS.frames = {}; PAIMGS.eyes = {};
+    rows.forEach((n, r) => {
+      PAIMGS.frames[n] = []; PAIMGS.eyes[n] = [];
+      for (let f = 0; f < Z.cols; f++) {
+        const c = document.createElement('canvas'); c.width = cw; c.height = ch; const eyes = [];
+        if (ok && f < Z.frames[n.split('_')[0]]) {
+          const cg = c.getContext('2d'); cg.drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch);
+          try {
+            const d = cg.getImageData(0, 0, cw, ch).data, pts = []; let mx = 0;
+            for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = (y * ch * 0 + y * cw + x) * 4; if (d[i + 3] > 200 && d[i] > 190 && d[i + 1] > 130 && d[i + 2] < 90) { pts.push([x, y]); mx += x; } }
+            if (pts.length >= 3) { mx /= pts.length; const L = pts.filter(p => p[0] < mx), R = pts.filter(p => p[0] >= mx), mean = a => a.reduce((s, p) => [s[0] + p[0] / a.length, s[1] + p[1] / a.length], [0, 0]); const spread = Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])); if (spread > 14 && L.length >= 2 && R.length >= 2) eyes.push(mean(L), mean(R)); else eyes.push(mean(pts)); }
+          } catch (e) { /* sem leitura de pixels: sem brilho */ }
+        }
+        PAIMGS.frames[n].push(c); PAIMGS.eyes[n].push(eyes);
+      }
     });
   }
   // recorta a sheet de UM personagem em canvas (quadros) e deriva as imagens que o cavaleiro usa (`back`, `left_stand` = recortes justos do repouso; `left_stand` olha para a DIREITA, como no sprite antigo). Sheet que não carregou = quadros vazios.
@@ -347,6 +368,51 @@
   const obsAt = (x, y) => inb(x, y) ? obsGrid[idx(x, y)] : null;
   const blocked = (x, y) => !inb(x, y) || solid[idx(x, y)] || obsGrid[idx(x, y)] !== null;
 
+  /* A ÁGUA das matas (floresta.js: WATER), desenhada no chão: margem molhada esfumada, água em degradê com reflexos fixos, vau de pedras onde o córrego cruza a trilha, juncos e vitórias-régias.
+     O brilho que se mexe é desenhado a cada quadro por drawWaterFx. */
+  const rrPath = (c, x, y, w, h, rd) => { c.beginPath(); c.moveTo(x + rd, y); c.arcTo(x + w, y, x + w, y + h, rd); c.arcTo(x + w, y + h, x, y + h, rd); c.arcTo(x, y + h, x, y, rd); c.arcTo(x, y, x + w, y, rd); c.closePath(); };
+  function drawWaterGround(c, r, ty0, ty1, Y) {
+    for (const wr of Floresta.WATER) {
+      if (wr.y < ty0 || wr.y >= ty1) continue;
+      const x = wr.x * TS, y = Y(wr.y), w = wr.w * TS, h = wr.h * TS, rd = wr.kind === 'poca' ? 34 : 14;
+      for (const [gw, a] of [[24, .14], [15, .2], [7, .3]]) { c.fillStyle = `rgba(48,34,18,${a})`; rrPath(c, x - gw, y - gw, w + 2 * gw, h + 2 * gw, rd + gw); c.fill(); }          // a margem molhada, esfumada
+      const gr = c.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#4f9cbf'); gr.addColorStop(1, '#245f84'); c.fillStyle = gr; rrPath(c, x, y, w, h, rd); c.fill();
+      c.save(); rrPath(c, x, y, w, h, rd); c.clip();
+      for (let i = 0; i < Math.ceil(w * h / 3200); i++) { const px = x + r() * w, py = y + r() * h; c.fillStyle = r() < .55 ? 'rgba(10,48,40,.16)' : 'rgba(225,246,255,.2)'; c.beginPath(); c.ellipse(px, py, 8 + r() * 22, 2 + r() * 4, 0, 0, 7); c.fill(); }
+      c.restore();
+      c.strokeStyle = 'rgba(210,240,255,.42)'; c.lineWidth = 2; rrPath(c, x + 1, y + 1, w - 2, h - 2, rd); c.stroke();
+      if (wr.kind === 'poca') for (let i = 0; i < 5; i++) {                                                                                                            // vitórias-régias
+        const px = x + 30 + r() * (w - 60), py = y + 26 + r() * (h - 52), rr2 = 9 + r() * 7; c.fillStyle = '#3f9a44'; c.beginPath(); c.ellipse(px, py, rr2, rr2 * .6, 0, .35, 6.2); c.lineTo(px, py); c.fill();
+        c.strokeStyle = 'rgba(20,70,24,.5)'; c.lineWidth = 1; c.stroke(); if (r() < .6) { c.fillStyle = r() < .5 ? '#fff6e8' : '#f6a8c8'; c.beginPath(); c.arc(px + 2, py - 2, 2.6, 0, 7); c.fill(); }
+      }
+      for (let i = 0; i < Math.ceil((w + h) / 16); i++) {                                                                                                              // juncos e taboas na margem
+        const side = r() < .5, px = side ? x + r() * w : (r() < .5 ? x - 4 - r() * 8 : x + w + 4 + r() * 8), py = side ? (r() < .5 ? y - 2 - r() * 8 : y + h + 2 + r() * 8) : y + r() * h;
+        for (let j = 0; j < 4; j++) { c.strokeStyle = j % 2 ? '#2f8a35' : '#4fae45'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(px + j * 2.4, py); c.quadraticCurveTo(px + j * 2.4 + (j - 1.5) * 2.4, py - 12, px + j * 2.4 + (j - 1.5) * 5, py - 20 - r() * 8); c.stroke(); }
+        if (r() < .3) { c.fillStyle = '#6a4424'; c.fillRect(px + 2.5, py - 30, 3, 9); }
+      }
+    }
+    for (const t of Floresta.TRAILS) for (const wr of Floresta.WATER) {                                                                                                // o vau: pedras na travessia
+      const ox0 = Math.max(t.x, wr.x), ox1 = Math.min(t.x + t.w, wr.x + wr.w), oy0 = Math.max(t.y, wr.y), oy1 = Math.min(t.y + t.h, wr.y + wr.h);
+      if (ox1 <= ox0 || oy1 <= oy0 || oy0 < ty0 || oy0 >= ty1) continue;
+      for (let y = oy0; y < oy1; y++) for (let x = ox0; x < ox1; x++) for (let k = 0; k < 3; k++) {
+        const px = x * TS + 10 + k * 20 + r() * 8, py = Y(y) + 14 + r() * 36, g1 = c.createRadialGradient(px - 3, py - 3, 1, px, py, 11); g1.addColorStop(0, '#c9c4b8'); g1.addColorStop(1, '#6f6a60');
+        c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(px + 2, py + 5, 11, 5, 0, 0, 7); c.fill(); c.fillStyle = g1; c.beginPath(); c.ellipse(px, py, 10 + r() * 3, 7, 0, 0, 7); c.fill();
+      }
+    }
+  }
+  function drawWaterFx(x0, y0, x1, y1) {                 // o brilho que corre pela água (a cada quadro): estrias de luz descendo o córrego e à deriva nas poças
+    for (const wr of Floresta.WATER) {
+      if (wr.x > x1 || wr.x + wr.w < x0 || wr.y > y1 || wr.y + wr.h < y0) continue;
+      const x = wr.x * TS, y = wr.y * TS, w = wr.w * TS, h = wr.h * TS, creek = wr.kind === 'corrego', n = Math.ceil(w * h / 4800);
+      g.save(); rrPath(g, x, y, w, h, creek ? 14 : 34); g.clip();
+      for (let i = 0; i < n; i++) {
+        const ph = i * 1.7 + wr.x, px = creek ? x + (i * 97.3) % (w - 20) : x + (i * 97.3 + time * 7) % w, py = creek ? y + (i * 53.1 + time * 24) % h : y + (i * 53.1) % h + Math.sin(time * 1.3 + ph) * 3;
+        g.fillStyle = `rgba(255,255,255,${.1 + .1 * Math.sin(time * 2 + ph)})`; g.fillRect(px, py, creek ? 3 : 14 + (i % 3) * 8, creek ? 14 : 2);
+      }
+      g.restore();
+    }
+  }
+  let wadeT = 0;
   /* O chão das MATAS: tiras 64 × 14 tiles (uma por mata). Grama escura e úmida com serrapilheira, samambaias e cogumelos; trilhas de terra; clareiras claras e floridas, com a borda esfumada. */
   function buildWildGround() {
     const names = ['tile_grassC', 'tile_grassA', 'tile_grassD', 'tile_grassB', 'tile_grassC'], FW = TS + 40;
@@ -365,6 +431,7 @@
       const inZone = (x, y) => y >= ty0 && y < ty1;
       for (const cl of Floresta.CLEARINGS) if (cl.y >= ty0 && cl.y < ty1) for (let y = cl.y - 1; y < cl.y + cl.h + 1; y += .5) for (let x = cl.x - 1; x < cl.x + cl.w + 1; x += .5) { if (!inZone(x, y)) continue; patch(IMGS[names[1 + ((x * 2 + y * 2) & 1) * 2]], x * TS, Y(y), .9); }      // clareira: grama clara
       trails(c, r, ty0, ty1);
+      drawWaterGround(c, r, ty0, ty1, Y);
       const kindOf = (x, y) => Floresta.kindAt(x, y);
       for (let y = ty0; y < ty1; y++) for (let x = 0; x < MW; x++) {                                                                                       // detalhes do chão
         const k = kindOf(x, y), px = x * TS, py = Y(y);
@@ -667,6 +734,7 @@
           case 'bemtevi': tone(1900, .1, 'sine', .07 * q, 200); tone(2350, .08, 'sine', .07 * q, -100, .16); tone(2700, .2, 'sine', .08 * q, 300, .28); break;
           case 'sabia': [2200, 2650, 2400, 3050, 2750, 3200].forEach((f, i) => tone(f, .09, 'sine', .05 * q, 90, i * .1)); break;
           case 'sanhaco': tone(4300, .05, 'sine', .04 * q, 300); tone(4600, .05, 'sine', .04 * q, 300, .09); tone(4200, .06, 'sine', .035 * q, 200, .18); break;
+          case 'martim': [0, .07, .14, .21, .28].forEach(d => tone(1900, .04, 'square', .03 * q, 200, d)); break;
           default: tone(3400, .08, 'sine', .05 * q, -400); tone(3000, .1, 'sine', .05 * q, -200, .11);
         }
       },
@@ -674,9 +742,19 @@
         const q = Math.max(.15, v);
         if (kind === 'grunt') { tone(118, .13, 'sawtooth', .06 * q, -34); tone(104, .15, 'sawtooth', .055 * q, -30, .17); noise(.1, .05 * q, 500, 'lowpass', .02, 300); }
         else if (kind === 'clack') [0, .07, .14, .22, .3, .37].forEach(d => noise(.03, .13 * q, 2600, 'highpass', d, 4200));
+        else if (kind === 'born') tone(1300, .08, 'sine', .05 * q, 300);
         else if (kind === 'squeal') { tone(880, .2, 'sawtooth', .05 * q, -420); tone(700, .24, 'sawtooth', .045 * q, -300, .13); noise(.2, .05 * q, 900, 'bandpass', 0, 500); }
         else noise(.07, .05 * q, 1700, 'bandpass', 0, 900);
       },
+      pantera(kind, v = 1) {      // a onça-preta: rosnado grave, rugido do bote, bebendo, mastigando, errou o bote
+        const q = Math.max(.2, v);
+        if (kind === 'roar') { tone(64, 1, 'sawtooth', .14 * q, 40); tone(128, .8, 'sawtooth', .07 * q, 30, .05); noise(.9, .09 * q, 500, 'lowpass'); }
+        else if (kind === 'growl') { tone(78, .7, 'sawtooth', .09 * q, -18); tone(92, .6, 'square', .04 * q, -20, .05); noise(.5, .04 * q, 300, 'lowpass'); }
+        else if (kind === 'drink') { noise(.12, .04 * q, 1800, 'bandpass', 0, 900); noise(.1, .035 * q, 1600, 'bandpass', .22, 800); }
+        else if (kind === 'eat') { noise(.08, .07 * q, 900, 'bandpass', 0, 500); tone(120, .07, 'square', .03 * q, -40); }
+        else tone(300, .25, 'sawtooth', .06 * q, -150);
+      },
+      wade() { noise(.1, .04, 1500, 'bandpass', 0, 900); },
       flutter(v = 1) { noise(.2, .07 * Math.max(.2, v), 2400, 'highpass', 0, 1600); },
       step()    { noise(.05, .06, 600, 'lowpass'); },
       egg()     { tone(880, .08, 'sine', .15); tone(1175, .12, 'sine', .15, 0, .07); },
@@ -1108,7 +1186,7 @@
     if (inRect(STALL, tx, ty)) return { type: 'shop', label: 'E — Empório' };
     if (inRect(BIN, tx, ty)) return { type: 'bin', label: 'E — Vender tudo' };
     if (inRect(WELL, tx, ty)) return { type: 'well', label: 'E — Encher o regador' };
-    if (isWater(tx, ty)) return { type: 'water', label: 'E — Encher o regador' };
+    if (isWater(tx, ty) || Floresta.inWater(tx, ty)) return { type: 'water', label: 'E — Encher o regador' };
     if (inRect(COOP, tx, ty)) return { type: 'coop', label: 'Galinheiro' };
     const fo = obsAt(tx, ty);
     if (fo && fo.type === 'ftree') { const sp = TREE_SP[TREE_KEYS[fo.v]]; return { type: 'ftree', label: treeStage(fo) === 2 && fo.fruit ? 'E — Colher ' + sp.fruit.toLowerCase() : sp.name + (treeStage(fo) < 2 ? ' (muda)' : '') }; }
@@ -1143,7 +1221,7 @@
         if (solid[i] || isPath(tx, ty)) return { ok: false };
         return S.soil[i] === 0 ? { ok: true, k: 'till' } : { ok: false };
       case 'regador':
-        if (isWater(tx, ty) || inRect(WELL, tx, ty)) return { ok: true, k: 'refill' };
+        if (isWater(tx, ty) || Floresta.inWater(tx, ty) || inRect(WELL, tx, ty)) return { ok: true, k: 'refill' };      // (o córrego da mata também enche o regador)
         if (S.soil[i] === 1) return S.water > 0 ? { ok: true, k: 'water' } : { ok: false, msg: 'Regador vazio — encha no poço ou na lagoa' };
         return { ok: false };
       case 'sementes':
@@ -1661,15 +1739,16 @@
     { n: 'Caixa de vendas', e: '📦', x: BIN.x + BIN.w / 2, y: BIN.y + .5 }, { n: 'Poço', e: '💧', x: WELL.x + WELL.w / 2, y: WELL.y + 1 },
     { n: 'Galinheiro', e: '🐔', x: COOP.x + COOP.w / 2, y: COOP.y + 1 }, { n: 'Lago', e: '🎣', x: POND.cx, y: POND.cy },
     ...Floresta.CLEARINGS.map(c => ({ n: 'Clareira ' + (c.habitat === 'onca' ? 'da onça' : 'dos queixadas') + ' (' + c.zone + ')', e: c.habitat === 'onca' ? '🐆' : '🐗', x: c.x + c.w / 2, y: c.y + c.h / 2 })),
+    ...Floresta.WATER.filter(r => r.kind === 'poca').map(r => ({ n: 'Poça (' + r.zone + ')', e: '🌊', x: r.x + r.w / 2, y: r.y + r.h / 2 })),
     ...Animals.PEN_LIST.map(p => ({ n: p.name, e: { curral: '🐄', pasto: '🐑', coelheira: '🐇' }[p.id] || '🐾', x: (p.in.x0 + p.in.x1 + 1) / 2, y: (p.in.y0 + p.in.y1 + 1) / 2 })),
   ];
-  const MAP_COL = { acuri: '#d98a2a', embauba: '#c9d24a', mata: '#4f7d3a', clareira: '#9cc060', trilha: '#b98a52', grass: '#6e9f47', water: '#4a90c8', tree: '#2c5a28', rock: '#8c8c8c', stump: '#7a5a3a', ftree: '#3f7d35', bush: '#58893a', build: '#9a6a3a', path: '#cda56e', till: '#7a5230', wet: '#4a3020', fence: '#b98350', pen: '#c9b87a' };
+  const MAP_COL = { agua: '#4a90c8', acuri: '#d98a2a', embauba: '#c9d24a', mata: '#4f7d3a', clareira: '#9cc060', trilha: '#b98a52', grass: '#6e9f47', water: '#4a90c8', tree: '#2c5a28', rock: '#8c8c8c', stump: '#7a5a3a', ftree: '#3f7d35', bush: '#58893a', build: '#9a6a3a', path: '#cda56e', till: '#7a5230', wet: '#4a3020', fence: '#b98350', pen: '#c9b87a' };
   function mapTileColor(x, y) {
     if (isWater(x, y)) return MAP_COL.water;
     if (isPath(x, y)) return MAP_COL.path;
     const s = S.soil[idx(x, y)]; if (s) return s === 2 ? MAP_COL.wet : MAP_COL.till;
     if (treeGrid[idx(x, y)]) return treeGrid[idx(x, y)].acuri ? MAP_COL.acuri : treeGrid[idx(x, y)].embauba ? MAP_COL.embauba : MAP_COL.tree;
-    if (Floresta.inWild(x, y)) { const k = Floresta.kindAt(x, y); return k === 'trilha' ? MAP_COL.trilha : k === 'clareira' ? MAP_COL.clareira : MAP_COL.mata; }
+    if (Floresta.inWild(x, y)) { const k = Floresta.kindAt(x, y); return k === 'agua' ? MAP_COL.agua : k === 'trilha' ? MAP_COL.trilha : k === 'clareira' ? MAP_COL.clareira : MAP_COL.mata; }
     const o = obsAt(x, y); if (o) return MAP_COL[o.type] || MAP_COL.bush;
     if (Animals.isFence(x, y)) return MAP_COL.fence;
     if (solid[idx(x, y)]) return MAP_COL.build;
@@ -1691,7 +1770,7 @@
     mapZ = Math.max(4, Math.min(12, Math.floor(Math.min((innerWidth - 80) / MW, (innerHeight - 250) / MHT))));
     const names = LANDMARKS().map(l => l.e + ' ' + l.n).join(' &nbsp;·&nbsp; ');
     setModal(`<h2>🗺 Mapa da fazenda</h2><canvas id="mapCv" width="${MW * mapZ}" height="${MHT * mapZ}" style="display:block;margin:6px auto;max-width:100%;border:3px solid var(--wood-d);border-radius:6px;image-rendering:pixelated"></canvas>
-      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles, mais a mata do norte (acima da casa) e a do sul (🌴 acuri · 🌿 embaúba)</p>
+      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles, mais a mata do norte (acima da casa) e a do sul (🌴 acuri · 🌿 embaúba · 🌊 córrego e poças)</p>
       <div class="modalBtns"><button class="mb" data-a="close">Fechar (G ou Esc)</button></div>`);
     mapT = 0; drawMap();
   }
@@ -2157,6 +2236,8 @@
       while (rain.length < 220) rain.push({ x: Math.random() * W, y: Math.random() * H, l: rnd(10, 22), s: rnd(700, 1000) });
       for (const r of rain) { r.y += r.s * dt; r.x -= r.s * .18 * dt; if (r.y > H) { r.y = -20; r.x = Math.random() * (W + 200); } if (r.x < -20) r.x = W + 10; }
     } else rain.length = 0;
+    // atravessando o córrego: respingos e barulho de água rasa
+    if (running && !paused && P.moving && Floresta.inWater(Math.floor(P.x / TS), Math.floor(P.y / TS))) { wadeT -= dt; if (wadeT <= 0) { wadeT = .26; ring(P.x, P.y - 2, 'rgba(215,240,255,.9)', 3, 15, .6); burst(P.x, P.y - 4, 3, ['#bfe9ff', '#ffffff'], { min: 20, max: 60, up: 60, r0: 1.2, r1: 2.4, life: .6 }); if (!Snd.muted) Snd.wade(); } }
     // câmera
     const vw = W / zoom, vh = H / zoom;
     const tx = clamp(P.x - vw / 2, 0, Math.max(0, MW * TS - vw)), ty = clamp(P.y - 40 - vh / 2, MINY * TS, Math.max(MINY * TS, MHS * TS - vh));
@@ -2231,7 +2312,7 @@
       if (f.y < cam.y - 40) f.y += vh + 80; else if (f.y > cam.y + vh + 40) f.y -= vh + 80;
     }
     // a vida das matas (fauna.js): de dia e sem chuva os pássaros aparecem; os eventos viram som
-    if (fauna) { Fauna.update(fauna, dt, { px: P.x, py: P.y, day: S.min < 18 * 60, rain: S.rain, night: S.min >= Fauna.Q.rest, blocked }); for (const ev of Fauna.drain(fauna)) faunaSound(ev); queixadaFx(dt); }
+    if (fauna) { Fauna.update(fauna, dt, { px: P.x, py: P.y, day: S.min < 18 * 60, rain: S.rain, night: S.min >= Fauna.Q.rest, min: S.min, blocked }); for (const ev of Fauna.drain(fauna)) faunaSound(ev); queixadaFx(dt); }
     // folhas ao vento
     leafT -= dt;
     if (leafT <= 0 && !S.rain && S.min < 19 * 60) {
@@ -2246,7 +2327,13 @@
   }
 
   /* ---------------- a vida das matas: formigas, besouros e pássaros ---------------- */
+  let faunaSndP = 0;
   function faunaSound(ev) {
+    if ((ev.kind === 'drink') && running) ring(ev.x, ev.y - 2, 'rgba(220,242,255,.9)', 2, 13, .75);      // marolas na água de quem bebe
+    if (ev.t === 'p') {                                  // a pantera: ouve-se de mais longe (14 tiles); o rugido do bote e o rosnado têm o seu próprio intervalo
+      const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (Snd.muted || !running || d > 14 || time - faunaSndP < 1) return;
+      faunaSndP = time; Snd.pantera(ev.kind, clamp(1 - d / 14, .2, 1)); return;
+    }
     if (ev.t === 'q' && ev.kind === 'eat' && running) burst(ev.x, ev.y - 10, 4, ['#d8933a', '#f0b04a', '#7a4418'], { min: 15, max: 50, up: 45, r0: 1.2, r1: 2.4, life: .8 });      // migalhas do fruto da acuri (o visual não depende do som)
     if (Snd.muted || !running || time - faunaSndT < .5) return;
     const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (d > 10) return;
@@ -2287,14 +2374,27 @@
     for (const n of fauna.nests) if (seen(n.x, n.y, 60)) list.push({ y: n.y + 4, d: () => g.drawImage(Art.nests[n.v], n.x - 38, n.y - 30) });
     for (const e of fauna.beetles) if (e.al > 0 && seen(e.x, e.y, 30)) list.push({ y: e.y, d: () => Art.drawBeetle(g, e.k, e.x, e.y, e.ang, e.leg, e.state === 'walk', e.al) });
     for (const m of fauna.queixadas) if (seen(m.x, m.y - 40, 70)) list.push({ y: m.y, d: () => drawQueixada(m) });
+    for (const c of fauna.carcasses) if (seen(c.x, c.y - 40, 70)) list.push({ y: c.y, d: () => drawQueixada(c, Math.min(1, (Fauna.P.carcass - c.age) / 8)) });
+    for (const p of fauna.panthers) if (p.al > 0 && seen(p.x, p.y - 60, 130)) list.push({ y: p.y, d: () => drawPantera(p) });
     for (const b of fauna.birds) if (b.state === 'perch' && b.al > 0 && seen(b.x, b.y - b.h, 90)) list.push({ y: b.y + 2, d: () => Art.drawBird(g, Art.birds, b, time) });
   }
-  function drawQueixada(m) {                            // um queixada do bando: o quadro vem do fauna.js (ação + direção), aqui só se escala, ancora nos pés e dá vida (balanço, fuçar, respirar)
+  function drawPantera(p) {                             // a pantera: quadro do fauna.js (ação + direção); aqui se escala, ancora nos pés e dá vida (respirar, abaixar a cabeça para beber/comer, agachar ao espreitar)
+    const Z = Fauna.PANTERA, f = Fauna.pantherFrame(p), img = PAIMGS.frames && PAIMGS.frames[f.row] && PAIMGS.frames[f.row][f.frame]; if (!img) return;
+    const sc = Z.h / Z.ref, w = Z.cell[0] * sc, h = Z.cell[1] * sc, moving = p.act === 'walk' || p.act === 'stalk' || p.act === 'chase' || p.act === 'flee', side = p.side === 'right' ? 1 : -1;
+    g.save(); g.globalAlpha = p.al; Art.shadow(g, p.x, p.y - 1, Z.foot[f.row] * sc * .5, 6, .32);
+    g.translate(p.x, p.y - (moving ? Math.abs(Math.sin(p.clk * (p.act === 'walk' || p.act === 'stalk' ? 5 : 10) * Math.PI)) * (p.act === 'walk' || p.act === 'stalk' ? .8 : 2.2) : 0));
+    if (p.act === 'drink' || p.act === 'eat') { const k = (Math.sin(p.clk * 3) + 1) / 2; g.rotate(side * (.06 + k * .06)); g.translate(0, 2 + k * 1.6); }      // cabeça baixa
+    else if (p.act === 'stalk') g.scale(1, .95);                                                                                                         // espreita agachada
+    else if (p.act === 'idle') g.scale(1, 1 + Math.sin(p.clk * 1.6) * .012);                                                                              // respira
+    else if (p.act === 'snarl' || p.act === 'kill') g.scale(1 + Math.sin(p.clk * 16) * .012, 1);
+    g.drawImage(img, -w / 2, -h + 2 * sc, w, h); g.restore();
+  }
+  function drawQueixada(m, alpha) {                            // um queixada do bando: o quadro vem do fauna.js (ação + direção), aqui só se escala, ancora nos pés e dá vida (balanço, fuçar, respirar)
     const Z = Fauna.QUEIXADA, f = Fauna.queixadaFrame(m), img = QIMGS.frames && QIMGS.frames[f.row] && QIMGS.frames[f.row][f.frame]; if (!img) return;
     const sc = Z.h / Z.ref * m.size, w = Z.cell[0] * sc, h = Z.cell[1] * sc, moving = m.act === 'walk' || m.act === 'run';
-    Art.shadow(g, m.x, m.y - 1, Z.foot[f.row] * sc * .5, 5 * m.size + 1, .3);
-    g.save(); g.translate(m.x, m.y - (moving ? Math.abs(Math.sin(m.clk * Z.fps[m.act] * Math.PI)) * (m.act === 'run' ? 2 : 1) : 0));
-    if (m.act === 'eat') {                                // fuça o chão: a cabeça desce e sobe
+    Art.shadow(g, m.x, m.y - 1, Z.foot[f.row] * sc * .5, 5 * m.size + 1, .3 * (alpha === undefined ? 1 : alpha));
+    g.save(); if (alpha !== undefined) g.globalAlpha = alpha; g.translate(m.x, m.y - (moving ? Math.abs(Math.sin(m.clk * Z.fps[m.act] * Math.PI)) * (m.act === 'run' ? 2 : 1) : 0));
+    if (m.act === 'eat' || m.act === 'drink') {           // fuça o chão (ou bebe): a cabeça desce e sobe
       const k = Math.max(0, Math.sin(m.clk * 5)), side = m.dir === 'right' ? 1 : m.dir === 'left' ? -1 : 0;
       g.rotate(side * k * .08); g.translate(0, k * 1.6); if (!side) g.scale(1, 1 - k * .035);
     } else if (m.act === 'sleep') g.scale(1, 1 + Math.sin(m.clk * 1.5) * .014);      // respira
@@ -2520,7 +2620,7 @@
       const a = Math.max(y0, t0), b = Math.min(y1 + 1, t1); if (b > a) g.drawImage(cv, sx, (a - t0) * TS, sw, (b - a) * TS, sx, a * TS, sw, (b - a) * TS);
     }
     drawSoilLayer(x0, y0, x1, y1);
-    drawPond(); drawDock();
+    drawPond(); drawDock(); drawWaterFx(cam.x, cam.y, cam.x + vw, cam.y + vh);
     { // sombras de nuvens
       const a = .3 * (1 - nightness()) * (S.rain ? .3 : 1);
       if (a > .01 && cloudSprites) {
@@ -2654,6 +2754,11 @@
       for (const [lx, ly] of HOUSE_ART.lights) lamp(HOUSE_X + lx, HOUSE_Y + ly, 46, .5);      // as janelas da casa acendem; a porta ganha um brilho maior
       lamp(HOUSE_X + HOUSE_ART.door[0], HOUSE_Y + HOUSE_ART.door[1] + 6, 80, .38); lamp(STALL.x * TS + 96, 4.4 * TS, 110, .4);
       lamp(P.x, P.y - 40, 130, .28);
+      if (fauna) for (const p of fauna.panthers) {         // os olhos da pantera brilham no escuro (amarelos), de longe
+        if (p.al < .2 || nn < .3) continue;
+        const Z = Fauna.PANTERA, f = Fauna.pantherFrame(p), eyes = PAIMGS.eyes && PAIMGS.eyes[f.row] && PAIMGS.eyes[f.row][f.frame], sc = Z.h / Z.ref; if (!eyes) continue;
+        for (const [ex, ey] of eyes) { const x = p.x - Z.cell[0] * sc / 2 + ex * sc, y = p.y - Z.cell[1] * sc + 2 * sc + ey * sc, a = Math.min(1, nn * 1.1) * p.al, gr = g.createRadialGradient(x, y, 0, x, y, 11); gr.addColorStop(0, `rgba(255,225,90,${.9 * a})`); gr.addColorStop(1, 'rgba(255,200,40,0)'); g.fillStyle = gr; g.fillRect(x - 11, y - 11, 22, 22); g.fillStyle = `rgba(255,250,200,${a})`; g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); }
+      }
       for (const f of flies) {
         const gl = nn * Math.max(0, .5 + .5 * Math.sin(f.t * 2.2 + f.ph)); if (gl < .05) continue;
         const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, 16); gr.addColorStop(0, `rgba(230,255,140,${gl})`); gr.addColorStop(1, 'rgba(200,255,100,0)');
@@ -2798,7 +2903,7 @@
       SaveManager.session.startNew(prev); save();
     }
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, PAIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {
@@ -2838,6 +2943,7 @@
       }
       jobs.push(...Animals.load(load));
       jobs.push(load('assets/animais/queixada/sheet.png', QIMGS, 'sheet').then(sliceQueixada));
+      jobs.push(load('assets/animais/pantera/sheet.png', PAIMGS, 'sheet').then(slicePantera));
       for (const n of Pesca.SPRITES) jobs.push(load(Pesca.spriteUrl(n), PIMGS, n));
       await Promise.all(jobs);
       Pesca.makeTints(PIMGS);

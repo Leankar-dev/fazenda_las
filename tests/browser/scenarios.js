@@ -1117,9 +1117,10 @@
       ok('o machado NÃO derruba a embaúba (continua em pé, sem madeira)', G.treeGrid[G.idx(em.x, em.y)] === em && em.hp === hpE && S.wood === wE && !S.felled.some(f => f[0] === em.x && f[1] === em.y), S.wood);
       // a fauna das matas: pássaros, besouros e formigas (ambiente; nada disso vai para o save)
       const FA = G.fauna;
-      ok('a fauna existe: 36 pássaros de 7 espécies, 22 besouros de 4, 6 formigueiros e 12 trilhas de saúva', !!FA && FA.birds.length === 36 && new Set(FA.birds.map(b => b.sp)).size === 7 && FA.beetles.length === 22 && new Set(FA.beetles.map(b => b.k)).size === 4 && FA.nests.length === 6 && FA.trails.length === 12, FA && [FA.birds.length, FA.beetles.length, FA.nests.length, FA.trails.length].join('/'));
+      const HP = G.Fauna.P, hf = HP.hideFrom, ht = HP.hideTo; HP.hideFrom = 0; HP.hideTo = 1e9;      // (as panteras ficam na toca nas verificações dos pássaros e dos queixadas: só o bloco da pantera as solta)
+      ok('a fauna existe: 38 pássaros de 8 espécies, 22 besouros de 4, 6 formigueiros e 12 trilhas de saúva', !!FA && FA.birds.length === 38 && new Set(FA.birds.map(b => b.sp)).size === 8 && FA.beetles.length === 22 && new Set(FA.beetles.map(b => b.k)).size === 4 && FA.nests.length === 6 && FA.trails.length === 12, FA && [FA.birds.length, FA.beetles.length, FA.nests.length, FA.trails.length].join('/'));
       S.min = 9 * 60; S.rain = false; G.P.x = 30 * 64; G.P.y = -6 * 64; G.cam.y = -11 * 64; tick(G, 60, .05); steps(G, 2);
-      const vis = FA.birds.filter(b => b.state !== 'gone' && b.al > .9).length; ok('de dia, sem chuva, os pássaros estão na mata (todos visíveis)', vis === 36, vis);
+      const vis = FA.birds.filter(b => b.state !== 'gone' && b.al > .9).length; ok('de dia, sem chuva, os pássaros estão na mata (todos visíveis)', vis === 38, vis);
       ok('o save não ganhou nada da fauna (ambiente)', !('fauna' in S) && !JSON.stringify(S).includes('"sanhaco"'), '');
       S.min = 21 * 60; tick(G, 30); steps(G, 2); const nv = FA.birds.filter(b => b.state !== 'gone').length; ok('à noite os pássaros dormem (somem da mata) e os besouros do dia também', nv === 0 && FA.beetles.filter(b => !G.Fauna.BEETLES[b.k].night).every(b => b.al === 0), nv);
       S.min = 9 * 60; tick(G, 200); steps(G, 2); ok('de manhã eles voltam (todos, cada um com poleiro)', FA.birds.every(b => b.state !== 'gone' && (b.perch || b.to)), FA.birds.filter(b => b.state === 'gone').length);
@@ -1138,6 +1139,23 @@
       G.P.x = -5000; tick(G, 300); steps(G, 2); ok('sem ninguém por perto o bando volta ao normal e come (as acuris perdem fruto caído)', hd.mood === 'calm' && FA.acuri.some(a => a.fallen < 3), hd.mood);
       S.min = 21 * 60; tick(G, 200); steps(G, 3); ok('à noite o bando dorme deitado (o quadro "die" deitado)', hd.mood === 'sleep' && hd.members.every(m => m.act === 'sleep') && hd.members.every(m => /^die_(left|right)$/.test(G.Fauna.queixadaFrame(m).row)), hd.members.map(m => m.act).join());
       S.min = 9 * 60; tick(G, 30); steps(G, 4); ok('desenhou os queixadas (de dia e de noite, parados, correndo e dormindo) sem erro JS', !window.__errs.length, window.__errs.join('|'));
+      HP.hideFrom = hf; HP.hideTo = ht;
+      // a pantera-negra e a água: sheet carregado (16 linhas, olhos achados), sai da toca ao entardecer e some de dia; o córrego é atravessável e enche o regador
+      const PZ = G.Fauna.PANTERA, PI = G.PAIMGS, prows = PZ.actions.flatMap(a => PZ.dirs.map(d => a + '_' + d));
+      const pv = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n; };
+      const pvazio = prows.filter(r => !(PI.frames && PI.frames[r] && PI.frames[r].slice(0, PZ.frames[r.split('_')[0]]).every(c => c.width === 238 && c.height === 161 && pv(c) > 600)));
+      ok('pantera: o sheet carregou e foi recortado em 16 linhas (238 × 161), com o bicho desenhado em todos os quadros que existem', pvazio.length === 0 && PI.sheet.width === 952 && PI.sheet.height === 2576, pvazio.join(','));
+      ok('pantera: os olhos amarelos foram achados (de frente: 2; de perfil: 1+)', PI.eyes.walk_down[0].length === 2 && PI.eyes.run_down[1].length === 2 && PI.eyes.idle_left[0].length >= 1, JSON.stringify(PI.eyes.walk_down[0]));
+      ok('2 panteras (uma por mata) nascem NA TOCA, escondidas', FA.panthers.length === 2 && FA.panthers.every(p => p.act === 'den') && FA.banks.length > 20, FA.panthers.map(p => p.act).join());
+      FA.panthers.forEach(p => { p.cd = 1e9; }); S.min = 18 * 60; S.rain = false; G.P.x = -5000; tick(G, 60); steps(G, 2);
+      ok('ao entardecer (18h) as panteras saem da toca (visíveis)', FA.panthers.every(p => p.act !== 'den' && p.al > .9), FA.panthers.map(p => p.act + '/' + p.al).join());
+      G.P.x = FA.panthers[0].x; G.P.y = FA.panthers[0].y + 40; G.cam.x = G.P.x - 400; G.cam.y = G.P.y - 300; tick(G, 4, .05); steps(G, 3);
+      ok('com o jogador em cima dela a pantera foge (corre) e não há erro de desenho', FA.panthers[0].act === 'flee' && !window.__errs.length, FA.panthers[0].act + ' ' + window.__errs.join('|'));
+      G.P.x = -5000; S.min = 12 * 60; tick(G, 100); steps(G, 2); ok('ao meio-dia as panteras voltam para a toca (somem da vista)', FA.panthers.every(p => p.act === 'den'), FA.panthers.map(p => p.act).join());
+      const aguaOk = Floresta.WATER.every(r => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (G.blocked(x, y)) return false; return true; });
+      ok('a água da mata é rasa: nenhum tile do córrego nem das poças bloqueia o jogador; e o vau (trilha × córrego) está livre', aguaOk && !G.blocked(36, -8) && !G.blocked(37, -7) && !G.blocked(44, 54) && !G.blocked(45, 55));
+      S.energy = 100; S.water = 0; G.selectTool(1); standAt(35, -6, 3); G.useTool(36, -6); steps(G, 14); ok('o regador enche no córrego da mata', S.water > 0, S.water);
+      G.P.x = 36.5 * 64; G.P.y = -6.5 * 64; G.cam.x = G.P.x - 400; G.cam.y = G.P.y - 300; steps(G, 6); G.openMap(); const cvw = document.getElementById('mapCv'); ok('desenhou o córrego (vau, poças, brilho) e o mapa abre sem erro', !!cvw && !window.__errs.length, window.__errs.join('|')); G.closeModal(); G.selectTool(5);      // (o machado de volta: o teste de derrubar árvore, logo abaixo, usa a ferramenta que estiver na mão)
       const lay = FL.layout().trees, tr = lay.find(([x, y]) => y < -2 && y > -7 && x > 20 && x < 38 && !G.blocked(x, y + 1) && G.treeGrid[G.idx(x, y)]) || lay.find(([x, y]) => y < 0 && y > -12 && !G.blocked(x, y + 1) && G.treeGrid[G.idx(x, y)]);
       ok('achei uma árvore comum da mata para derrubar (com o tile de baixo livre)', !!tr, JSON.stringify(tr));
       if (tr) {

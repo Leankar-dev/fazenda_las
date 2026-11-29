@@ -1,0 +1,70 @@
+{
+  "image": "sheet.png",
+  "cell": [
+    238,
+    161
+  ],
+  "columns": 4,
+  "rows": [
+    "idle_right",
+    "idle_left",
+    "idle_down",
+    "idle_up",
+    "walk_right",
+    "walk_left",
+    "walk_down",
+    "walk_up",
+    "run_right",
+    "run_left",
+    "run_down",
+    "run_up",
+    "attack_right",
+    "attack_left",
+    "attack_down",
+    "attack_up"
+  ],
+  "frames": {
+    "idle_right": 1,
+    "idle_left": 1,
+    "idle_down": 1,
+    "idle_up": 1,
+    "walk_right": 4,
+    "walk_left": 4,
+    "walk_down": 4,
+    "walk_up": 4,
+    "run_right": 4,
+    "run_left": 4,
+    "run_down": 4,
+    "run_up": 4,
+    "attack_right": 1,
+    "attack_left": 1,
+    "attack_down": 1,
+    "attack_up": 1
+  },
+  "anchor": "pés na base da célula (PAD_B px acima da borda inferior) e centro do tronco no meio da célula",
+  "padBottom": 2,
+  "bodyHeight": 118,
+  "footprintWidth": {
+    "idle_right": 166,
+    "idle_left": 185,
+    "idle_down": 50,
+    "idle_up": 48,
+    "walk_right": 95,
+    "walk_left": 109,
+    "walk_down": 54,
+    "walk_up": 43,
+    "run_right": 89,
+    "run_left": 102,
+    "run_down": 55,
+    "run_up": 42,
+    "attack_right": 154,
+    "attack_left": 190,
+    "attack_down": 84,
+    "attack_up": 90
+  },
+  "size": [
+    952,
+    2576
+  ],
+  "note": "linha = <ação>_<direção>; ações idle (1 quadro) / walk (4) / run (4) / attack (1), direções right/left/down(de frente, anda para baixo)/up(de costas, anda para cima). Sem pose deitada: a pantera descansa fora da vista"
+}

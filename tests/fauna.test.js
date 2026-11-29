@@ -18,9 +18,9 @@ test('o mundo é determinístico: a mesma vida em todo jogo', () => {
   assert.strictEqual(snap(a), snap(b));
   run(a, 30, far); run(b, 30, far); assert.strictEqual(snap(a), snap(b), 'e a simulação também');
 });
-test('população: 7 espécies de pássaro, 4 de besouro, os mesmos números nas duas matas; nenhum pássaro sem poleiro', () => {
+test('população: 8 espécies de pássaro, 4 de besouro, os mesmos números nas duas matas; nenhum pássaro sem poleiro', () => {
   const w = Fa.create(L, F);
-  assert.strictEqual(Object.keys(Fa.BIRDS).length, 7); assert.strictEqual(Object.keys(Fa.BEETLES).length, 4);
+  assert.strictEqual(Object.keys(Fa.BIRDS).length, 8); assert.strictEqual(Object.keys(Fa.BEETLES).length, 4);
   for (const z of ['norte', 'sul']) {
     for (const sp in Fa.BIRDS) assert.strictEqual(w.birds.filter(b => b.sp === sp && b.zone === z).length, Fa.BIRDS[sp].count, sp + '/' + z);
     for (const k in Fa.BEETLES) assert.strictEqual(w.beetles.filter(b => b.k === k && b.zone === z).length, Fa.BEETLES[k].count, k + '/' + z);
@@ -35,6 +35,7 @@ test('poleiros: copa de árvore que dá para a trilha/clareira, acuri, embaúba 
     for (const k in w.perch[z]) for (const p of w.perch[z][k]) {
       assert.strictEqual(F.zoneAt(p.tx, p.ty), z, 'poleiro fora da mata'); assert.ok(!F.isBorder(p.tx, p.ty), 'poleiro na moldura'); assert.ok(p.h >= 0);
       if (k === 'chao') assert.ok(!solid(p.tx, p.ty) && p.h === 0 && ['clareira', 'trilha'].includes(F.kindAt(p.tx, p.ty)), 'chão em tronco: ' + p.tx + ',' + p.ty);
+      else if (k === 'margem') assert.ok(p.h >= 26 && p.h <= 36 && !solid(p.tx, p.ty) && !F.inWater(p.tx, p.ty), 'margem: ' + p.tx + ',' + p.ty);
       else assert.ok(p.h > 90, 'copa baixa demais: ' + k);
       if (k === 'arvore') assert.ok(!solid(p.tx, p.ty + 1), 'o tile da frente tem de estar livre (o bicho aparece): ' + p.tx + ',' + p.ty);
     }
@@ -138,7 +139,7 @@ test('queixadas calmos (10 min, jogador longe): andam, ficam juntos, nunca entra
   w.queixadas.forEach((m, i) => { if (Math.hypot(m.x - start[i][0], m.y - start[i][1]) > 40) moved++; });
   assert.ok(moved >= 8, 'a maioria se mexeu: ' + moved); assert.ok(acts.has('walk') && acts.has('idle') && acts.has('eat') && !acts.has('run') && !acts.has('sleep') && !acts.has('attack'), [...acts].join());
   assert.ok(ev.filter(k => k === 'eat').length >= 10 && ev.includes('grunt') && !ev.includes('squeal') && !ev.includes('clack'), 'eventos: ' + JSON.stringify(count(ev, k => k)));
-  for (const h of w.herds) { let cx = 0, cy = 0; for (const m of h.members) { cx += m.x; cy += m.y; } cx /= Q.size; cy /= Q.size; assert.ok(h.members.every(m => Math.hypot(m.x - cx, m.y - cy) < 520), 'o bando ficou junto'); }
+  for (const h of w.herds) { let cx = 0, cy = 0; for (const m of h.members) { cx += m.x; cy += m.y; } cx /= Q.size; cy /= Q.size; assert.ok(h.members.filter(m => Math.hypot(m.x - cx, m.y - cy) < 520).length >= 4 && h.members.every(m => m.x > h.rect.x0 && m.x < h.rect.x1 && m.y > h.rect.y0 && m.y < h.rect.y1), 'o bando ficou junto na sua área (mesmo com idas à água, um ou outro se afasta)'); }
 });
 test('alerta: o jogador a ~230 px pára o bando (encaram; 2 sentinelas estalam os dentes no quadro de ataque); depois de 9 s o bando se acostuma e volta ao normal', () => {
   const w = Fa.create(L, F), h = w.herds[0]; run(w, 2, day);
@@ -179,4 +180,104 @@ test('as constantes QUEIXADA batem com assets/animais/queixada/sheet.json e com 
   assert.deepStrictEqual([b.readUInt32BE(16), b.readUInt32BE(20)], meta.size, 'tamanho do PNG == json'); assert.deepStrictEqual([meta.cell[0] * meta.columns, meta.cell[1] * meta.rows.length], meta.size, 'grade uniforme');
   assert.deepStrictEqual(meta.cell, QZ.cell); assert.strictEqual(meta.columns, QZ.cols); assert.deepStrictEqual(meta.rows, ROWS); assert.deepStrictEqual(meta.footprintWidth, QZ.foot); assert.strictEqual(meta.bodyHeight, QZ.ref);
   assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['sheet.json', 'sheet.png'], 'a pasta só tem o que o jogo usa');
+});
+
+
+/* ============================ água, pantera e a cadeia ============================ */
+const PZ = Fa.PANTERA, PP = Fa.P, PROWS = PZ.actions.flatMap(a => PZ.dirs.map(d => a + '_' + d));
+const night = { ...day, night: true, min: 22 * 60 }, evening = { ...day, min: 18 * 60 }, noon = { ...day, min: 12 * 60 };
+const standP = (w, p) => { const tx = Math.floor(p.x / TS), ty = Math.floor(p.y / TS); return !solid(tx, ty) && F.zoneAt(tx, ty) === p.zone && !F.isBorder(tx, ty); };
+const collect = (w, secs, ctx, f) => { const ev = []; for (let t = 0; t < secs; t += .05) { Fa.update(w, .05, ctx); for (const e of Fa.drain(w)) ev.push(e); if (f) f(t); } return ev; };
+
+test('água: cada mata tem margens para beber (dentro da mata, em terra livre, ao lado da água) e o martim-pescador mora nelas', () => {
+  const w = Fa.create(L, F);
+  for (const z of ['norte', 'sul']) {
+    const banks = w.banks.filter(b => b.zone === z); assert.ok(banks.length >= 10, z + ' ' + banks.length);
+    for (const b of banks) { assert.ok(!F.inWater(b.tx, b.ty) && !solid(b.tx, b.ty) && F.zoneAt(b.tx, b.ty) === z && !F.isBorder(b.tx, b.ty), 'margem inválida ' + b.tx + ',' + b.ty); assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => F.inWater(b.tx + dx, b.ty + dy)), 'margem sem água do lado'); }
+    assert.ok(w.perch[z].margem.length >= 8 && w.birds.filter(b => b.sp === 'martim_pescador' && b.zone === z && b.perch && b.perch.kind === 'margem').length === 1, 'martim-pescador na margem de ' + z);
+  }
+  for (const wr of F.WATER) assert.ok(w.banks.some(b => b.water === wr.id) || wr.kind === 'corrego', 'a água ' + wr.id + ' tem margem');
+});
+test('os queixadas BEBEM: de tempos em tempos o bando vai a uma margem perto de casa, bebe e a sede zera (10 min)', () => {
+  const w = Fa.create(L, F); let drinks = 0; const at = new Set();
+  const ev = collect(w, 600, day, () => { for (const m of w.queixadas) if (m.act === 'drink') { const tx = Math.floor(m.x / TS), ty = Math.floor(m.y / TS); at.add([[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]].some(([dx, dy]) => F.inWater(tx + dx, ty + dy)) ? 'junto da água' : 'LONGE: ' + tx + ',' + ty); } });
+  drinks = ev.filter(e => e.t === 'q' && e.kind === 'drink').length; assert.ok(drinks >= 6, 'bebeu: ' + drinks); assert.deepStrictEqual([...at], ['junto da água']);
+  assert.ok(w.queixadas.every(m => m.thirst < 400), 'ninguém ficou sem beber para sempre');
+});
+test('panteras: uma em cada mata, na clareira da onça; nascem NA TOCA (fora da vista) e só saem no horário (madrugada, entardecer e noite); de dia voltam à toca', () => {
+  const w = Fa.create(L, F); assert.strictEqual(w.panthers.length, 2); assert.deepStrictEqual(w.panthers.map(p => p.clearing.habitat), ['onca', 'onca']); assert.deepStrictEqual(w.panthers.map(p => p.zone).sort(), ['norte', 'sul']);
+  assert.ok(w.panthers.every(p => p.act === 'den' && p.al === 0 && standP(w, p)));
+  run(w, 5, noon); assert.ok(w.panthers.every(p => p.act === 'den'), 'ao meio-dia ficam na toca');
+  run(w, 5, { ...day }); assert.ok(w.panthers.every(p => p.act === 'den'), 'sem relógio (ctx.min) ficam na toca');
+  run(w, 4, evening); assert.ok(w.panthers.every(p => p.act !== 'den' && p.al > .9), 'ao entardecer saem');
+  run(w, 3, { ...day, min: 10 * 60 }); assert.ok(w.panthers.every(p => p.act === 'den'), 'de manhã tarde voltam para a toca (somem)');
+  const f = { 6: 1 }; void f;
+});
+test('panteras: patrulham, bebem (margem + sede zerada) e nunca entram em tronco nem saem da mata (10 min de noite, jogador longe)', () => {
+  const w = Fa.create(L, F), acts = new Set(); let moved = 0; const start = w.panthers.map(p => [p.den.x, p.den.y]);
+  const ev = collect(w, 600, night, () => w.panthers.forEach(p => { assert.ok(Number.isFinite(p.x + p.y + p.al) && standP(w, p), 'pantera em lugar inválido: ' + p.x + ',' + p.y); acts.add(p.act); }));
+  w.panthers.forEach((p, i) => { if (Math.hypot(p.x - start[i][0], p.y - start[i][1]) > 150) moved++; });
+  assert.ok(moved >= 1 && acts.has('walk') && acts.has('idle') && acts.has('drink'), [...acts].join() + ' mov ' + moved); assert.ok(ev.filter(e => e.t === 'p' && e.kind === 'drink').length >= 2, 'bebeu');
+});
+test('CAÇA: faminta, a pantera espreita o bando, dá o bote e abate; o queixada vira carcaça, a pantera come e se sacia; o bando foge dela e SE REPÕE sozinho', () => {
+  const w = Fa.create(L, F), p = w.panthers[0], h = w.herds.find(x => x.zone === p.zone), old = PP.kill; PP.kill = 1;
+  try {
+    w.panthers.forEach(q => { if (q !== p) q.cd = 1e9; }); run(w, 3, evening); p.hunger = 100; p.cd = 0; p.thirst = 0; p.thirstMax = 1e9; const seen = new Set(), moods = new Set(), ev = []; let ate = false;
+    for (let t = 0; t < 600 && !(ate && p.act !== 'eat'); t += .05) {
+      Fa.update(w, .05, evening); for (const e of Fa.drain(w)) ev.push(e.kind); seen.add(p.act); moods.add(h.mood);
+      if (p.act === 'eat') { ate = true; p.cd = 1e9; }                      // (só a primeira caça: depois de abater, nenhuma outra)
+    }
+    assert.ok(['stalk', 'chase', 'kill', 'eat'].every(a => seen.has(a)), [...seen].join()); assert.ok(ev.includes('roar') && ev.includes('squeal'), 'rugiu e o queixada guinchou');
+    assert.strictEqual(h.members.length, Q.size - 1, 'o bando perdeu um'); assert.strictEqual(w.carcasses.length, 1); const c = w.carcasses[0]; assert.ok(c.act === 'dead' && /^die_(left|right)$/.test(Fa.queixadaFrame(c).row), 'carcaça deitada');
+    assert.ok(moods.has('flee') || moods.has('alert'), 'o bando reagiu à pantera: ' + [...moods].join());
+    assert.strictEqual(p.hunger, 0, 'a pantera se saciou'); assert.ok(p.thirst >= 40, 'e deu sede');
+    PP.kill = old; w.panthers.forEach(q => { q.hunger = 0; q.cd = 1e9; });
+    run(w, PP.carcass + 5, night); assert.strictEqual(w.carcasses.length, 0, 'a carcaça some depois de um tempo');
+    run(w, PP.birth * 2 + 10, night); assert.strictEqual(h.members.length, Q.size, 'o bando se repôs (nasceram filhotes)'); assert.ok(h.members.filter(m => m.young).length >= Q.young);
+  } finally { PP.kill = old; }
+});
+test('caça: se o bote falha, a presa escapa, a pantera descansa e não repete na hora; só caça com o bando de 3 ou mais', () => {
+  const w = Fa.create(L, F), p = w.panthers[0], h = w.herds.find(x => x.zone === p.zone), old = PP.kill; PP.kill = 0;
+  try {
+    run(w, 3, evening); p.hunger = 100; p.cd = 0; p.thirst = 0; const ev = collect(w, 200, evening, () => { p.thirst = 0; });
+    assert.ok(ev.some(e => e.kind === 'miss'), 'errou o bote'); assert.strictEqual(h.members.length, Q.size, 'ninguém morreu'); assert.strictEqual(w.carcasses.length, 0); assert.ok(p.cd > 0 || p.act !== 'stalk');
+    h.members.splice(0, h.members.length - 2); p.hunger = 100; p.cd = 0; const before = p.act; collect(w, 30, evening, () => { p.thirst = 0; }); assert.ok(p.act !== 'stalk' && p.act !== 'chase', 'com 2 queixadas não caça: ' + before + ' → ' + p.act);
+  } finally { PP.kill = old; }
+});
+test('a pantera e o jogador: rosna a ~230 px (e se afasta andando), corre a < 150 px; de dia ninguém a vê; tudo some com o jogador longe', () => {
+  const w = Fa.create(L, F), p = w.panthers[0]; run(w, 3, evening); p.cd = 1e9; p.act = 'idle'; p.t = 100;
+  Fa.update(w, .05, { ...evening, px: p.x + 230, py: p.y }); assert.strictEqual(p.act, 'snarl'); assert.ok(Fa.drain(w).some(e => e.t === 'p' && e.kind === 'growl')); assert.strictEqual(Fa.pantherFrame(p).row.startsWith('attack_'), true);
+  run(w, 3, { ...evening, px: p.x + 230, py: p.y }); assert.ok(p.act === 'walk' && p.leaving, 'depois do rosnado se afasta andando: ' + p.act);
+  Fa.update(w, .05, { ...evening, px: p.x + 100, py: p.y }); assert.strictEqual(p.act, 'flee'); const d0 = Math.hypot(p.x - (p.x + 100), 0);
+  const px = p.x + 100, py = p.y; run(w, 3, { ...evening, px, py }); assert.ok(Math.hypot(p.x - px, p.y - py) > d0 + 150 && standP(w, p), 'fugiu: ' + Math.round(Math.hypot(p.x - px, p.y - py)));
+});
+test('o bando de queixadas foge da pantera (como foge do jogador) mesmo de dia, e as aves por perto levantam voo', () => {
+  const w = Fa.create(L, F), p = w.panthers[0], h = w.herds.find(x => x.zone === p.zone); run(w, 3, evening);
+  p.act = 'stalk'; p.target = h.members[0]; p.x = h.members[0].x + 140; p.y = h.members[0].y; p.cd = 1e9; Fa.update(w, .05, { ...evening, px: -9999, py: -9999 });
+  assert.strictEqual(h.mood, 'flee', 'a 140 px da pantera o bando foge'); assert.ok(Fa.drain(w).some(e => e.t === 'q' && e.kind === 'squeal'));
+  const w2 = Fa.create(L, F), p2 = w2.panthers[0], b = w2.birds.find(x => x.zone === p2.zone && x.state === 'perch'); run(w2, 3, evening);
+  p2.act = 'walk'; p2.al = 1; p2.x = b.x + 60; p2.y = b.y; p2.goal = { x: p2.x, y: p2.y }; Fa.update(w2, .05, { ...evening, px: -9999, py: -9999 }); assert.strictEqual(b.state, 'fly', 'a ave levantou voo');
+});
+test('pantherFrame: toda linha existe no sheet, o quadro cabe nos quadros da ação e o brilho (idle/attack = quadro 0)', () => {
+  const w = Fa.create(L, F), rowSet = new Set(PROWS), seen = new Set(); run(w, 3, evening);
+  for (let t = 0; t < 240; t += .05) {
+    const h = w.herds[0]; Fa.update(w, .05, { ...evening, px: h.home.x + Math.sin(t / 6) * 600, py: h.home.y + 250 + Math.cos(t / 4) * 300 });
+    for (const p of w.panthers) { const f = Fa.pantherFrame(p), act = f.row.split('_')[0]; assert.ok(rowSet.has(f.row) && f.frame >= 0 && f.frame < PZ.frames[act], f.row + '/' + f.frame); seen.add(act); }
+    if (t === 120) w.panthers.forEach(p => { p.hunger = 100; p.cd = 0; });
+  }
+  assert.ok(['idle', 'walk'].every(a => seen.has(a)), [...seen].join());
+});
+test('as constantes PANTERA batem com assets/animais/pantera/sheet.json e com o PNG (tamanho, grade, linhas, quadros, pegadas)', () => {
+  const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'assets', 'animais', 'pantera'), meta = JSON.parse(fs.readFileSync(path.join(dir, 'sheet.json'), 'utf8'));
+  const b = fs.readFileSync(path.join(dir, 'sheet.png')); assert.strictEqual(b.toString('latin1', 1, 4), 'PNG'); assert.strictEqual(b[25], 6, 'RGBA');
+  assert.deepStrictEqual([b.readUInt32BE(16), b.readUInt32BE(20)], meta.size); assert.deepStrictEqual([meta.cell[0] * meta.columns, meta.cell[1] * meta.rows.length], meta.size, 'grade uniforme');
+  assert.deepStrictEqual(meta.cell, PZ.cell); assert.strictEqual(meta.columns, PZ.cols); assert.deepStrictEqual(meta.rows, PROWS); assert.deepStrictEqual(meta.footprintWidth, PZ.foot); assert.strictEqual(meta.bodyHeight, PZ.ref);
+  assert.deepStrictEqual(Object.fromEntries(PZ.actions.map(a => [a, meta.frames[a + '_right']])), PZ.frames); for (const r of PROWS) assert.strictEqual(meta.frames[r], PZ.frames[r.split('_')[0]], r);
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['sheet.json', 'sheet.png']);
+});
+test('com as panteras caçando (busca de caminho) a lógica continua barata: < 0,6 ms por atualização', () => {
+  const w = Fa.create(L, F), ctx = { ...evening, px: 30 * TS, py: -4 * TS };
+  for (let i = 0; i < 600; i++) Fa.update(w, .05, ctx); w.panthers.forEach(p => { p.hunger = 100; p.cd = 0; });
+  const N = 12000, t0 = process.hrtime.bigint(); for (let i = 0; i < N; i++) { ctx.px = 30 * TS + Math.sin(i / 300) * 700; ctx.min = i % 6000 < 4500 ? 18 * 60 : 20 * 60; Fa.update(w, .05, ctx); if ((i & 63) === 0) { Fa.drain(w); w.panthers.forEach(p => { if (p.hunger < 60) p.hunger = 100; }); } }
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6 / N; assert.ok(ms < .6, ms.toFixed(4) + ' ms');
 });
