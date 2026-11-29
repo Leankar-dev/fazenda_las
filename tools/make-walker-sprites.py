@@ -1,5 +1,5 @@
 """Gera os sprites de UM personagem (fazendeiro ou fazendeira) a partir da folha de caminhada em docs/ (ciclo: 4 direções x 5 quadros).
-uso: python tools/make-walker-sprites.py fazendeiro|fazendeira      (precisa de numpy, scipy, opencv-python)
+uso: python tools/make-walker-sprites.py fazendeiro|fazendeira|leandro      (precisa de numpy, scipy, opencv-python)
 
 Saída em assets/<personagem>/:
   walk_sheet.png   grade UNIFORME de 5 colunas x 4 linhas (direita · esquerda · frente · costas), células CELL_W x CELL_H, fundo transparente,
@@ -26,6 +26,9 @@ CONFIG = {
                        cell=(112, 172), target_h=162, exclude={'up': [3]}),
     'fazendeira': dict(src='fazendeira_andando.jpeg', out='fazendeira', bands=[(80, 268), (275, 449), (452, 589), (592, 742)],
                        cell=(112, 172), target_h=162, exclude={}, back_hat=True),
+    # Leandro: óculos, cabelo grisalho, jaqueta cinza e jeans; SEM chapéu (nada de chapéu composto); os rótulos da folha ("WALK RIGHT"...) terminam em x ~ 200, bem antes das figuras
+    'leandro': dict(src='fazendeiro_Leandro.jpeg', out='leandro', bands=[(60, 274), (274, 449), (449, 596), (596, 741)],
+                    cell=(112, 172), target_h=162, exclude={}, xmin=215, xmax=1340, jacket=True),
 }
 if len(sys.argv) != 2 or sys.argv[1] not in CONFIG: raise SystemExit('uso: python tools/make-walker-sprites.py ' + '|'.join(CONFIG))
 CH = sys.argv[1]; CFG = CONFIG[CH]
@@ -50,7 +53,7 @@ if bgr is None: raise SystemExit('não achei ' + SRC)
 rgb = bgr[:, :, ::-1].astype(np.int32); V = rgb.max(-1)
 
 # 1) figuras
-dark = (V < 100); dark[:, :270] = False; dark[:, 1340:] = False
+dark = (V < 100); dark[:, :CFG.get('xmin', 270)] = False; dark[:, CFG.get('xmax', 1340):] = False
 figs = []
 for (a, b) in BANDS:
     mm = np.zeros_like(dark); mm[a:b] = dark[a:b]
@@ -94,6 +97,9 @@ def cut(x0, x1, y0, y1, band):
     for i in range(1, nl + 1):
         comp = ll == i
         if comp.sum() < MIN_POCKET or np.nonzero(comp)[0].mean() < neck: like[comp] = False
+    if CFG.get('jacket'):                                                         # roupa clara (a jaqueta cinza do Leandro) parece o fundo: de cintura para cima só saem os bolsões AZULADOS do céu/grade; de cintura ao tornozelo (jeans escuro) sai tudo; os tênis ficam
+        hip = ys1.min() + 0.55 * (ys1.max() - ys1.min()); ankle = ys1.min() + 0.86 * (ys1.max() - ys1.min()); yy = np.arange(like.shape[0])[:, None]
+        like = like & (((yy >= hip) & (yy < ankle)) | ((yy < hip) & ((Bb - Rr) >= 8)))             # (os tênis cinza-claros, abaixo do tornozelo, também parecem fundo: ficam)
     fg = fg & ~ndi.binary_dilation(like, iterations=1)
     l2, n2 = ndi.label(fg); m = l2 == (int(np.argmax(ndi.sum(fg, l2, range(1, n2 + 1)))) + 1)
     holes, nh = ndi.label(ndi.binary_fill_holes(m) & ~m)

@@ -402,14 +402,15 @@
     async run() {
       await bootReady(); $('btnNew').click(); await wait(200); document.querySelectorAll('.charCard')[0].click(); const G = await gameReady(), DIRS = ['down', 'up', 'left', 'right'];
       const info = f => {      // pixels visíveis: contagem, base (pés), centro de massa do TRONCO (60% de cima), borda tocada, palha do chapéu (topo) e hash
-        const w = f.width, h = f.height, d = f.getContext('2d').getImageData(0, 0, w, h).data; let n = 0, y1 = -1, tn = 0, tx = 0, edge = 0, hash = 0, y0 = h, straw = 0;
+        const w = f.width, h = f.height, d = f.getContext('2d').getImageData(0, 0, w, h).data; let n = 0, y1 = -1, tn = 0, tx = 0, edge = 0, hash = 0, y0 = h, straw = 0, grey = 0;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 40) { n++; y1 = Math.max(y1, y); y0 = Math.min(y0, y); if (x < 2 || x >= w - 2) edge++; hash = (hash * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13) | 0; } }
         for (let y = y0; y < y0 + (y1 - y0) * .6; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { tn++; tx += x; }
         for (let y = y0; y < y0 + (y1 - y0) * .2; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2]; if (d[i + 3] > 200 && gg > .74 * r && r - b > 45 && r > 140) straw++; }
-        return { n, y1, h: y1 - y0 + 1, cx: tx / tn, edge, hash, straw };
+        for (let y = y0; y < y0 + (y1 - y0) * .1; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2]; if (d[i + 3] > 200 && Math.abs(r - gg) < 16 && Math.abs(gg - b) < 16 && r > 60 && r < 200) grey++; }      // cabelo grisalho (cinza, sem cor) no topo da cabeça
+        return { n, y1, h: y1 - y0 + 1, cx: tx / tn, edge, hash, straw, grey };
       };
-      for (const id of ['fazendeiro', 'fazendeira']) {
-        G.setCharacter(id); const I = G.IMGS, W = G.WALKERS[id], tag = id + ': ';
+      for (const id of ['fazendeiro', 'fazendeira', 'leandro']) {
+        G.setCharacter(id); const I = G.IMGS, W = G.WALKERS[id], tag = id + ': ', hat = id !== 'leandro';      // (o Leandro não usa chapéu)
         ok(tag + 'a sheet foi fatiada em 20 quadros (4 direções x 5) e o personagem é o certo', G.CHAR.id === id && !!I.walk && DIRS.every(d => I.walk[d] && I.walk[d].length === W.cols));
         const all = DIRS.flatMap(d => I.walk[d].map((f, i) => Object.assign(info(f), { d, i })));
         ok(tag + 'todos os quadros têm o personagem (pixels visíveis)', all.every(q => q.n > 3000), JSON.stringify(all.filter(q => q.n <= 3000)));
@@ -417,7 +418,7 @@
         ok(tag + 'o tronco fica no centro da célula (±6 px) e nada encosta nas bordas: a fatia está na grade certa', all.every(q => Math.abs(q.cx - 56) < 6 && q.edge === 0), JSON.stringify(all.map(q => Math.round(q.cx) + '/' + q.edge)));
         const inLoop = all.filter(q => W.loop[q.d].includes(q.i));
         ok(tag + 'a altura é a MESMA nas 4 direções (±4 px) nos quadros do laço: não encolhe ao virar', Math.max(...inLoop.map(q => q.h)) - Math.min(...inLoop.map(q => q.h)) <= 5 && inLoop.every(q => Math.abs(q.h - W.ref) <= 4), JSON.stringify(inLoop.map(q => q.d[0] + q.h)));
-        ok(tag + 'o CHAPÉU aparece em todos os quadros do laço, nas 4 direções (de costas também)', inLoop.every(q => q.straw >= 25), JSON.stringify(inLoop.filter(q => q.straw < 25).map(q => q.d + q.i + ':' + q.straw)));
+        ok(tag + (hat ? 'o CHAPÉU aparece em todos os quadros do laço, nas 4 direções (de costas também)' : 'sem chapéu: o topo da cabeça é CABELO GRISALHO em todos os quadros do laço, nas 4 direções'), hat ? inLoop.every(q => q.straw >= 25) : inLoop.every(q => q.grey >= 15), JSON.stringify(inLoop.filter(q => hat ? q.straw < 25 : q.grey < 15).map(q => q.d + q.i + ':' + (hat ? q.straw : q.grey))));
         ok(tag + 'as 4 direções são DIFERENTES entre si', new Set(all.filter(q => q.i === W.idle[q.d]).map(q => q.hash)).size === 4);
         ok(tag + 'os quadros do laço de cada direção são todos DIFERENTES (nenhum repetido)', DIRS.every(d => new Set(W.loop[d].map(i => all.find(q => q.d === d && q.i === i).hash)).size === W.loop[d].length));
         // desenho: espia as imagens desenhadas (os quadros são canvas 112x172)
@@ -436,6 +437,7 @@
         ok(tag + 'montado, nas 4 direções: desenha sem erro', !window.__errs.length, window.__errs.join('|'));
       }
       G.setCharacter('fazendeiro');
+      ok('os 3 retratos são diferentes entre si (trocar de personagem restaura as imagens certas)', new Set(['fazendeiro', 'fazendeira', 'leandro'].map(id => (G.setCharacter(id), G.IMGS.front_walk.width + 'x' + G.IMGS.front_walk.height + ':' + G.CHAR.id))).size === 3 && (G.setCharacter('fazendeiro'), G.CHAR.id === 'fazendeiro'));
       ok('trocar de personagem restaura as imagens do certo (o retrato é outro) e desenhar os dois não dá erro', G.IMGS.front_walk.width !== (G.setCharacter('fazendeira'), G.IMGS.front_walk.width) && (G.setCharacter('fazendeiro'), G.CHAR.id === 'fazendeiro') && !window.__errs.length, window.__errs.join('|'));
     },
   };

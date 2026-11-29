@@ -105,7 +105,7 @@ test('cavalo: os 7 PNGs antigos foram removidos e a loja usa o ícone novo', () 
 test('personagens: walk_sheet.png × walk_sheet.json × constantes WALKERS do game.js batem nos DOIS (grade, altura, laço, repouso); pastas só com o que o jogo usa', () => {
   const game = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8'), blk = /const WALKERS = (\{[\s\S]*?\n  \});/.exec(game); assert.ok(blk, 'bloco WALKERS no game.js');
   const WALKERS = new Function('return ' + blk[1])(), tools = /TOOL_SPRITES = (\[[^\]]*\])/.exec(game); assert.ok(tools); const T = new Function('return ' + tools[1])();
-  assert.deepStrictEqual(Object.keys(WALKERS).sort(), ['fazendeira', 'fazendeiro']);
+  assert.deepStrictEqual(Object.keys(WALKERS).sort(), ['fazendeira', 'fazendeiro', 'leandro']);
   for (const id of Object.keys(WALKERS)) {
     const dir = path.join(ROOT, 'assets', id), meta = JSON.parse(fs.readFileSync(path.join(dir, 'walk_sheet.json'), 'utf8')), png = pngInfo(path.join(dir, 'walk_sheet.png')), W = WALKERS[id];
     assert.strictEqual(meta.character, id, id + ': o json é do personagem certo');

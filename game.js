@@ -1,8 +1,8 @@
 'use strict';
 /* ============================================================
    FAZENDA LAS  -  HTML5 Canvas + JavaScript puro
-   Assets: recortados das folhas "Game Asset Sheet" de Elias e Karen
-   (assets/fazendeiro, assets/fazendeira, assets/tile_*.png)
+   Assets: recortados das folhas "Game Asset Sheet" de Elias, Karen e Leandro
+   (assets/fazendeiro, assets/fazendeira, assets/leandro, assets/tile_*.png)
    + arte procedural em art.js
    ============================================================ */
 (() => {
@@ -28,6 +28,7 @@
   const CHARACTERS = {
     fazendeiro: { id: 'fazendeiro', name: 'Elias', role: 'O Fazendeiro', desc: 'Colete de couro, camisa xadrez azul e muita vontade de plantar.', folder: 'assets/fazendeiro', front: 'front.png' },
     fazendeira: { id: 'fazendeira', name: 'Karen', role: 'A Fazendeira', desc: 'Camisa xadrez vermelha, cinto de ferramentas e mão boa para a terra.', folder: 'assets/fazendeira', front: 'front.png' },
+    leandro: { id: 'leandro', name: 'Leandro', role: 'O Fazendeiro da Cidade', desc: 'Óculos, jaqueta cinza e jeans: veio da cidade com ideias novas e muita vontade de plantar.', folder: 'assets/leandro', front: 'front.png' },
   };
   const CHAR_IDS = Object.keys(CHARACTERS);
   for (const id of CHAR_IDS) CHARACTERS[id].defName = CHARACTERS[id].name;     // nome padrão (o jogador pode trocar)
@@ -37,7 +38,7 @@
   function applyNames(names) { for (const id of CHAR_IDS) CHARACTERS[id].name = cleanName(names && names[id], CHARACTERS[id].defName); }
   let CHAR = CHARACTERS.fazendeiro;
   const charSrc = n => CHAR.folder + '/' + n + '.png';
-  /* Sprites do personagem. FERRAMENTAS e cesto: arquivos soltos (TOOL_SPRITES), iguais para os dois. CORPO: cada personagem tem uma SPRITE SHEET de caminhada
+  /* Sprites do personagem. FERRAMENTAS e cesto: arquivos soltos (TOOL_SPRITES), iguais para todos (cada pasta tem a sua cópia). CORPO: cada personagem tem uma SPRITE SHEET de caminhada
      (assets/<pasta>/walk_sheet.png, gerada por tools/make-walker-sprites.py: 4 direções x 5 quadros) + `front.png`, o retrato (título, escolha, HUD).
      Constantes de WALKERS = walk_sheet.json de cada um (tests/build.test.js confere). Os quadros são fatiados em canvas uma vez ao carregar. */
   const TOOL_SPRITES = ['basket', 'glove1', 'glove2', 'pickaxe', 'pitchfork', 'seedbag_empty'];
@@ -54,6 +55,12 @@
       rows: { right: 0, left: 1, down: 2, up: 3 },
       loop: { right: [0, 1, 2, 3, 4], left: [0, 1, 2, 3, 4], down: [0, 1, 2, 3, 4], up: [0, 1, 2, 3, 4] },   // ciclo real de 5 quadros (nenhum repete o 1º); de costas o chapéu foi composto (a fonte não o tinha)
       idle: { right: 4, left: 4, down: 4, up: 1 },
+    },
+    leandro: {                                                                  // sem chapéu: óculos, cabelo grisalho, jaqueta cinza e jeans
+      cell: [112, 172], cols: 5, ref: 162,
+      rows: { right: 0, left: 1, down: 2, up: 3 },
+      loop: { right: [0, 1, 2, 3, 4], left: [0, 1, 2, 3, 4], down: [0, 1, 2, 3, 4], up: [0, 1, 2, 3, 4] },   // ciclo real de 5 quadros (nenhum repete o 1º)
+      idle: { right: 2, left: 3, down: 0, up: 0 },
     },
   };
   const DIR_NAMES = ['down', 'up', 'left', 'right'];                           // P.dir: 0 baixo · 1 cima · 2 esquerda · 3 direita
@@ -3074,6 +3081,7 @@
       // vitrine do título e tela de seleção
       $('titleImg1').src = CHARACTERS.fazendeiro.folder + '/' + CHARACTERS.fazendeiro.front;
       $('titleImg2').src = CHARACTERS.fazendeira.folder + '/' + CHARACTERS.fazendeira.front;
+      $('titleImg3').src = CHARACTERS.leandro.folder + '/' + CHARACTERS.leandro.front;
       $('cards').innerHTML = CHAR_IDS.map(id => cardHtml(CHARACTERS[id], false, true)).join('');
       const showSelect = on => { $('charSelect').classList.toggle('hidden', !on); $('titleBox').classList.toggle('hidden', on); };
       // mostra o indicador de progresso e só então gera o mapa (que é pesado e congela a tela por um instante)

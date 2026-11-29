@@ -4,8 +4,8 @@ Jogo de fazenda em HTML5 Canvas + JavaScript puro (sem build, sem dependências)
 Abra `index.html` no navegador (Chrome/Edge/Firefox) e jogue — ou use a versão publicada: **https://leankar-dev.github.io/fazenda_las/** (veja "Jogar online e offline").
 
 ## Personagens
-Em **Novo jogo** você escolhe entre **Elias** (o fazendeiro) e **Karen** (a fazendeira). Os dois têm as mesmas habilidades; a escolha é salva no jogo e pode ser trocada a qualquer momento em **Esc → Trocar personagem**.
-Na tela de escolha você também **dá um nome a cada personagem** (padrão: Elias e Karen, até 16 letras); depois, em **Esc → Alterar nome**, dá para trocar quando quiser. Os nomes ficam no save (saves antigos continuam com os nomes padrão).
+Em **Novo jogo** você escolhe entre **Elias** (o fazendeiro), **Karen** (a fazendeira) e **Leandro** (o fazendeiro da cidade: óculos, jaqueta cinza e jeans). Os três têm as mesmas habilidades; a escolha é salva no jogo e pode ser trocada a qualquer momento em **Esc → Trocar personagem**.
+Na tela de escolha você também **dá um nome a cada personagem** (padrão: Elias, Karen e Leandro, até 16 letras); depois, em **Esc → Alterar nome**, dá para trocar quando quiser. Os nomes ficam no save (saves antigos continuam com os nomes padrão).
 Para adicionar outro personagem: crie `assets/<pasta>/` com os mesmos 16 sprites e registre-o em `CHARACTERS` no `game.js`.
 
 ## Controles
@@ -84,7 +84,7 @@ Os jogos ficam **só neste navegador** (`localStorage`): limpar os dados do site
 - Ícones do PWA: `python tools/make-icons.py` (Pillow) regenera `pwa/icon-*.png` a partir dos sprites.
 
 ## Arquivos
-- `assets/fazendeiro/` e `assets/fazendeira/` – o Elias e a Karen. Cada pasta tem uma **sprite sheet de caminhada** `walk_sheet.png` (560×688, fundo transparente, 4 direções × 5 quadros, células 112×172, altura normalizada entre as direções), `walk_sheet.json` (laço do ciclo, quadro de repouso), `front.png` (retrato 2× do título, da escolha e do HUD) e as ferramentas/cesto (`basket`, `glove1/2`, `pickaxe`, `pitchfork`, `seedbag_empty`). Gerados de `docs/fazendeiro_andando.jpeg` e `docs/fazendeira_andando.jpeg` por `python tools/make-walker-sprites.py fazendeiro|fazendeira` (numpy, scipy, opencv); o jogo recorta a sheet em 20 quadros ao carregar. Na fonte da Karen as poses de **costas vieram sem chapéu**: o gerador compõe o chapéu (tirado dos quadros de frente)
+- `assets/fazendeiro/`, `assets/fazendeira/` e `assets/leandro/` – o Elias, a Karen e o Leandro. Cada pasta tem uma **sprite sheet de caminhada** `walk_sheet.png` (560×688, fundo transparente, 4 direções × 5 quadros, células 112×172, altura normalizada entre as direções), `walk_sheet.json` (laço do ciclo, quadro de repouso), `front.png` (retrato 2× do título, da escolha e do HUD) e as ferramentas/cesto (`basket`, `glove1/2`, `pickaxe`, `pitchfork`, `seedbag_empty`). Gerados de `docs/fazendeiro_andando.jpeg`, `docs/fazendeira_andando.jpeg` e `docs/fazendeiro_Leandro.jpeg` por `python tools/make-walker-sprites.py fazendeiro|fazendeira|leandro` (numpy, scipy, opencv); o jogo recorta a sheet em 20 quadros ao carregar. O **Leandro não usa chapéu** e veste uma jaqueta cinza-clara parecida com o fundo da folha: o gerador só remove bolsões de fundo azulados acima da cintura e, da cintura ao tornozelo, os claros (os tênis cinza ficam). Na fonte da Karen as poses de **costas vieram sem chapéu**: o gerador compõe o chapéu (tirado dos quadros de frente)
 - `assets/fazendeira/` – sprites da Karen (recortados de `docs/imagem_fazendeira.jpeg`, inclui os chapéus)
 - `assets/tile_*.png` – tiles de terreno compartilhados pelos dois personagens
 - `assets/casa.png` (+ `casa.json`) – a **casa principal** (tijolos, pórtico com porta vermelha; as janelas acendem à noite), gerada de `docs/casa_fazenda.jpeg` por `python tools/make-house-sprite.py` (remove o "xadrez" do fundo do JPEG; numpy, scipy, opencv)
