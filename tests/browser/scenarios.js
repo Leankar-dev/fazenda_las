@@ -1300,7 +1300,7 @@
       // lotação máxima do curral: 4 vacas, 4 porcos, 4 cavalos — todos nascem DENTRO do curral, em tile livre
       for (const [k, n] of [['vaca', 4], ['porco', 4], ['cavalo', 4]]) while (S.owned[k] < n) { S.owned[k]++; A.add(k); }
       const inPen = (a, p) => { const tx = Math.floor(a.x / 64), ty = Math.floor(a.y / 64); return tx >= p.in.x0 && tx <= p.in.x1 && ty >= p.in.y0 && ty <= p.in.y1 && !G.blocked(tx, ty); };
-      const beasts = A.list.filter(a => a.kind !== 'cachorro');
+      const beasts = A.list.filter(a => a.kind !== 'cachorro' && a.kind !== 'collie' && a.kind !== 'collie');
       ok('lotação máxima: ' + beasts.length + ' bichos nascem dentro do curral, em tile livre', beasts.length === 12 && beasts.every(a => inPen(a, P.curral)), beasts.filter(a => !inPen(a, P.curral)).length + ' fora');
       steps(G, 400, .1);
       ok('depois de 40 s andando, todos continuam dentro do curral (a cerca confina)', beasts.every(a => inPen(a, P.curral) || a === A.horse), beasts.filter(a => !inPen(a, P.curral)).map(a => a.kind + ':' + Math.round(a.x / 64) + ',' + Math.round(a.y / 64)).join(' '));
@@ -1321,7 +1321,7 @@
       ok('os quadros de repouso e de pulo têm pixels (a sheet carregou de verdade)', nonEmpty(sh.frames.left[0]) && nonEmpty(sh.frames.shorn_down[3]) && nonEmpty(rb.frames.right[3]) && nonEmpty(rb.frames.eat_left[1]));
       ok('o cavalo continua com 4 direções × 6 quadros (IMGS.cavalo.walk)', ['down', 'up', 'left', 'right'].every(d => A.IMGS.cavalo.walk[d].length === 6));
       steps(G, 60); G.endDay(false); steps(G, 20);
-      ok('passar um dia leva os bichos de volta ao curral e não dá erro', A.list.filter(a => a.kind !== 'cachorro' && a !== A.horse).every(a => inPen(a, P.curral)) && !window.__errs.length, window.__errs.join('|'));
+      ok('passar um dia leva os bichos de volta ao curral e não dá erro', A.list.filter(a => a.kind !== 'cachorro' && a.kind !== 'collie' && a !== A.horse).every(a => inPen(a, P.curral)) && !window.__errs.length, window.__errs.join('|'));
     },
   };
 
@@ -1462,7 +1462,7 @@
   };
 
   /* ---------- Fase 7 do plano das ovelhas: o REBANHO CHEIO roda no jogo de verdade ----------
-     4 vacas + 4 porcos + 4 cavalos + 8 ovelhas + 8 coelhos + cachorro (29 bichos) + 6 galinhas, câmera sobre os três recintos, 30 s de jogo. NÃO mede tempo: o corredor de testes roda com tempo VIRTUAL
+     4 vacas + 4 porcos + 4 cavalos + 8 ovelhas + 8 coelhos + cachorro e collie (30 bichos) + 6 galinhas, câmera sobre os três recintos, 30 s de jogo. NÃO mede tempo: o corredor de testes roda com tempo VIRTUAL
      (`--virtual-time-budget`), em que `performance.now()` não anda durante um laço síncrono. O custo da lógica é medido em Node, de verdade: tests/desempenho.test.js. */
   S_['desempenho-rebanho'] = {
     seed() { T.reset(); },
@@ -1471,7 +1471,7 @@
       for (const id of ['portao', 'tesoura', 'cocho', 'estacao', 'oficina', 'coelheira', 'coelheira', 'coelheira', 'coelheira', 'bebedouro', 'tigela', 'alface', 'toca']) R.buy(S, id); A.syncGear(G.solid, G.MW, S);
       for (const [k, n] of [['vaca', 4], ['porco', 4], ['cavalo', 4]]) while (S.owned[k] < n) { S.owned[k]++; A.add(k); }
       for (let i = 0; i < 8; i++) { R.buyAnimal(S, 'ovelha'); A.add('ovelha'); R.buyAnimal(S, 'coelho'); A.add('coelho'); }
-      S.min = 9 * 60; ok('rebanho cheio: ' + A.list.length + ' bichos (29)', A.list.length === 29, A.list.length);
+      S.min = 9 * 60; ok('rebanho cheio: ' + A.list.length + ' bichos (30)', A.list.length === 30, A.list.length);
       for (let i = 0; i < 600; i++) A.update(.05, S);                       // 30 s de jogo
       for (const [cx, cy] of [[38, 24], [55, 23], [52, 38]]) { G.P.x = cx * 64; G.P.y = cy * 64; G.cam.x = Math.max(0, cx * 64 - 640); G.cam.y = Math.max(0, cy * 64 - 400); steps(G, 30); }
       const pens = { vaca: 'curral', porco: 'curral', ovelha: 'pasto', coelho: 'coelheira' }, inside = a => { const p = A.PENS[pens[a.kind]]; const tx = Math.floor(a.x / 64), ty = Math.floor(a.y / 64); return tx >= p.in.x0 && tx <= p.in.x1 && ty >= p.in.y0 && ty <= p.in.y1; };
@@ -2172,6 +2172,42 @@
       const G = await startNew(); ok('joga e salva', G.save().ok && !!T.mainState());
       ok('a defesa por rev continua: outra aba salva → esta é velha', (T.setMainState(Object.assign(T.mainState(), { rev: 99 })), !G.save().ok && ind() === 'warn'));
       ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
+
+  /* O BORDER COLLIE (o 2º cachorro; poses estáticas de pixel art em assets/animais/collie/sheet.png): a sheet carrega e é fatiada em 19 poses; há 2 cães; cada direção e andamento usa poses que existem
+     e olham para o lado certo; chamados, os dois vêm (correndo de longe) e seguem o jogador cada um por um lado; o E faz carinho nele; passeando ele rodeia o pasto das ovelhas */
+  S_['collie-sprites'] = {
+    seed() { T.reset(); },
+    async run() {
+      await bootReady(); const G = await startNew(0), A = G.Animals, I = A.IMGS.collie, C = A.SHEETS.collie, S = G.S, px = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n; };
+      const rows = Object.keys(C.rows), vazio = rows.filter(r => !(I.frames && I.frames[r] && I.frames[r].length === 1 && I.frames[r][0].width === C.cell[0] && I.frames[r][0].height === C.cell[1] && px(I.frames[r][0]) > 700));
+      ok('a sheet do collie carregou (' + C.cell[0] + ' × ' + C.cell[1] * rows.length + ') e foi recortada em 19 poses, todas com o cachorro desenhado', rows.length === 19 && I.sheet.width === C.cell[0] && I.sheet.height === C.cell[1] * 19 && vazio.length === 0, vazio.join(','));
+      const dogs = A.dogs(), c = dogs.find(d => d.kind === 'collie'), d0 = dogs.find(d => d.kind === 'cachorro');
+      ok('há 2 cães: o cachorro e o border collie (o 2º nasce do outro lado do jogador, com `home` na entrada do pasto)', dogs.length === 2 && !!c && !!d0 && !!c.home && c.home.x > 44 * 64 && c.home.x < 48 * 64 && A.list.length === 2, dogs.map(d => d.kind).join());
+      const NAMES = ['down', 'up', 'left', 'right']; let ruins = [];
+      for (const dir of [0, 1, 2, 3]) for (const [mv, gait] of [[false, 'walk'], [true, 'walk'], [true, 'run']]) for (const wp of [0, 1, 2, 3]) for (const face of ['left', 'right']) {
+        Object.assign(c, { dir, moving: mv, gait, wp, face, t: wp * .7 }); const r = A.pickRow(c, S), d = NAMES[dir];
+        if (!r || !(r.row in C.rows) || r.frame !== 0 || (dir >= 2 && !r.row.endsWith(d))) ruins.push(d + '/' + mv + '/' + gait + '/' + wp + ': ' + (r && r.row));
+      }
+      ok('cada direção × andamento usa uma pose que existe; de lado, a pose olha para o lado certo (direita/esquerda)', ruins.length === 0, ruins.slice(0, 4).join(' | '));
+      Object.assign(c, { dir: 3, moving: true, gait: 'walk' }); const seqW = [0, 1, 2, 3].map(wp => (c.wp = wp, A.pickRow(c, S).row)); c.gait = 'run'; const seqR = [0, 1, 2, 3].map(wp => (c.wp = wp, A.pickRow(c, S).row));
+      ok('andando para a direita alterna passo e apoio (walk_right, idle_right); correndo alterna run_right e walk_right', seqW.join() === 'walk_right,idle_right,walk_right,idle_right' && seqR.join() === 'run_right,walk_right,run_right,walk_right', seqW.join() + ' | ' + seqR.join());
+      Object.assign(c, { dir: 0, moving: false }); const f1 = (c.t = 0, A.pickRow(c, S).row), f2 = (c.t = 1.5, A.pickRow(c, S).row); ok('parado de frente alterna devagar as 2 poses (respira)', f1 !== f2 && f1.startsWith('idle_front') && f2.startsWith('idle_front'), f1 + ' ' + f2);
+      // chamar: de longe os dois correm; perto, seguem cada um por um lado
+      S.min = 10 * 60; G.P.x = 16.5 * 64; G.P.y = 9 * 64; G.P.dir = 3; c.x = G.P.x - 560; c.y = G.P.y; d0.x = G.P.x - 520; d0.y = G.P.y + 30; c.follow = 0; d0.follow = 0; c.go = d0.go = false;
+      A.callDog(); G.tick(.1); G.tick(.1); G.tick(.1);
+      ok('chamados de longe, os DOIS vêm correndo (andamento "run") e ficam em modo de seguir', A.dogFollowing() && c.follow > 0 && d0.follow > 0 && c.gait === 'run' && d0.gait === 'run' && c.moving, c.gait + '/' + d0.gait);
+      for (let i = 0; i < 400; i++) G.tick(.1);
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      ok('perto do jogador eles ficam por trás, um de cada lado (não se sobrepõem) e nunca no terreno bloqueado', dist(c, G.P) < 220 && dist(d0, G.P) < 220 && dist(c, d0) > 24 && ![c, d0].some(a => G.blocked(Math.floor(a.x / 64), Math.floor(a.y / 64))), Math.round(dist(c, G.P)) + '/' + Math.round(dist(d0, G.P)) + '/' + Math.round(dist(c, d0)));
+      // carinho
+      const it = A.at(Math.floor(c.x / 64), Math.floor(c.y / 64), S); ok('o E perto do collie faz carinho nele ("E — Fazer carinho no collie"), como no outro cachorro', it && (it.type === 'cachorro') && (it.ref === c || it.ref === d0) && /carinho/.test(it.label), it && it.label);
+      // passeando sozinho ele rodeia o pasto (home) em vez de seguir o outro
+      c.follow = 0; d0.follow = 0; c.x = 46 * 64; c.y = 22 * 64; G.P.x = 16.5 * 64; G.P.y = 9 * 64; let near = 0, N = 0; for (let i = 0; i < 1500; i++) { G.tick(.1); if (i % 10 === 0) { N++; if (Math.hypot(c.x - c.home.x, c.y - c.home.y) < 8 * 64) near++; } }
+      ok('passeando sozinho o collie fica perto do pasto das ovelhas (a maior parte do tempo, num raio de 8 tiles da entrada)', near / N > .7 && Number.isFinite(c.x + c.y), Math.round(near / N * 100) + '%');
+      for (const dir of [0, 1, 2, 3]) { c.dir = dir; c.moving = true; c.gait = 'run'; G.P.dir = dir; G.cam.x = c.x - 400; G.cam.y = c.y - 300; steps(G, 3); }
+      ok('desenhou o collie nas 4 direções, parado, andando e correndo, sem erro JS', !window.__errs.length, window.__errs.join('|'));
     },
   };
 

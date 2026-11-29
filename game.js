@@ -1547,9 +1547,9 @@
       case 'cachorro': case 'porco': {
         const a = it.ref; if (!a) break;
         if (it.type === 'porco' && it.ready) { takeMeat(a); break; }
-        a.love = 1.6; a.hop = .25; if (a.kind === 'cachorro') Snd.bark(); else Snd.oink();
+        const isDog = a.kind === 'cachorro' || a.kind === 'collie'; a.love = 1.6; a.hop = .25; if (isDog) Snd.bark(); else Snd.oink();
         for (let i = 0; i < 3; i++) setTimeout(() => heart(a.x + rnd(-12, 12), a.y - 36), i * 120);
-        floatText(a.x, a.y - 52, a.kind === 'cachorro' ? 'Au au! 💕' : 'Oinc! 💕', '#ffd0dc'); break;
+        floatText(a.x, a.y - 52, a.kind === 'collie' ? 'Wuf! 💕' : isDog ? 'Au au! 💕' : 'Oinc! 💕', '#ffd0dc'); break;
       }
       case 'vaca': milkCow(it.ref); break;
       case 'ovelha': shearSheep(it.ref, it); break;
@@ -1624,7 +1624,7 @@
     const i = S.digs.indexOf(d); if (i >= 0) S.digs.splice(i, 1);
     const cx = (d[0] + .5) * TS, cy = (d[1] + .6) * TS, q = Math.random();
     burst(cx, cy, 16, ['#6e4a2a', '#8a6038', '#4a2e18'], { min: 40, max: 130, up: 120, r0: 2, r1: 4.5 }); Snd.till();
-    const dg = Animals.dog(); if (dg) { dg.hop = .25; Snd.bark(); }
+    for (const dg of Animals.dogs()) dg.hop = .25; if (Animals.dogs().length) Snd.bark();
     if (q < .5) { const n = 25 + Math.floor(Math.random() * 60); S.gold += n; S.earned += n; floatText(cx, cy - 30, '+' + n + ' ◎', '#ffe680'); Snd.coin(); toast('O cachorro achou ' + n + ' ◎ enterrados!', 'gold'); checkGoals(); }
     else if (q < .85) { const ks = CROP_KEYS.filter(k => k === 'cenoura' || (k === 'tomate' && S.goal >= 1) || (k === 'milho' && S.goal >= 2) || (k === 'abobora' && S.goal >= 3)); const k = pick(ks), n = 2 + Math.floor(Math.random() * 3); S.seeds[k] += n; floatText(cx, cy - 30, '+' + n + ' ' + CROPS[k].name.toLowerCase(), '#bff08a'); Snd.harvest(); toast('Você desenterrou ' + n + ' sementes de ' + CROPS[k].name.toLowerCase() + '!', 'good'); }
     else { const n = 1 + Math.floor(Math.random() * 2); S.stone += n; floatText(cx, cy - 30, '+' + n + ' pedra', '#d6d3c8'); Snd.rock(); toast('Só pedras... mas rendem uns trocados.'); }
@@ -1879,7 +1879,7 @@
     setModal(`<h2>☰ Pausa</h2>
       <div class="help"><b>Mover:</b> <kbd>W A S D</kbd> ou setas &nbsp; <b>Correr:</b> <kbd>Shift</kbd><br>
       <b>Ferramentas:</b> <kbd>1</kbd> Forcado · <kbd>2</kbd> Regador · <kbd>3</kbd> Sementes · <kbd>4</kbd> Luvas · <kbd>5</kbd> Picareta · <kbd>6</kbd> Machado · <kbd>7</kbd> Vara de pesca (ou roda do mouse)<br>
-      <b>Usar:</b> <kbd>Espaço</kbd> ou clique no terreno próximo &nbsp; <b>Interagir:</b> <kbd>E</kbd> &nbsp; <b>Trocar semente:</b> <kbd>Q</kbd> &nbsp; <b>Chamar o cachorro:</b> <kbd>C</kbd> &nbsp; <b>Comer peixe:</b> <kbd>F</kbd><br>
+      <b>Usar:</b> <kbd>Espaço</kbd> ou clique no terreno próximo &nbsp; <b>Interagir:</b> <kbd>E</kbd> &nbsp; <b>Trocar semente:</b> <kbd>Q</kbd> &nbsp; <b>Chamar os cachorros:</b> <kbd>C</kbd> &nbsp; <b>Comer peixe:</b> <kbd>F</kbd><br>
       <b>Mapa:</b> <kbd>G</kbd> &nbsp; <b>Música:</b> <kbd>M</kbd> &nbsp; <b>Efeitos:</b> <kbd>N</kbd> &nbsp; <b>Pausa:</b> <kbd>Esc</kbd></div>
       ${durabilityText() ? `<div class="help" id="durLine">${durabilityText()}</div>` : ''}
       <h3>Como jogar</h3>
@@ -2166,12 +2166,12 @@
     tb('tbSeed', () => cycleSeed(1));
     tb('tbDog', () => callDog());
   }
-  // assobia para o cachorro: ele larga o passeio, vem correndo e acompanha você por um tempo
+  // assobia para os cachorros (o cachorro e o border collie): eles largam o passeio, vêm correndo e acompanham você por um tempo
   function callDog() {
     const was = Animals.dogFollowing();
     if (!Animals.callDog()) return;
-    Snd.bark(); floatText(P.x, P.y - 96, 'Vem cá! 🐕', '#fff3c0');
-    toast(was ? 'O cachorro continua com você. 🐕' : 'Você chamou o cachorro! Ele está vindo. 🐕', 'good');
+    Snd.bark(); floatText(P.x, P.y - 96, 'Vem cá! 🐕', '#fff3c0'); setTimeout(() => { if (running && !Snd.muted) Snd.bark(); }, 280);
+    toast(was ? 'Os cachorros continuam com você. 🐕🐕' : 'Você chamou o cachorro e o border collie! Eles estão vindo. 🐕🐕', 'good');
   }
   function toggleMusic() { Snd.init(); const off = Snd.toggleMusic(); $('btnMusic').textContent = off ? '🔕' : '🎵'; toast(off ? 'Música desligada' : 'Música ligada 🎵'); }
   function toggleSfx() { Snd.init(); const off = Snd.toggle(); $('btnMute').textContent = off ? '🔇' : '🔊'; toast(off ? 'Efeitos sonoros desligados' : 'Efeitos sonoros ligados'); }

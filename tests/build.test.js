@@ -137,6 +137,18 @@ test('rebanho (arte): sheets da ovelha e do coelho e props — cada PNG existe, 
   const an = pm.oficina_anim; assert.strictEqual(an.cell[0] * an.frames, an.size[0]); assert.deepStrictEqual(an.cell, pm.oficina.size, 'quadros da oficina têm o tamanho da oficina parada');
   for (const n of ['tesoura_tosa', 'fardos_feno', 'cocho_ovelha', 'estacao_tosquia', 'portao_aprisco', 'coelheira', 'bebedouro_coelho', 'tigela_racao', 'toca_coelho', 'canteiro_alface', 'la_bruta', 'fio_la', 'pele_coelho', 'carne_coelho', 'queijo', 'pele_curtida', 'oficina']) assert.ok(pm[n], 'falta o item do plano: ' + n);
 });
+test('border collie: sheet.png × sheet.json × constante COLLIE do animais.js batem (célula, linhas, pegadas, altura); os ciclos só citam poses que existem; a pasta só tem o que o jogo usa', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'animais.js'), 'utf8'), blk = /const COLLIE = (\{[\s\S]*?\n  \});/.exec(src); assert.ok(blk, 'bloco COLLIE no animais.js');
+  const C = new Function('return ' + blk[1])(), dir = path.join(ROOT, 'assets', 'animais', 'collie'), meta = JSON.parse(fs.readFileSync(path.join(dir, 'sheet.json'), 'utf8')), png = pngInfo(path.join(dir, 'sheet.png'));
+  assert.strictEqual(png.colorType, 6, 'RGBA (fundo transparente)'); assert.deepStrictEqual([png.w, png.h], meta.size); assert.deepStrictEqual([meta.cell[0] * meta.columns, meta.cell[1] * meta.rows.length], meta.size, 'grade de 1 coluna');
+  assert.deepStrictEqual(C.cell, meta.cell); assert.strictEqual(C.cols, meta.columns); assert.strictEqual(C.ref, meta.bodyHeight); assert.deepStrictEqual(Object.keys(C.rows), meta.rows); meta.rows.forEach((n, i) => assert.strictEqual(C.rows[n], i, n));
+  assert.deepStrictEqual(C.foot, meta.footprintWidth);
+  for (const [d, acts] of Object.entries(C.cycle)) { assert.ok(['right', 'left', 'down', 'up'].includes(d)); for (const [g, L] of Object.entries(acts)) { assert.ok(L.length >= 1 && L.every(r => r in C.rows), d + '/' + g + ' cita pose inexistente'); } }
+  assert.deepStrictEqual(Object.keys(C.cycle).sort(), ['down', 'left', 'right', 'up']); for (const d of Object.keys(C.cycle)) assert.deepStrictEqual(Object.keys(C.cycle[d]).sort(), ['idle', 'run', 'walk']);
+  assert.ok(C.cycle.right.idle[0].endsWith('right') && C.cycle.left.idle[0].endsWith('left'), 'parado de lado olha para o lado certo'); assert.strictEqual(meta.faces[C.cycle.right.walk[0]], 'right'); assert.strictEqual(meta.faces[C.cycle.left.run[0]], 'left');
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['sheet.json', 'sheet.png'], 'a pasta tem EXATAMENTE o que o jogo usa');
+  assert.ok(/collie: \{ pen: null[^\n]*sheet: 'collie'/.test(src), 'KINDS.collie usa a sheet');
+});
 test('ovelha e coelho: sheet.png × sheet.json × constantes SHEEP/RABBIT do animais.js batem (célula, grade, linhas, pegada, quadros, repouso); recintos cabem no mapa', () => {
   const src = fs.readFileSync(path.join(ROOT, 'animais.js'), 'utf8');
   for (const [animal, NAME] of [['ovelha', 'SHEEP'], ['coelho', 'RABBIT']]) {

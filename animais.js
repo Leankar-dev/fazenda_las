@@ -3,7 +3,7 @@
    animais.js  -  recintos (pens), animais e companheiros da fazenda
    Sprites: assets/animais/<animal>/*.png (recortados de docs/animais.jpeg). A VACA, o CAVALO, a OVELHA e o COELHO são sprite sheets animadas (sheet.png + sheet.json, geradas por
    tools/make-cow-sprites.py, tools/make-horse-sprites.py e tools/make-livestock-sprites.py); acessórios e cenário em assets/animais/props/.
-   Cachorro: companheiro que segue o jogador e cava tesouros. Vaca: ordenha diária. Porco: acha trufas. Cavalo: montaria. Ovelha e coelho: Fase 5 do plano (docs/melhorias/ovelhas_coelhos).
+   Cachorro e border collie (os DOIS cães): companheiros que seguem o jogador (o cachorro cava tesouros; o collie rodeia o pasto). Vaca: ordenha diária. Porco: acha trufas. Cavalo: montaria. Ovelha e coelho: Fase 5 do plano (docs/melhorias/ovelhas_coelhos).
 
    COMO ESTÁ ORGANIZADO (Fase 4 do plano: refatorado para dados):
      • PENS ........ os recintos (curral, pasto das ovelhas, coelheira): área, portões, cerca, decoração, retalhos de chão. Acrescentar um recinto = acrescentar uma entrada.
@@ -128,7 +128,22 @@ const Animals = (() => {
     frames: { right: 6, left: 6, down: 6, up: 6, eat_right: 4, eat_left: 4, alert_right: 4, alert_left: 4 },
     idle: 0, hop: [1, 2, 3, 4, 5], air: [2, 3, 4], fps: { hop: 10, eat: 6, alert: 3 },
   };
-  const SHEETS = { vaca: COW, cavalo: HORSE, ovelha: SHEEP, coelho: RABBIT };
+  /* O BORDER COLLIE (assets/animais/collie/sheet.png + sheet.json, gerados por tools/make-collie-sprites.py de docs/border_collie_sprites.jpg): POSES estáticas de pixel art, uma por linha, 1 coluna.
+     A fonte não tem ciclo de caminhada de verdade (1 pose de passo por lado), então o quadro vem de `collieFrame`: alterna a pose de passo com a de parado e o corpo balança (K.bob). `ref` = altura
+     da pose parada de lado; `foot` = largura do corpo por pose (a sombra usa isto). Constantes IGUAIS às do sheet.json (tests/build.test.js confere). */
+  const COLLIE = {
+    cell: [282, 178], cols: 1, ref: 158,
+    rows: { idle_right: 0, idle_left: 1, idle_back1: 2, idle_back2: 3, idle_front1: 4, idle_front2: 5, walk_right: 6, walk_left: 7, walk_back34: 8, walk_back: 9, walk_front34: 10, walk_front1: 11, walk_front2: 12, run_right: 13, run_left: 14, run_back34a: 15, run_back34b: 16, run_front1: 17, run_front2: 18 },
+    foot: { idle_right: 222, idle_left: 220, idle_back1: 63, idle_back2: 63, idle_front1: 72, idle_front2: 72, walk_right: 238, walk_left: 228, walk_back34: 86, walk_back: 68, walk_front34: 70, walk_front1: 72, walk_front2: 73, run_right: 246, run_left: 235, run_back34a: 183, run_back34b: 124, run_front1: 78, run_front2: 82 },
+    fps: { walk: 5, run: 9 },                                                  // trocas de pose por segundo andando e correndo
+    cycle: {                                                                   // que poses alternar em cada direção e andamento (a 1ª é a pose de passo; a 2ª, a de apoio)
+      right: { idle: ['idle_right'], walk: ['walk_right', 'idle_right'], run: ['run_right', 'walk_right'] },
+      left: { idle: ['idle_left'], walk: ['walk_left', 'idle_left'], run: ['run_left', 'walk_left'] },
+      down: { idle: ['idle_front1', 'idle_front2'], walk: ['walk_front1', 'walk_front2'], run: ['run_front1', 'run_front2'] },
+      up: { idle: ['idle_back1', 'idle_back2'], walk: ['walk_back', 'walk_back34'], run: ['run_back34a', 'walk_back'] },
+    },
+  };
+  const SHEETS = { vaca: COW, cavalo: HORSE, ovelha: SHEEP, coelho: RABBIT, collie: COLLIE };
 
   /* ---------------- espécies ----------------
      pen = recinto onde vive (null = anda por toda a fazenda) · owned = campo de S.owned · h/speed/step/bob = tamanho (px), velocidade (px/s) e balanço · touch = meia-largura da área de toque (px)
@@ -142,6 +157,9 @@ const Animals = (() => {
   const KINDS = {
     cachorro: { pen: null, h: 46, speed: 70, step: 15, bob: 2.4, touch: 46, right: 'profile_left', left: 'profile_right', ai: 'dog',
       interact: (S, a) => ({ type: 'cachorro', label: 'E — Fazer carinho', ref: a }) },
+    // o border collie: o SEGUNDO cachorro. Pastor: fora do passeio rodeia o pasto das ovelhas (`home`); chamado, vem junto com o outro e segue pelo lado (`fo`).
+    collie: { pen: null, h: 54, speed: 70, step: 14, bob: 1.8, touch: 52, sheet: 'collie', ai: 'dog', pick: (a, S) => collieFrame(a),
+      interact: (S, a) => ({ type: 'cachorro', label: 'E — Fazer carinho no collie', ref: a }) },
     vaca: { pen: 'curral', owned: 'vaca', h: 72, speed: 20, step: 7, bob: .6, touch: 80, sheet: 'vaca',       // sem right/left: usa a sheet (as pernas já se mexem nos quadros; o balanço é só um respiro)
       shop: { name: 'Vaca', cost: 260, max: 4, img: 'assets/animais/vaca/icon.png', info: 'Dá leite todo dia (vende 42 ◎). Ordenhe com E.' },
       interact: (S, a) => ({ type: 'vaca', label: milkDone(S, a) ? 'Já ordenhada hoje' : 'E — Ordenhar', ref: a }),
@@ -307,12 +325,14 @@ const Animals = (() => {
   function spawn(S) {
     list = []; horse = null; riding = false;
     const P = E.P;
-    list.push(mk('cachorro', P.x - 60, P.y + 30, { dir: 3 }));
+    list.push(mk('cachorro', P.x - 60, P.y + 30, { dir: 3, fo: -24 }));
+    list.push(mk('collie', P.x + 64, P.y + 34, { dir: 2, fo: 34, home: { x: 46.5 * TS, y: 22 * TS } }));      // o collie nasce do outro lado do jogador; `home` = a entrada do pasto das ovelhas
     for (const k of ownedKinds()) for (let i = 0; i < ((S.owned && S.owned[KINDS[k].owned]) | 0); i++) {
       const [x, y] = freeSpot(KINDS[k].pen), a = mk(k, x, y, { idx: i }); list.push(a); if (k === 'cavalo' && !horse) horse = a;
     }
   }
   const dog = () => list.find(a => a.kind === 'cachorro');
+  const dogs = () => list.filter(a => KINDS[a.kind].ai === 'dog');
   function add(kind) {
     const [px, py] = freeSpot(KINDS[kind].pen), idx = list.filter(q => q.kind === kind).length;
     const an = mk(kind, px, py, { idx }); list.push(an); if (kind === 'cavalo' && !horse) horse = an; return an;
@@ -340,25 +360,35 @@ const Animals = (() => {
   const VEC = [[0, 1], [0, -1], [-1, 0], [1, 0]];     // baixo, cima, esquerda, direita
   const FOLLOW_TIME = 50;                             // segundos que o cachorro acompanha depois de chamado
   // o cachorro passeia sozinho pela fazenda; quando chamado, vem correndo e fica com o jogador por um tempo
-  function callDog() {
-    const a = dog(); if (!a) return false;
-    a.follow = FOLLOW_TIME; a.go = false; a.stuck = 0; a.hop = .25; a.lastBark = E.time();
+  function callDog() {                                 // chama OS DOIS cachorros
+    const ds = dogs(); if (!ds.length) return false;
+    for (const a of ds) { a.follow = FOLLOW_TIME; a.go = false; a.stuck = 0; a.hop = .25; a.lastBark = E.time() - (a === ds[0] ? 0 : 1.2); }
     return true;
   }
-  const dogFollowing = () => { const a = dog(); return !!a && a.follow > 0; };
+  const dogFollowing = () => dogs().some(a => a.follow > 0);
+  /* a pose do collie: direção (a.dir) e andamento (parado / andando / correndo: `a.gait` vem do dogAI) -> linha da sheet. Andando alterna a pose de passo e a de apoio no ritmo de a.wp; parado de frente/de costas
+     alterna devagar as duas poses (respirar); correndo de costas usa a 3/4 que olha para o lado em que ele estava virado. */
+  function collieFrame(a) {
+    const d = DIR_NAMES[a.dir] || 'down', C = COLLIE.cycle[d];
+    if (!a.moving) return { row: C.idle[Math.floor(a.t * .8) % C.idle.length], frame: 0 };
+    const g = a.gait === 'run' ? 'run' : 'walk';
+    let L = C[g]; if (d === 'up' && g === 'run' && a.face === 'right') L = ['run_back34b', 'walk_back'];
+    return { row: L[Math.floor(a.wp || 0) % L.length], frame: 0 };
+  }
   function dogRoam(a, dt) {
     if (a.go) {
       const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
       if (d < 8) { a.go = false; a.wait = rnd(2, 6); a.idle = 0; return; }
       const mv = move(a, dx / d * 62 * dt, dy / d * 62 * dt, null);
-      faceVec(a, dx, dy); a.moving = mv > .05;
+      faceVec(a, dx, dy); a.moving = mv > .05; a.gait = 'walk';
       if (mv < .05) { a.stuck += dt; if (a.stuck > .5) { a.go = false; a.wait = rnd(.3, 1.2); a.stuck = 0; } } else a.stuck = 0;
       return;
     }
     a.idle += dt; a.wait -= dt;
     if (a.wait > 0) return;
-    for (let i = 0; i < 12; i++) {                      // escolhe um canto próximo da fazenda, em terreno livre
-      const tx = clamp(a.x + rnd(-420, 420), 2 * TS, (E.MW - 2) * TS), ty = clamp(a.y + rnd(-320, 320), 8 * TS, (E.MH - 2) * TS);
+    for (let i = 0; i < 12; i++) {                      // escolhe um canto próximo da fazenda, em terreno livre (o collie: rodeando o pasto das ovelhas, onde nasceu o `home`)
+      const cx = a.home && i < 8 ? a.home.x : a.x, cy = a.home && i < 8 ? a.home.y : a.y, rx = a.home && i < 8 ? 300 : 420, ry = a.home && i < 8 ? 360 : 320;
+      const tx = clamp(cx + rnd(-rx, rx), 2 * TS, (E.MW - 2) * TS), ty = clamp(cy + rnd(-ry, ry), 8 * TS, (E.MH - 2) * TS);
       const tx0 = Math.floor(tx / TS), ty0 = Math.floor(ty / TS);
       if (E.blocked(tx0, ty0) || E.isWater(tx0, ty0)) continue;
       a.tx = tx; a.ty = ty; a.go = true; a.idle = 0; a.stuck = 0; return;
@@ -376,13 +406,13 @@ const Animals = (() => {
     a.follow -= dt;
     if (dp > 1500 && !(E.onScreen && E.onScreen(a.x, a.y))) { a.x = P.x - VEC[P.dir][0] * 60; a.y = P.y - VEC[P.dir][1] * 40 + 24; a.stuck = 0; return; }
     // segue por TRÁS do jogador (nunca no tile à frente, onde as ferramentas atuam)
-    const bx = P.x - VEC[P.dir][0] * 70, by = P.y + 6 - VEC[P.dir][1] * 54;
+    const lat = a.fo || 0, bx = P.x - VEC[P.dir][0] * 70 - VEC[P.dir][1] * lat, by = P.y + 6 - VEC[P.dir][1] * 54 + VEC[P.dir][0] * lat;      // (cada cachorro por um lado: não se sobrepõem)
     const dx = bx - a.x, dy = by - a.y, d = Math.hypot(dx, dy);
     let sp = 0;
     if (dp > 240) sp = 190; else if (d > 36 && (P.moving || dp > 130)) sp = dp > 150 ? 115 : 80;
     if (sp) {
       const mv = move(a, dx / d * sp * dt, dy / d * sp * dt, null);
-      a.moving = mv > .05; faceVec(a, dx, dy); a.idle = 0;
+      a.moving = mv > .05; faceVec(a, dx, dy); a.idle = 0; a.gait = sp >= 150 ? 'run' : 'walk';
       if (mv < .05) { a.stuck += dt; if (a.stuck > 1.4 && dp > 130) { a.x = bx; a.y = by; a.stuck = 0; } } else a.stuck = 0;
     } else {
       a.idle += dt; a.stuck = 0;
@@ -490,7 +520,7 @@ const Animals = (() => {
       if (Math.hypot(t[0] - P.x, t[1] - P.y) < 30) { S.truffleList.splice(i, 1); E.takeTruffle(t); }
     }
   }
-  const sheetFps = a => { const f = SHEETS[a.kind].fps; return typeof f === 'number' ? f : (f.walk || f.hop || 5); };
+  const sheetFps = a => { const f = SHEETS[a.kind].fps; return typeof f === 'number' ? f : ((a.gait === 'run' && f.run) || f.walk || f.hop || 5); };
 
   /* ---------------- interação ---------------- */
   function near(a, cx, cy) {
@@ -682,7 +712,7 @@ const Animals = (() => {
     inAnyPen, keepClear, penOf, penTile, inLegacyArea: legacyIn, shopCatalog, pickRow, REST_FROM,
     syncGear, workshopAt, spinWorkshop, decorOn,
     load, bind, markSolid, markSolidLegacy, relayout, drawGround, spawn, update, at, collect, drawMounted,
-    mount, dismount, isRiding, resetMorning, cows, pigs, dog, freeSpot, add, callDog, dogFollowing, meatReady, MIDDAY,
+    mount, dismount, isRiding, resetMorning, cows, pigs, dog, dogs, freeSpot, add, callDog, dogFollowing, meatReady, MIDDAY,
     get horse() { return horse; },
     get list() { return list; },
   };

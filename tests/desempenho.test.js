@@ -1,7 +1,7 @@
 'use strict';
 /* Orçamento de desempenho da LÓGICA dos bichos, em Node (tempo real, de verdade):   node tests/desempenho.test.js
    O corredor de testes de navegador roda em tempo VIRTUAL, onde `performance.now()` não anda dentro de um laço síncrono, então o custo da lógica é medido aqui: o `animais.js` roda sob Node com um
-   ambiente de mentira (sem DOM, sem desenho) e o rebanho CHEIO (4 vacas + 4 porcos + 4 cavalos + 8 ovelhas + 8 coelhos + o cachorro = 29 bichos). O que NÃO se mede aqui: o desenho (precisa de GPU/aparelho
+   ambiente de mentira (sem DOM, sem desenho) e o rebanho CHEIO (4 vacas + 4 porcos + 4 cavalos + 8 ovelhas + 8 coelhos + o cachorro e o border collie = 30 bichos). O que NÃO se mede aqui: o desenho (precisa de GPU/aparelho
    real). Limite: 1 ms por atualização (a 60 fps o quadro inteiro tem 16,7 ms; a lógica real costuma gastar centésimos de ms). Código de saída 0 = tudo passou. */
 const assert = require('assert');
 const fs = require('fs');
@@ -24,11 +24,11 @@ const roster = () => {
   return { S, P };
 };
 
-test('o rebanho cheio tem 29 bichos e a lógica custa menos de 1 ms por atualização (20.000 atualizações = 333 s de jogo)', () => {
-  const { S } = roster(); assert.strictEqual(Animals.list.length, 29);
+test('o rebanho cheio tem 30 bichos (com os 2 cães) e a lógica custa menos de 1 ms por atualização (20.000 atualizações = 333 s de jogo)', () => {
+  const { S } = roster(); assert.strictEqual(Animals.list.length, 30);
   for (let i = 0; i < 2000; i++) Animals.update(.05, S);                         // aquecimento (o JIT)
   const N = 20000, t0 = process.hrtime.bigint(); for (let i = 0; i < N; i++) Animals.update(.05, S); const ms = Number(process.hrtime.bigint() - t0) / 1e6 / N;
-  console.log('       lógica: ' + ms.toFixed(4) + ' ms por atualização (29 bichos)');
+  console.log('       lógica: ' + ms.toFixed(4) + ' ms por atualização (30 bichos)');
   assert.ok(ms < 1, 'a lógica dos bichos custa ' + ms.toFixed(3) + ' ms por atualização');
 });
 test('escolher o quadro de cada ovelha e coelho (pickRow) também é barato: menos de 20 µs por bicho', () => {
