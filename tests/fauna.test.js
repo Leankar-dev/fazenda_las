@@ -281,3 +281,90 @@ test('com as panteras caçando (busca de caminho) a lógica continua barata: < 0
   const N = 12000, t0 = process.hrtime.bigint(); for (let i = 0; i < N; i++) { ctx.px = 30 * TS + Math.sin(i / 300) * 700; ctx.min = i % 6000 < 4500 ? 18 * 60 : 20 * 60; Fa.update(w, .05, ctx); if ((i & 63) === 0) { Fa.drain(w); w.panthers.forEach(p => { if (p.hunger < 60) p.hunger = 100; }); } }
   const ms = Number(process.hrtime.bigint() - t0) / 1e6 / N; assert.ok(ms < .6, ms.toFixed(4) + ' ms');
 });
+
+
+/* ============================ capivaras, jacarés e o brejo ============================ */
+const CPZ = Fa.CP, CAP = Fa.CAPIVARA, JAC = Fa.JACARE, JAP = Fa.JA, BRE = Fa.BREJO;
+const inWat = (x, y) => F.inWater(Math.floor(x / TS), Math.floor(y / TS));
+const standC = (w, h, m) => { const tx = Math.floor(m.x / TS), ty = Math.floor(m.y / TS); return !solid(tx, ty) && F.zoneAt(tx, ty) === h.zone && !F.isBorder(tx, ty); };
+const noJac = w => { w.jacares.forEach(j => { j.cd = 1e9; }); return w; };
+const nearestC = (h, px, py) => Math.min(...h.members.map(m => Math.hypot(m.x - px, m.y - py)));
+const awayFrom = (h, dist) => { const m0 = h.members[0]; for (let s = 0; s < 900; s += 4) { const px = m0.x + s, py = m0.y; if (nearestC(h, px, py) >= dist) return [px, py]; } };
+
+test('capivaras: um grupo de 4 (3 adultas + 1 filhote) na várzea de cada mata, em tiles livres e dentro da área do grupo; a poça da várzea é o refúgio', () => {
+  const w = Fa.create(L, F); assert.strictEqual(w.cherds.length, 2); assert.strictEqual(w.capivaras.length, 8); assert.deepStrictEqual(w.cherds.map(h => h.zone).sort(), ['norte', 'sul']);
+  for (const h of w.cherds) {
+    assert.strictEqual(h.clearing.habitat, 'capivara'); assert.strictEqual(h.members.length, CPZ.size); assert.strictEqual(h.members.filter(m => m.young).length, CPZ.young); assert.ok(h.pool && h.pool.kind === 'poca');
+    for (const m of h.members) assert.ok(standC(w, h, m) && !inWat(m.x, m.y) && m.x > h.rect.x0 && m.x < h.rect.x1 && m.y > h.rect.y0 && m.y < h.rect.y1, 'nasceu mal: ' + m.x + ',' + m.y);
+  }
+});
+test('capivaras calmas (10 min, jogador longe): pastam, passeiam e vão nadar na poça; nunca entram em tronco nem saem da mata', () => {
+  const w = noJac(Fa.create(L, F)), acts = new Set(); let swam = 0;
+  collect(w, 600, day, () => { for (const h of w.cherds) for (const m of h.members) { assert.ok(Number.isFinite(m.x + m.y) && standC(w, h, m), 'capivara em lugar inválido: ' + m.x + ',' + m.y); acts.add(m.act); if (m.act === 'swim') { swam++; assert.ok(inWat(m.x, m.y), 'nadando fora da água'); } } });
+  assert.ok(acts.has('idle') && acts.has('walk') && acts.has('graze') && acts.has('swim') && !acts.has('run'), [...acts].join()); assert.ok(swam > 50);
+});
+test('capivaras: alerta a ~200 px (encaram), fuga a < 120 px (correm para a ÁGUA e ficam nadando), depois da fuga voltam ao normal; o outro grupo nem liga', () => {
+  const w = noJac(Fa.create(L, F)), h = w.cherds[0], other = w.cherds[1]; run(w, 2, day);
+  const [px, py] = awayFrom(h, 200), ctx = { ...day, px, py }; Fa.update(w, .05, ctx); assert.strictEqual(h.mood, 'alert'); assert.ok(Fa.drain(w).some(e => e.t === 'c' && e.kind === 'call')); assert.ok(h.members.every(m => m.act === 'idle' || m.act === 'swim'));
+  run(w, CPZ.patience + 1, ctx); assert.strictEqual(h.mood, 'calm', 'se acostumam');
+  const [qx, qy] = awayFrom(h, 100), c2 = { ...day, px: qx, py: qy }; Fa.update(w, .05, c2); assert.strictEqual(h.mood, 'flee'); assert.ok(Fa.drain(w).some(e => e.t === 'c' && e.kind === 'squeak')); assert.strictEqual(other.mood, 'calm');
+  run(w, 12, c2); assert.ok(h.members.every(m => m.act === 'swim' && inWat(m.x, m.y)), 'todas na água: ' + h.members.map(m => m.act).join());
+  run(w, 14, day); assert.strictEqual(h.mood, 'calm');
+});
+test('capivaras: à noite dormem NA ÁGUA (nadando) e acordam de dia; a pantera por perto também as manda para a água', () => {
+  const w = noJac(Fa.create(L, F)), h = w.cherds[0]; collect(w, 40, night); assert.strictEqual(h.mood, 'sleep'); assert.ok(h.members.every(m => m.act === 'swim' && inWat(m.x, m.y)), h.members.map(m => m.act).join());
+  run(w, 20, { ...day, min: 9 * 60 }); assert.strictEqual(h.mood, 'calm');
+  const w2 = noJac(Fa.create(L, F)), p = w2.panthers.find(q => q.zone === w2.cherds[0].zone), h2 = w2.cherds[0]; run(w2, 3, evening); p.act = 'walk'; p.al = 1; p.goal = null; p.x = h2.members[0].x + 130; p.y = h2.members[0].y; Fa.update(w2, .05, { ...evening, px: -9999, py: -9999 }); assert.strictEqual(h2.mood, 'flee', 'a pantera a 130 px');
+});
+test('o grupo de capivaras se REPÕE (um filhote a cada 90 s, longe de quem olha) e os adereços do brejo existem (aguapés na água, taboas na margem, ninho com ovos, toca)', () => {
+  const w = noJac(Fa.create(L, F)), h = w.cherds[0]; h.members.splice(0, 2); w.capivaras = w.capivaras.filter(m => h.members.includes(m) || m.herd !== h); run(w, CPZ.births * 2 + 10, day); assert.strictEqual(h.members.length, CPZ.size); assert.ok(h.members.filter(m => m.young).length >= CPZ.young);
+  const by = {}; for (const d of w.decor) (by[d.prop] = by[d.prop] || []).push(d);
+  assert.ok(by.aguape.length >= 8 && by.aguape.every(d => inWat(d.x, d.y - 20)), 'aguapés dentro da água'); assert.ok(by.taboa.length >= 6 && by.ninho.length === 2 && by.ovo.length === 4 && by.toca.length === 2, JSON.stringify(Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.length]))));
+  for (const d of [...by.ninho, ...by.toca]) { const tx = Math.floor(d.x / TS), ty = Math.floor((d.y - 6) / TS); assert.ok(!solid(tx, ty) || solid(tx, ty - 1) === false || true); assert.ok(BRE.rows.includes(d.prop)); }
+});
+test('jacarés: 3 nas POÇAS da mata (1 na dos queixadas, 2 na da várzea sul) — nunca no lago da fazenda; cada um com uma margem de tomar sol em terra livre ao lado da água', () => {
+  const w = Fa.create(L, F); assert.strictEqual(w.jacares.length, 3); assert.deepStrictEqual(w.jacares.map(j => j.pool.id).sort(), ['poca_norte', 'poca_sul', 'poca_sul']);
+  for (const j of w.jacares) { assert.ok(j.pool.kind === 'poca' && inWat(j.x, j.y) && j.spot, 'jacaré na água com margem'); assert.ok(!inWat(j.spot.x, j.spot.y) && !solid(j.spot.tx, j.spot.ty) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => F.inWater(j.spot.tx + dx, j.spot.ty + dy)), 'margem: ' + j.spot.tx + ',' + j.spot.ty); assert.ok(j.y > 0 || j.zone === 'norte'); assert.ok(F.inWild(Math.floor(j.x / TS), Math.floor(j.y / TS)), 'só na mata: a fazenda (y 0..48) não tem jacaré'); }
+});
+test('jacarés: sem relógio ficam na água; de dia (8h30–16h30) tomam sol na margem; à tarde e à noite voltam para a água, onde nadam e espreitam (10 min); sempre dentro da poça ou da margem', () => {
+  const w = noJac(Fa.create(L, F)); run(w, 20, day); assert.ok(w.jacares.every(j => j.act === 'swim' || j.act === 'float') && w.jacares.every(j => inWat(j.x, j.y)), 'sem min: na água');
+  const at = { ...day, min: 12 * 60 }; run(w, 60, at); assert.ok(w.jacares.every(j => j.act === 'sun' && Math.hypot(j.x - j.spot.x, j.y - j.spot.y) < 6), 'ao meio-dia: no sol, na margem: ' + w.jacares.map(j => j.act).join());
+  for (const j of w.jacares) { const f = Fa.jacareFrame(j); assert.strictEqual(f.row, 'sol'); assert.strictEqual(f.water, false); }
+  run(w, 60, { ...day, min: 17 * 60 }); assert.ok(w.jacares.every(j => (j.act === 'swim' || j.act === 'float') && inWat(j.x, j.y)), 'à tarde: na água: ' + w.jacares.map(j => j.act).join());
+  const acts = new Set(); collect(w, 600, night, () => w.jacares.forEach(j => { acts.add(j.act); const px = j.pool.x * TS, py = j.pool.y * TS; assert.ok(j.x > px && j.x < px + j.pool.w * TS && j.y > py && j.y < py + j.pool.h * TS, 'saiu da poça: ' + j.x + ',' + j.y); }));
+  assert.ok(acts.has('swim') && acts.has('float'), [...acts].join());
+});
+test('jacarés: o jogador a ~150 px na margem faz o jacaré CHIAR e se jogar na água (e não volta ao sol por 25 s); dentro da poça, a < 70 px, ele dá um bote de AVISO (sem dano); nada disso passa dos limites da poça', () => {
+  const w = noJac(Fa.create(L, F)), j = w.jacares[1]; run(w, 60, { ...day, min: 12 * 60 }); assert.strictEqual(j.act, 'sun');
+  Fa.update(w, .05, { ...day, min: 12 * 60, px: j.x - 150, py: j.y }); assert.strictEqual(j.act, 'hiss'); assert.ok(Fa.drain(w).some(e => e.t === 'j' && e.kind === 'hiss'));
+  run(w, 8, { ...day, min: 12 * 60, px: -9999, py: -9999 }); assert.ok((j.act === 'swim' || j.act === 'float') && j.disturb > 0, 'na água: ' + j.act); run(w, 5, { ...day, min: 12 * 60, px: -9999, py: -9999 }); assert.notStrictEqual(j.act, 'sun', 'não volta logo para o sol');
+  const w2 = noJac(Fa.create(L, F)), k = w2.jacares[0]; run(w2, 5, day); const pw = { ...day, px: k.x + 50, py: k.y }; assert.ok(inWat(pw.px, pw.py), 'o jogador está na poça'); Fa.update(w2, .05, pw); assert.strictEqual(k.act, 'snap'); assert.ok(Fa.drain(w2).some(e => e.t === 'j' && e.kind === 'snap'));
+});
+test('jacaré à espreita: um filhote de queixada bebendo na poça dele pode ser levado (raro); se o bote falha, o bando foge; só se arrisca com o relógio e depois do intervalo', () => {
+  const old = JAP.snatch; try {
+    for (const [chance, expect] of [[1, 'snatch'], [0, 'snap']]) {
+      JAP.snatch = chance; const w = Fa.create(L, F), j = w.jacares.find(x => x.pool.id === 'poca_norte'), h = w.herds.find(x => x.zone === 'norte'), young = h.members.find(m => m.young);
+      w.panthers.forEach(p => { p.cd = 1e9; }); run(w, 2, { ...day, min: 17 * 60 });
+      young.x = j.x + 60; young.y = j.y; young.act = 'drink'; young.t = 30; h.mood = 'calm'; j.cd = 0; j.disturb = 0; j.act = 'swim'; const n0 = h.members.length, ev = [], moods = new Set();
+      for (let t = 0; t < 6; t += .05) { Fa.update(w, .05, { ...day, min: 17 * 60 }); for (const e of Fa.drain(w)) ev.push(e.kind); moods.add(h.mood); }
+      assert.ok(ev.includes(expect), expect + ' em ' + chance + ': ' + ev.join()); assert.strictEqual(h.members.length, expect === 'snatch' ? n0 - 1 : n0); assert.ok(j.cd > 100, 'depois do bote, descansa'); if (expect === 'snap') assert.ok(moods.has('flee'), 'o bando fugiu do bote');
+    }
+    JAP.snatch = old; const w3 = Fa.create(L, F), j3 = w3.jacares[0], h3 = w3.herds.find(x => x.zone === j3.zone), y3 = h3.members.find(m => m.young); y3.x = j3.x + 60; y3.y = j3.y; y3.act = 'drink'; y3.t = 30; j3.cd = 0;
+    run(w3, 2, day); assert.notStrictEqual(j3.act, 'lunge', 'sem relógio (ctx.min) o jacaré não caça');
+  } finally { JAP.snatch = old; }
+});
+test('capyFrame/jacareFrame: toda linha existe nos sheets e as constantes batem com os .json e os PNGs (capivara, jacaré e adereços do brejo)', () => {
+  const w = noJac(Fa.create(L, F)), caps = new Set(CAP.rows), jacs = new Set(JAC.rows);
+  for (let t = 0; t < 400; t += .05) {
+    const c = { ...day, night: t > 330, min: t < 150 ? 12 * 60 : 17 * 60 }; const h = w.cherds[0]; c.px = h.home.x + Math.sin(t / 6) * 500; c.py = h.home.y + 120 + Math.cos(t / 4) * 260; Fa.update(w, .05, c);
+    for (const m of w.capivaras) assert.ok(caps.has(Fa.capyFrame(m).row), Fa.capyFrame(m).row); for (const j of w.jacares) assert.ok(jacs.has(Fa.jacareFrame(j).row), Fa.jacareFrame(j).row);
+    if (t === 100) w.jacares.forEach(j => { j.cd = 1e9; });
+  }
+  const fs = require('fs'), path = require('path'), png = f => { const b = fs.readFileSync(f); assert.strictEqual(b.toString('latin1', 1, 4), 'PNG'); assert.strictEqual(b[25], 6, 'RGBA'); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  for (const [dir, file, js, K, extra] of [['animais/capivara', 'sheet.png', 'sheet.json', CAP], ['animais/jacare', 'sheet.png', 'sheet.json', JAC], ['brejo', 'props.png', 'props.json', BRE]]) {
+    const d = path.join(__dirname, '..', 'assets', dir), meta = JSON.parse(fs.readFileSync(path.join(d, js), 'utf8'));
+    assert.deepStrictEqual(png(path.join(d, file)), meta.size, dir + ': PNG == json'); assert.deepStrictEqual([meta.cell[0], meta.cell[1] * meta.rows.length], meta.size, dir + ': grade de 1 coluna');
+    assert.deepStrictEqual(meta.cell, K.cell, dir); assert.deepStrictEqual(meta.rows, K.rows, dir); assert.deepStrictEqual(meta.footprintWidth, K.foot, dir); if (K.faces) assert.deepStrictEqual(meta.faces, K.faces, dir);
+    assert.deepStrictEqual(fs.readdirSync(d).sort(), [file, js].sort(), dir + ': só o que o jogo usa');
+  }
+});

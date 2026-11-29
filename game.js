@@ -59,6 +59,7 @@
   const DIR_NAMES = ['down', 'up', 'left', 'right'];                           // P.dir: 0 baixo · 1 cima · 2 esquerda · 3 direita
   const TILE_LIST = ['casa', 'tile_bare', 'tile_muddy', 'tile_loose', 'tile_grassA', 'tile_grassB', 'tile_grassC', 'tile_grassD', 'tile_wood'];
   const CHAR_IMGS = {};
+  const CAPIMGS = {}, JACIMGS = {}, BRIMGS = {};      // poses estáticas (1 coluna, 1 pose por linha): capivara, jacaré e os adereços do brejo; X.frames[linha] = canvas
   const PAIMGS = {};                      // sprite sheet das panteras (assets/animais/pantera/sheet.png): PAIMGS.frames[linha][quadro] e PAIMGS.eyes[linha][quadro] (onde estão os olhos amarelos, para brilhar à noite)
   const QIMGS = {};                       // sprite sheet dos queixadas (assets/animais/queixada/sheet.png) recortado em QIMGS.frames[linha][quadro]
   const PIMGS = {};                       // sprites de pesca (assets/pesca/*.png): peixes, equipamentos, boia, doca, estaca, margem
@@ -70,6 +71,11 @@
       QIMGS.frames[n] = [];
       for (let f = 0; f < Z.cols; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); QIMGS.frames[n].push(c); }
     });
+  }
+  // recorta uma folha de POSES (1 coluna, 1 pose por linha: capivara, jacaré, adereços do brejo) em canvas; folha que não carregou = quadros vazios (nunca lança)
+  function slicePoses(store, Z) {
+    const sh = store.sheet, [cw, ch] = Z.cell, ok = !!sh && sh.width >= cw && sh.height >= ch * Z.rows.length; store.frames = {};
+    Z.rows.forEach((n, r) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, 0, r * ch, cw, ch, 0, 0, cw, ch); store.frames[n] = c; });
   }
   // recorta a sheet das panteras (fauna.js: PANTERA): linha = '<ação>_<direção>', só os quadros que existem (idle e attack têm 1). Acha os OLHOS (amarelos) de cada quadro: o brilho noturno sai deles.
   function slicePantera() {
@@ -753,6 +759,19 @@
         else if (kind === 'drink') { noise(.12, .04 * q, 1800, 'bandpass', 0, 900); noise(.1, .035 * q, 1600, 'bandpass', .22, 800); }
         else if (kind === 'eat') { noise(.08, .07 * q, 900, 'bandpass', 0, 500); tone(120, .07, 'square', .03 * q, -40); }
         else tone(300, .25, 'sawtooth', .06 * q, -150);
+      },
+      jacare(kind, v = 1) {      // chiado (ar saindo), bote (estalo + baque), levou o filhote (chape) e mergulho
+        const q = Math.max(.2, v);
+        if (kind === 'hiss') { noise(.7, .09 * q, 3200, 'highpass', 0, 6000); tone(110, .5, 'sawtooth', .04 * q, -30); }
+        else if (kind === 'snap') { noise(.08, .2 * q, 900, 'bandpass', 0, 500); tone(80, .12, 'square', .12 * q, -40); noise(.25, .1 * q, 900, 'lowpass', .05, 1800); }
+        else if (kind === 'snatch') { noise(.4, .22 * q, 800, 'lowpass', 0, 2200); tone(70, .3, 'square', .14 * q, -30); }
+        else noise(.3, .09 * q, 900, 'lowpass', 0, 1800);
+      },
+      capivara(kind, v = 1) {      // o assobio da capivara (chamado) e o guincho de susto
+        const q = Math.max(.2, v);
+        if (kind === 'squeak') { tone(1500, .07, 'sine', .07 * q, 500); tone(1900, .06, 'sine', .06 * q, 300, .1); }
+        else if (kind === 'call') { tone(900, .14, 'sine', .06 * q, 500); tone(1200, .1, 'sine', .05 * q, 200, .16); }
+        else noise(.2, .05 * q, 1200, 'lowpass', 0, 1800);
       },
       wade() { noise(.1, .04, 1500, 'bandpass', 0, 900); },
       flutter(v = 1) { noise(.2, .07 * Math.max(.2, v), 2400, 'highpass', 0, 1600); },
@@ -1738,8 +1757,8 @@
     { n: 'Casa', e: '🏠', x: HOUSE.x + HOUSE.w / 2, y: HOUSE.y + HOUSE.h - .5 }, { n: 'Empório', e: '🛒', x: STALL.x + STALL.w / 2, y: STALL.y + 1 },
     { n: 'Caixa de vendas', e: '📦', x: BIN.x + BIN.w / 2, y: BIN.y + .5 }, { n: 'Poço', e: '💧', x: WELL.x + WELL.w / 2, y: WELL.y + 1 },
     { n: 'Galinheiro', e: '🐔', x: COOP.x + COOP.w / 2, y: COOP.y + 1 }, { n: 'Lago', e: '🎣', x: POND.cx, y: POND.cy },
-    ...Floresta.CLEARINGS.map(c => ({ n: 'Clareira ' + (c.habitat === 'onca' ? 'da onça' : 'dos queixadas') + ' (' + c.zone + ')', e: c.habitat === 'onca' ? '🐆' : '🐗', x: c.x + c.w / 2, y: c.y + c.h / 2 })),
-    ...Floresta.WATER.filter(r => r.kind === 'poca').map(r => ({ n: 'Poça (' + r.zone + ')', e: '🌊', x: r.x + r.w / 2, y: r.y + r.h / 2 })),
+    ...Floresta.CLEARINGS.map(c => ({ n: (c.habitat === 'capivara' ? 'Várzea das capivaras' : 'Clareira ' + (c.habitat === 'onca' ? 'da onça' : 'dos queixadas')) + ' (' + c.zone + ')', e: c.habitat === 'onca' ? '🐆' : c.habitat === 'capivara' ? '🌾' : '🐗', x: c.x + c.w / 2, y: c.y + c.h / 2 })),
+    ...Floresta.WATER.filter(r => r.kind === 'poca').map(r => ({ n: 'Poça' + (Fauna.JA_POOLS[r.id] ? ' do jacaré' : '') + ' (' + r.zone + ')', e: Fauna.JA_POOLS[r.id] ? '🐊' : '🌊', x: r.x + r.w / 2, y: r.y + r.h / 2 })),
     ...Animals.PEN_LIST.map(p => ({ n: p.name, e: { curral: '🐄', pasto: '🐑', coelheira: '🐇' }[p.id] || '🐾', x: (p.in.x0 + p.in.x1 + 1) / 2, y: (p.in.y0 + p.in.y1 + 1) / 2 })),
   ];
   const MAP_COL = { agua: '#4a90c8', acuri: '#d98a2a', embauba: '#c9d24a', mata: '#4f7d3a', clareira: '#9cc060', trilha: '#b98a52', grass: '#6e9f47', water: '#4a90c8', tree: '#2c5a28', rock: '#8c8c8c', stump: '#7a5a3a', ftree: '#3f7d35', bush: '#58893a', build: '#9a6a3a', path: '#cda56e', till: '#7a5230', wet: '#4a3020', fence: '#b98350', pen: '#c9b87a' };
@@ -1770,7 +1789,7 @@
     mapZ = Math.max(4, Math.min(12, Math.floor(Math.min((innerWidth - 80) / MW, (innerHeight - 250) / MHT))));
     const names = LANDMARKS().map(l => l.e + ' ' + l.n).join(' &nbsp;·&nbsp; ');
     setModal(`<h2>🗺 Mapa da fazenda</h2><canvas id="mapCv" width="${MW * mapZ}" height="${MHT * mapZ}" style="display:block;margin:6px auto;max-width:100%;border:3px solid var(--wood-d);border-radius:6px;image-rendering:pixelated"></canvas>
-      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles, mais a mata do norte (acima da casa) e a do sul (🌴 acuri · 🌿 embaúba · 🌊 córrego e poças)</p>
+      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles, mais a mata do norte (acima da casa) e a do sul (🌴 acuri · 🌿 embaúba · 🌊 córrego e poças · 🐊 jacaré)</p>
       <div class="modalBtns"><button class="mb" data-a="close">Fechar (G ou Esc)</button></div>`);
     mapT = 0; drawMap();
   }
@@ -2327,12 +2346,20 @@
   }
 
   /* ---------------- a vida das matas: formigas, besouros e pássaros ---------------- */
-  let faunaSndP = 0;
+  let faunaSndP = 0, hissToastT = -99;
   function faunaSound(ev) {
     if ((ev.kind === 'drink') && running) ring(ev.x, ev.y - 2, 'rgba(220,242,255,.9)', 2, 13, .75);      // marolas na água de quem bebe
     if (ev.t === 'p') {                                  // a pantera: ouve-se de mais longe (14 tiles); o rugido do bote e o rosnado têm o seu próprio intervalo
       const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (Snd.muted || !running || d > 14 || time - faunaSndP < 1) return;
       faunaSndP = time; Snd.pantera(ev.kind, clamp(1 - d / 14, .2, 1)); return;
+    }
+    if ((ev.t === 'j' || ev.t === 'c') && running) {      // jacaré e capivara: respingos (o visual não depende do som), chiado/bote do jacaré (susto, sem dano) e os sons
+      const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS;
+      if (ev.kind === 'splash' || ev.kind === 'snatch') { ring(ev.x, ev.y, 'rgba(225,245,255,.85)', 4, 26, .8); burst(ev.x, ev.y - 4, ev.kind === 'snatch' ? 14 : 7, ['#bfe9ff', '#ffffff', '#8fd0f0'], { min: 25, max: 90, up: 90, r0: 1.4, r1: 3, life: .8 }); }
+      if (ev.t === 'j' && ev.kind === 'snap' && d < 5) shakeT = Math.max(shakeT, .2);
+      if (ev.t === 'j' && ev.kind === 'hiss' && d < 6 && time - hissToastT > 45) { hissToastT = time; toast('🐊 Chiii! O jacaré não gosta de visita: dê espaço a ele.', 'bad'); }
+      if (Snd.muted || d > 12 || time - faunaSndP < .6) return;
+      faunaSndP = time; if (ev.t === 'j') Snd.jacare(ev.kind, clamp(1 - d / 12, .2, 1)); else Snd.capivara(ev.kind, clamp(1 - d / 12, .2, 1)); return;
     }
     if (ev.t === 'q' && ev.kind === 'eat' && running) burst(ev.x, ev.y - 10, 4, ['#d8933a', '#f0b04a', '#7a4418'], { min: 15, max: 50, up: 45, r0: 1.2, r1: 2.4, life: .8 });      // migalhas do fruto da acuri (o visual não depende do som)
     if (Snd.muted || !running || time - faunaSndT < .5) return;
@@ -2345,6 +2372,7 @@
     if (!fauna) return;
     const vw = W / zoom, vh = H / zoom, seen = m => m.x > cam.x - 40 && m.x < cam.x + vw + 40 && m.y > cam.y - 40 && m.y < cam.y + vh + 80;
     zzT -= dt; let z = false; if (zzT <= 0) { zzT = rnd(1.6, 3); z = true; }
+    for (const m of [...fauna.capivaras, ...fauna.jacares]) if ((m.act === 'walk' || m.act === 'run' || m.act === 'lunge') && seen(m) && Floresta.inWater(Math.floor(m.x / TS), Math.floor(m.y / TS)) && Math.random() < dt * 5) ring(m.x, m.y + 1, 'rgba(225,245,255,.8)', 3, 16, .6);      // marolas de quem anda dentro d'água
     for (const m of fauna.queixadas) {
       if (!seen(m)) continue;
       if (m.act === 'run' && Math.random() < dt * 9) burst(m.x - Math.cos(m.ang) * 14, m.y - 2, 1, ['#b8a07a', '#9a8460', '#cdb98f'], { min: 8, max: 26, up: 22, r0: 1.6, r1: 3.4, life: .8, g: 60 });
@@ -2376,7 +2404,40 @@
     for (const m of fauna.queixadas) if (seen(m.x, m.y - 40, 70)) list.push({ y: m.y, d: () => drawQueixada(m) });
     for (const c of fauna.carcasses) if (seen(c.x, c.y - 40, 70)) list.push({ y: c.y, d: () => drawQueixada(c, Math.min(1, (Fauna.P.carcass - c.age) / 8)) });
     for (const p of fauna.panthers) if (p.al > 0 && seen(p.x, p.y - 60, 130)) list.push({ y: p.y, d: () => drawPantera(p) });
+    for (const d of fauna.decor) if (seen(d.x, d.y - 40, 90)) list.push({ y: d.y, d: () => drawBrejo(d) });
+    for (const m of fauna.capivaras) if (seen(m.x, m.y - 30, 70)) list.push({ y: m.y, d: () => drawCapivara(m) });
+    for (const j of fauna.jacares) if (seen(j.x, j.y - 30, 110)) list.push({ y: j.y, d: () => drawJacare(j) });
     for (const b of fauna.birds) if (b.state === 'perch' && b.al > 0 && seen(b.x, b.y - b.h, 90)) list.push({ y: b.y + 2, d: () => Art.drawBird(g, Art.birds, b, time) });
+  }
+  function drawBrejo(d) {                               // os adereços do brejo: aguapés (boiam), taboas (balançam ao vento), ninho com ovos, toca da capivara
+    const Z = Fauna.BREJO, im = BRIMGS.frames && BRIMGS.frames[d.prop]; if (!im) return;
+    const sc = Z.scale[d.prop], w = Z.cell[0] * sc, h = Z.cell[1] * sc;
+    g.save(); g.translate(d.x, d.y + (d.prop === 'aguape' ? Math.sin(time * 1.1 + d.ph) * 1.2 : 0));
+    if (d.prop === 'taboa') g.transform(1, 0, Math.sin(time * 1.6 + d.x * .01) * .05 * windAmt(), 1, 0, 0);
+    g.drawImage(im, -w / 2, -h + 2 * sc, w, h); g.restore();
+  }
+  const ripple = (x, y, k, rx, ry) => { g.strokeStyle = `rgba(235,250,255,${.6 * (1 - k)})`; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, rx + k * 16, ry + k * 6, 0, 0, 7); g.stroke(); };
+  function drawCapivara(m) {                            // pose estática (capyFrame): aqui se escala, ancora nos pés e dá vida (passo, respirar, abaixar a cabeça para pastar, marolas ao nadar)
+    const Z = Fauna.CAPIVARA, f = Fauna.capyFrame(m), img = CAPIMGS.frames && CAPIMGS.frames[f.row]; if (!img) return;
+    const swim = m.act === 'swim', moving = m.act === 'walk' || m.act === 'run', sc = Z.scale * (f.row === 'filhote' || swim ? 1 : m.size), w = Z.cell[0] * sc, h = Z.cell[1] * sc;
+    if (!swim) Art.shadow(g, m.x, m.y - 1, Z.foot[f.row] * sc * .45, 4.5, .28);
+    g.save(); g.translate(m.x, m.y - (moving ? Math.abs(Math.sin(m.clk * (m.act === 'run' ? 11 : 6))) * (m.act === 'run' ? 2.6 : 1.6) : swim ? Math.sin(m.clk * 1.5) * .8 : 0));
+    if (m.act === 'graze') { const k = Math.max(0, Math.sin(m.clk * 2.2)); g.rotate((f.flip ? 1 : -1) * k * .05); g.translate(0, k * 1.2); }
+    else if (moving) g.rotate(Math.sin(m.clk * 8) * .025);
+    else g.scale(1, 1 + Math.sin(m.clk * 1.7 + m.id) * .012);
+    if (f.flip) g.scale(-1, 1);
+    g.drawImage(img, -w / 2, -h + 2 * sc, w, h); g.restore();
+    if (swim) { ripple(m.x, m.y + 1, (m.clk * .7) % 1, 10, 3.5); ripple(m.x, m.y + 1, (m.clk * .7 + .5) % 1, 10, 3.5); g.fillStyle = 'rgba(78,150,185,.5)'; g.beginPath(); g.ellipse(m.x, m.y + 1.5, w * .3, 4, 0, 0, 7); g.fill(); }      // o corpo fica debaixo d'água
+  }
+  function drawJacare(j) {                              // o jacaré: de lado nadando, de frente à espreita (só olhos e focinho), de boca aberta no sol / chiando / no bote
+    const Z = Fauna.JACARE, f = Fauna.jacareFrame(j), img = JACIMGS.frames && JACIMGS.frames[f.row]; if (!img) return;
+    const sc = Z.scale * j.size, w = Z.cell[0] * sc, h = Z.cell[1] * sc, shake = j.act === 'hiss' || j.act === 'snap';
+    if (!f.water) Art.shadow(g, j.x, j.y - 1, Z.foot[f.row] * sc * .42, 5, .3);
+    g.save(); g.translate(j.x + (shake ? Math.sin(time * 60) * 1.4 : 0), j.y + (f.water ? Math.sin(j.clk * 1.3) * .9 : 0));
+    if (j.act === 'sun') g.scale(1, 1 + Math.sin(j.clk * 1.3) * .012); else if (j.act === 'snap' || j.act === 'lunge') g.rotate((f.flip ? 1 : -1) * -.05);
+    if (f.flip) g.scale(-1, 1);
+    g.drawImage(img, -w / 2, -h + 2 * sc, w, h); g.restore();
+    if (f.water) { const k = (j.clk * .5) % 1; ripple(j.x, j.y + 1, k, w * .3, 4); ripple(j.x, j.y + 1, (k + .5) % 1, w * .3, 4); g.fillStyle = j.act === 'float' ? 'rgba(78,150,185,.62)' : 'rgba(78,150,185,.5)'; g.beginPath(); g.ellipse(j.x, j.y + 1.5, w * (j.act === 'float' ? .4 : .36), j.act === 'float' ? 8 : 6, 0, 0, 7); g.fill(); }
   }
   function drawPantera(p) {                             // a pantera: quadro do fauna.js (ação + direção); aqui se escala, ancora nos pés e dá vida (respirar, abaixar a cabeça para beber/comer, agachar ao espreitar)
     const Z = Fauna.PANTERA, f = Fauna.pantherFrame(p), img = PAIMGS.frames && PAIMGS.frames[f.row] && PAIMGS.frames[f.row][f.frame]; if (!img) return;
@@ -2903,7 +2964,7 @@
       SaveManager.session.startNew(prev); save();
     }
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, PAIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {
@@ -2944,6 +3005,9 @@
       jobs.push(...Animals.load(load));
       jobs.push(load('assets/animais/queixada/sheet.png', QIMGS, 'sheet').then(sliceQueixada));
       jobs.push(load('assets/animais/pantera/sheet.png', PAIMGS, 'sheet').then(slicePantera));
+      jobs.push(load('assets/animais/capivara/sheet.png', CAPIMGS, 'sheet').then(() => slicePoses(CAPIMGS, Fauna.CAPIVARA)));
+      jobs.push(load('assets/animais/jacare/sheet.png', JACIMGS, 'sheet').then(() => slicePoses(JACIMGS, Fauna.JACARE)));
+      jobs.push(load('assets/brejo/props.png', BRIMGS, 'sheet').then(() => slicePoses(BRIMGS, Fauna.BREJO)));
       for (const n of Pesca.SPRITES) jobs.push(load(Pesca.spriteUrl(n), PIMGS, n));
       await Promise.all(jobs);
       Pesca.makeTints(PIMGS);

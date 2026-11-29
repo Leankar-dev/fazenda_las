@@ -1,0 +1,37 @@
+{
+  "image": "sheet.png",
+  "cell": [
+    140,
+    89
+  ],
+  "columns": 1,
+  "rows": [
+    "frente",
+    "costas",
+    "perfil",
+    "nadando",
+    "sol"
+  ],
+  "frames": 1,
+  "faces": {
+    "frente": "front",
+    "costas": "back",
+    "perfil": "left",
+    "nadando": "left",
+    "sol": "right"
+  },
+  "anchor": "pés (ou a linha d'água) na base da célula (PAD_B px acima da borda inferior) e centro do corpo no meio",
+  "padBottom": 2,
+  "footprintWidth": {
+    "frente": 98,
+    "costas": 104,
+    "perfil": 117,
+    "nadando": 85,
+    "sol": 123
+  },
+  "size": [
+    140,
+    445
+  ],
+  "note": "uma POSE por linha: frente e nadando (só o jacaré: a água o jogo desenha), costas (de cima), perfil (andando; olha para a esquerda), sol (na margem, com a lama; olha para a DIREITA). Pose estática: o jogo anima por código."
+}

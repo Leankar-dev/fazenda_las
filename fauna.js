@@ -17,6 +17,12 @@
      • PANTERA ..... a onça-preta (uma em cada mata, na clareira da onça): solitária, ativa de madrugada, ao entardecer e à noite; de dia (9h30–15h30) descansa NA TOCA, fora da vista (o sprite
                      não tem pose deitada). Patrulha, bebe e CAÇA o bando de queixadas: espreita devagar, dá o bote correndo e, se alcança, abate (o queixada vira carcaça, a pantera come). Foge do
                      jogador (rosna a ~270 px, corre a < 150 px). O bando foge dela como foge de você, e as aves se assustam. O bando se REPÕE: nasce um filhote a cada ~60 s.
+     • CAPIVARAS ... um grupo de 4 (3 adultas e 1 filhote) na VÁRZEA de cada mata (floresta.js: habitat 'capivara'): pastam o capim, passeiam e nadam na poça. Ao ver o jogador (ou a pantera, ou o
+                     jacaré em ataque) o grupo corre para a ÁGUA e nada; à noite DORME na água (a salvo). As poses são estáticas (perfil, frente, costas, pastando, nadando): o jogo anima por código.
+     • JACARÉS ..... o jacaré-do-pantanal mora nas POÇAS da mata (nunca no lago de pesca da fazenda: o lago é o canto sossegado do jogador; a poça é o ponto de encontro dos bichos): toma sol na margem
+                     de dia (8h30–16h30, de boca aberta), nada e espreita de frente (só os olhos) de manhã, à tarde e à noite. Chiando para o jogador a ~190 px e se jogando na água; se o jogador entra na poça
+                     perto dele, ele dá um bote de aviso (sem dano). Espreita quem bebe na poça: um bote em filhote de queixada ou capivara pode levá-lo (raro); o bando foge do bote.
+     • BREJO ....... adereços fixos nas poças e na várzea: aguapés, taboas, o ninho com ovos do jacaré e a toca da capivara.
      • QUEIXADAS ... um BANDO de 6 (4 adultos e 2 filhotes) em cada clareira dos queixadas (floresta.js: habitat 'queixada'). Calmos: andam juntos, fuçam e COMEM o fruto caído das acuris (cada acuri
                      tem `fallen`, que se repõe devagar: é a dependência do ecossistema, Floresta.DEPENDENTES.acuri.queixada); com o jogador a < 300 px ficam em ALERTA (encaram e estalam os dentes: a
                      sentinela usa o quadro de "ataque"); a < 165 px o bando todo FOGE (corre) para o canto mais longe da clareira; de noite DORMEM deitados. O sprite é assets/animais/queixada/sheet.png.
@@ -72,6 +78,45 @@ const Fauna = (() => {
     const act = p.act === 'walk' || p.act === 'stalk' ? 'walk' : p.act === 'chase' || p.act === 'flee' ? 'run' : p.act === 'snarl' || p.act === 'kill' ? 'attack' : 'idle';
     return { row: act + '_' + p.dir, frame: act === 'walk' || act === 'run' ? Math.floor(p.clk * PANTERA.fps[act] + p.id) % PANTERA.cols : 0 };
   }
+  /* Capivara, jacaré e adereços do brejo: poses ESTÁTICAS (uma por linha, 1 coluna) de assets/animais/capivara/sheet.png, assets/animais/jacare/sheet.png e assets/brejo/props.png (gerados por
+     tools/make-pantanal-sprites.py de docs/onca_jacare_capivara.jpeg). As constantes são IGUAIS às dos .json (tests/fauna.test.js confere). `faces` = para onde a pose OLHA (o jogo espelha);
+     `scale` = tamanho na tela (px de tela por px do sprite). */
+  const CAPIVARA = {
+    cell: [122, 91], rows: ['frente', 'costas', 'perfil', 'pastando', 'nadando_adulta', 'nadando_filhote', 'filhote'], scale: .58,
+    faces: { frente: 'front', costas: 'back', perfil: 'left', pastando: 'left', nadando_adulta: 'left', nadando_filhote: 'left', filhote: 'front' },
+    foot: { frente: 90, costas: 69, perfil: 90, pastando: 103, nadando_adulta: 46, nadando_filhote: 42, filhote: 62 },
+  };
+  const JACARE = {
+    cell: [140, 89], rows: ['frente', 'costas', 'perfil', 'nadando', 'sol'], scale: .95,
+    faces: { frente: 'front', costas: 'back', perfil: 'left', nadando: 'left', sol: 'right' },
+    foot: { frente: 98, costas: 104, perfil: 117, nadando: 85, sol: 123 },
+  };
+  const BREJO = { cell: [118, 116], rows: ['toca', 'aguape', 'ovo', 'ninho', 'taboa'], foot: { toca: 111, aguape: 95, ovo: 42, ninho: 88, taboa: 106 }, scale: { toca: .5, aguape: .44, ovo: .28, ninho: .55, taboa: .56 } };
+  const CP = { size: 4, young: 1, walk: 20, run: 80, alert: 230, flee: 140, safe: 360, patience: 8, births: 90 };
+  const JA = { walk: 38, swim: 20, lunge: 125, sunFrom: 8.5 * 60, sunTo: 16.5 * 60, hiss: 190, hissWater: 130, snap: 72, huntR: 125, cd: 240, snatch: .22 };
+  const JA_POOLS = { poca_norte: 1, poca_sul: 2 };                         // quantos jacarés em cada poça (a do norte é a dos queixadas e da pantera; a do sul é a da várzea)
+  /* Que pose mostrar: capivara (nada = só a cabeça e o dorso; filhote em terra = a pose de frente; pastando também serve de "bebendo") e jacaré (de lado na água, de frente à espreita, de boca aberta
+     tomando sol / chiando / no bote). `flip` = espelhar (as poses olham para a esquerda, menos o `sol`, que olha para a direita). */
+  function capyFrame(m) {
+    const flip = m.side === 'right';
+    if (m.act === 'swim') return { row: m.young ? 'nadando_filhote' : 'nadando_adulta', flip };
+    if (m.young) return { row: 'filhote', flip };
+    if (m.act === 'graze') return { row: 'pastando', flip };
+    if (m.dir === 'down') return { row: 'frente', flip };
+    if (m.dir === 'up') return { row: 'costas', flip };
+    return { row: 'perfil', flip: m.dir === 'right' };
+  }
+  function jacareFrame(j) {
+    const left = j.side === 'left';
+    switch (j.act) {
+      case 'sun': return { row: 'sol', flip: left, water: false };
+      case 'hiss': case 'snap': return j.land ? { row: 'sol', flip: left, water: false } : { row: 'perfil', flip: !left, water: true };
+      case 'lunge': return { row: 'perfil', flip: !left, water: !j.land };
+      case 'walk': return j.land ? (j.dir === 'up' ? { row: 'costas', flip: false, water: false } : { row: 'perfil', flip: !left, water: false }) : { row: 'nadando', flip: !left, water: true };
+      case 'float': return { row: 'frente', flip: false, water: true };
+      default: return { row: 'nadando', flip: !left, water: true };
+    }
+  }
   /* O comportamento do bando (px, px/s, s). */
   const Q = { size: 6, young: 2, walk: 24, run: 108, alert: 300, flee: 165, safe: 400, patience: 9, leash: 3 * TS, rest: 20.5 * 60, regen: 22, maxFallen: 4 };
   const dirOf = (a, cur) => {                                        // direção do sprite para um ângulo, com histerese (não pisca entre 'right' e 'down' andando na diagonal)
@@ -109,7 +154,7 @@ const Fauna = (() => {
     const isOcc = (x, y) => occ.has(x + ',' + y);
     const rectDist = (rc, x, y) => Math.max(rc.x - x, 0, x - (rc.x + rc.w - 1)) + Math.max(rc.y - y, 0, y - (rc.y + rc.h - 1));      // "distância" Manhattan até um retângulo (0 = dentro)
     const nearOpen = (x, y, d) => F.TRAILS.some(t => rectDist(t, x, y) <= d) || F.CLEARINGS.some(c => rectDist(c, x, y) <= d);
-    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], acuri: [], herds: [], queixadas: [], panthers: [], carcasses: [], banks: [], nid: 0, events: [], callCd: 0 };
+    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], acuri: [], herds: [], queixadas: [], panthers: [], carcasses: [], banks: [], cherds: [], capivaras: [], jacares: [], decor: [], nid: 0, events: [], callCd: 0 };
     for (const z of ['norte', 'sul']) for (const k of ['embauba', 'acuri', 'arvore', 'chao', 'margem']) w.perch[z][k] = [];
     const isBlk = (x, y) => isOcc(x, y) || F.inWater(x, y);                         // (árvore ou água: onde formiga, formigueiro e besouro não vão)
 
@@ -173,6 +218,42 @@ const Fauna = (() => {
       den = den || { x: (c.x + c.w / 2) * TS, y: (c.y + c.h / 2) * TS };
       w.panthers.push({ id: id++, zone: c.zone, clearing: c, rect, den, x: den.x, y: den.y, ang: 0, dir: 'down', side: 'right', act: 'den', t: 0, clk: r() * 9, al: 0, hunger: 25 + r() * 25, thirst: r() * 50, thirstMax: 70 + r() * 40, cd: 15, snarlCd: 0, goal: null, purpose: null, target: null, chaseT: 0, eatT: 0, fleeT: 0, refuge: null, carcass: null, turn: r() < .5 ? 1 : -1, leaving: false });
     }
+    // ---- as capivaras: um grupo em cada várzea (3 adultas + 1 filhote), em tiles livres; a poça da várzea é o refúgio
+    for (const c of F.CLEARINGS.filter(c => c.habitat === 'capivara')) {
+      const pool = F.WATER.find(rr => rr.kind === 'poca' && rr.zone === c.zone && rr.x >= c.x && rr.x + rr.w <= c.x + c.w && rr.y >= c.y && rr.y + rr.h <= c.y + c.h);
+      const h = { id: w.cherds.length, zone: c.zone, clearing: c, pool, rect: { x0: (c.x - 2) * TS, y0: (c.y - 2) * TS, x1: (c.x + c.w + 2) * TS, y1: (c.y + c.h + 2) * TS }, home: { x: (c.x + c.w / 2) * TS, y: (c.y + c.h / 2) * TS }, members: [], mood: 'calm', alertT: 0, fleeT: 0, cd: 0, birthT: 0 };
+      w.cherds.push(h);
+      for (let k = 0; k < CP.size; k++) {
+        let x = h.home.x, y = h.home.y;
+        for (let t = 0; t < 60; t++) { const px = (c.x + 1 + r() * (c.w - 2)) * TS, py = (c.y + 1 + r() * (c.h - 2)) * TS, tx = Math.floor(px / TS), ty = Math.floor(py / TS); if (!isOcc(tx, ty) && !F.inWater(tx, ty)) { x = px; y = py; break; } }
+        const young = k >= CP.size - CP.young, m = { id: id++, herd: h, young, size: young ? .7 : 1, x, y, ang: r() * 6.28, dir: ['right', 'left', 'down', 'up'][Math.floor(r() * 4)], side: r() < .5 ? 'left' : 'right', act: 'idle', t: 1 + r() * 4, clk: r() * 9, turn: r() < .5 ? 1 : -1, sp: .9 + r() * .2, goal: null, goalKind: null, wt: 0 };
+        h.members.push(m); w.capivaras.push(m);
+      }
+    }
+
+    // ---- os jacarés: nas poças da mata (JA_POOLS), cada um com a sua margem de tomar sol (fora das clareiras dos queixadas e da onça, para o sol ser sossegado)
+    for (const pool of F.WATER.filter(rr => rr.kind === 'poca' && JA_POOLS[rr.id])) {
+      const banks = w.banks.filter(b => b.water === pool.id).sort((a, b) => (F.clearingAt(a.tx, a.ty) ? 1 : 0) - (F.clearingAt(b.tx, b.ty) ? 1 : 0));
+      for (let k = 0; k < JA_POOLS[pool.id]; k++) {
+        const spot = banks[k * 2 % Math.max(1, banks.length)] || banks[0], cx = (pool.x + pool.w / 2) * TS, cy = (pool.y + pool.h / 2) * TS;
+        w.jacares.push({ id: id++, zone: pool.zone, pool, x: cx + (k - .5) * 90, y: cy + (r() - .5) * 50, ang: 0, dir: 'left', side: r() < .5 ? 'left' : 'right', act: 'swim', t: 2 + r() * 4, clk: r() * 9, size: k === 0 ? 1 : .85, spot: spot ? { x: spot.x, y: spot.y, tx: spot.tx, ty: spot.ty } : null, goal: null, land: false, cd: 200 + r() * 120, disturb: 0, target: null, id2: k });
+      }
+    }
+
+    // ---- o brejo: aguapés nas poças, taboas nas margens, o ninho (com ovos) do jacaré e a toca da capivara
+    for (const pool of F.WATER.filter(rr => rr.kind === 'poca')) {
+      for (let k = 0; k < 4; k++) w.decor.push({ prop: 'aguape', zone: pool.zone, x: (pool.x + .6 + r() * (pool.w - 1.2)) * TS, y: (pool.y + .8 + r() * (pool.h - 1.2)) * TS + 20, ph: r() * 6.28 });
+      const bs = w.banks.filter(b => b.water === pool.id);
+      for (let k = 0; k < 4 && bs.length; k++) { const b = bs[Math.floor(r() * bs.length)]; w.decor.push({ prop: 'taboa', zone: pool.zone, x: b.x + (r() - .5) * 30, y: b.y + 18, ph: 0 }); }
+    }
+    for (const j of w.jacares.filter(jj => jj.id2 === 0)) {
+      const pool = j.pool, bs = w.banks.filter(b => b.water === pool.id && !(j.spot && b.tx === j.spot.tx && b.ty === j.spot.ty) && !F.clearingAt(b.tx, b.ty)), b = bs[Math.floor(r() * bs.length)] || w.banks.find(q => q.water === pool.id);
+      if (b) { w.decor.push({ prop: 'ninho', zone: pool.zone, x: b.x, y: b.y + 20, ph: 0 }); w.decor.push({ prop: 'ovo', zone: pool.zone, x: b.x - 7, y: b.y + 17, ph: 0 }); w.decor.push({ prop: 'ovo', zone: pool.zone, x: b.x + 7, y: b.y + 19, ph: 0 }); }
+    }
+    for (const h of w.cherds) {
+      const c = h.clearing; let placed = false;
+      for (let t = 0; t < 80 && !placed; t++) { const tx = c.x + (t % 2 ? c.w - 1 : 0), ty = c.y + 1 + Math.floor(r() * (c.h - 2)); if (!isOcc(tx, ty) && !F.inWater(tx, ty)) { w.decor.push({ prop: 'toca', zone: c.zone, x: (tx + .5) * TS, y: (ty + 1) * TS - 6, ph: 0 }); placed = true; } }
+    }
     w.nid = id;
 
     // ---- formigueiros e as trilhas das saúvas: saem do formigueiro e vão até o pé de uma árvore (nunca embaúba), em linha reta livre de tronco
@@ -180,7 +261,7 @@ const Fauna = (() => {
     const wild = L.trees.filter(([x, y]) => !F.isBorder(x, y));
     for (const z of ['norte', 'sul']) {
       const Z = F.ZONES[z]; let made = 0, tries = 0;
-      while (made < ANT.nests && tries++ < 600) {
+      while (made < ANT.nests && tries++ < 3000) {
         const x = 2 + Math.floor(r() * (F.MW - 4)), y = Z.y + 2 + Math.floor(r() * (Z.h - 4));
         if (F.kindAt(x, y) !== 'mata' || isBlk(x, y) || !nearOpen(x, y, 5) || w.nests.some(n => Math.hypot(n.x - x * TS, n.y - y * TS) < 9 * TS)) continue;
         const nx = x * TS + 20 + r() * 24, ny = y * TS + 26 + r() * 20, targets = [];
@@ -345,10 +426,14 @@ const Fauna = (() => {
     h.refuge = best || h.home; h.fleeT = 3;
     w.events.push({ t: 'q', kind: 'squeal', x: h.members[0].x, y: h.members[0].y });
   }
+  function predatorsOf(w, zone) {                                    // quem assusta os bandos: a pantera na rua e o jacaré em ataque
+    const out = []; for (const p of w.panthers) if (p.zone === zone && p.al > .3 && p.act !== 'den') out.push(p);
+    for (const j of w.jacares) if (j.zone === zone && (j.act === 'lunge' || j.act === 'snap')) out.push(j); return out;
+  }
   function updateHerd(w, h, dt, ctx) {
     let dmin = Infinity, near = [], dCat = Infinity, cat = null;
     for (const m of h.members) { const d = Math.hypot(m.x - ctx.px, m.y - ctx.py); if (d < dmin) dmin = d; near.push([d, m]); }
-    for (const pa of w.panthers) if (pa.zone === h.zone && pa.al > .3 && pa.act !== 'den') for (const m of h.members) { const d = Math.hypot(m.x - pa.x, m.y - pa.y); if (d < dCat) { dCat = d; cat = pa; } }
+    for (const pa of predatorsOf(w, h.zone)) for (const m of h.members) { const d = Math.hypot(m.x - pa.x, m.y - pa.y); if (d < dCat) { dCat = d; cat = pa; } }
     const T = cat && dCat < dmin ? { x: cat.x, y: cat.y, blocked: ctx.blocked } : { x: ctx.px, y: ctx.py, blocked: ctx.blocked }, tctx = { px: T.x, py: T.y, blocked: ctx.blocked };      // de quem o bando se afasta
     h.cd -= dt; h.callCd -= dt;
     let want;                                                        // o humor do bando: a noite dorme; o jogador (ou a pantera) perto assusta; um pouco mais longe põe em alerta (do jogador o bando se acostuma; da pantera, não)
@@ -381,7 +466,8 @@ const Fauna = (() => {
     if (h.mood === 'calm' && h.callCd <= 0) { h.callCd = 12 + w.r() * 20; const m = h.members[Math.floor(w.r() * h.members.length)]; w.events.push({ t: 'q', kind: 'grunt', x: m.x, y: m.y }); }
     let cx = 0, cy = 0; for (const m of h.members) { cx += m.x; cy += m.y; } cx /= h.members.length; cy /= h.members.length;
     for (const m of h.members) {
-      m.clk += dt; if (h.mood === 'calm' && m.act !== 'drink') m.thirst += dt;
+      m.clk += dt; if (m.hold > 0) { m.hold -= dt; continue; }       // (pega de surpresa pelo bote do jacaré: fica parado um instante)
+      if (h.mood === 'calm' && m.act !== 'drink') m.thirst += dt;
       if (h.mood === 'flee') {
         const gx = h.refuge.x + (m.id % 3 - 1) * 26, gy = h.refuge.y + (m.id % 2 ? 18 : -18);
         if (Math.hypot(gx - m.x, gy - m.y) > 22 && stepTo(w, h, m, gx, gy, Q.run * m.sp, dt, ctx)) m.act = 'run';
@@ -414,6 +500,147 @@ const Fauna = (() => {
         }
       }
       if (m.act === 'walk' || m.act === 'run') separate(w, h, m, ctx);
+    }
+  }
+
+  /* ---------- as capivaras ---------- */
+  const inWaterPx = (w, x, y) => w.F.inWater(Math.floor(x / TS), Math.floor(y / TS));
+  const waterSpot = (w, h) => { const r = h.pool; return { x: (r.x + .5 + w.r() * (r.w - 1)) * TS, y: (r.y + .5 + w.r() * (r.h - 1)) * TS }; };
+  function landSpot(w, h, ctx, near) {                               // um ponto de capim (da várzea, fora da água) onde dá para ficar; `near` = {x, y, r} para perto de um ponto
+    const c = h.clearing;
+    for (let k = 0; k < 40; k++) {
+      const a = w.r() * 6.2832, d = near ? Math.sqrt(w.r()) * near.r : 0, x = near ? near.x + Math.cos(a) * d : (c.x + .5 + w.r() * (c.w - 1)) * TS, y = near ? near.y + Math.sin(a) * d : (c.y + .5 + w.r() * (c.h - 1)) * TS;
+      if (!inWaterPx(w, x, y) && canStand(w, h, x, y, ctx)) return { x, y };
+    }
+    return null;
+  }
+  function updateCapyHerd(w, h, dt, ctx) {
+    let dpl = Infinity, near = null;
+    for (const m of h.members) { const d = Math.hypot(m.x - ctx.px, m.y - ctx.py); if (d < dpl) dpl = d; }
+    let dpr = Infinity, pred = null; for (const pa of predatorsOf(w, h.zone)) for (const m of h.members) { const d = Math.hypot(m.x - pa.x, m.y - pa.y); if (d < dpr) { dpr = d; pred = pa; } }
+    const T = pred && dpr < dpl ? pred : { x: ctx.px, y: ctx.py };
+    h.cd -= dt;
+    let want;                                                        // calmo / alerta (encara) / foge (para a água) / dorme (na água); do jogador o grupo se acostuma, da pantera e do jacaré não
+    if (ctx.night) want = dpl < 90 || dpr < Q.flee ? 'flee' : 'sleep';
+    else if (dpl < CP.flee || dpr < Q.flee * 1.15) want = 'flee';
+    else if (h.mood === 'flee' && (h.fleeT > 0 || Math.min(dpl, dpr) < CP.safe)) want = 'flee';
+    else if (dpr < Q.alert * .9 || (dpl < CP.alert && h.alertT < CP.patience && h.cd <= 0)) want = 'alert';
+    else want = 'calm';
+    if (dpl > CP.alert * 1.4) h.alertT = 0;
+    if (want !== h.mood) {
+      const was = h.mood; h.mood = want;
+      if (want === 'flee') { h.fleeT = 5; for (const m of h.members) { m.goal = waterSpot(w, h); m.goalKind = 'water'; } w.events.push({ t: 'c', kind: 'squeak', x: h.members[0].x, y: h.members[0].y }); }
+      else if (want === 'alert') { h.alertT = 0; w.events.push({ t: 'c', kind: 'call', x: h.members[0].x, y: h.members[0].y }); }
+      else if (want === 'calm') { h.cd = was === 'flee' ? 4 : 0; for (const m of h.members) { m.goal = null; m.t = 3 + w.r() * 6; if (m.act !== 'swim') m.act = 'idle'; } }
+      else if (want === 'sleep') for (const m of h.members) { m.goal = waterSpot(w, h); m.goalKind = 'water'; }
+    }
+    if (h.mood === 'alert') h.alertT += dt;
+    if (h.mood === 'flee') h.fleeT -= dt;
+    if (h.members.length < CP.size) {                                // o grupo se repõe (um filhote a cada CP.births s, longe de quem olha)
+      h.birthT += dt;
+      if (h.birthT >= CP.births && Math.hypot(h.home.x - ctx.px, h.home.y - ctx.py) > 380) {
+        const sp = landSpot(w, h, ctx); if (sp && Math.hypot(sp.x - ctx.px, sp.y - ctx.py) > 380) {
+          const m = { id: w.nid++, herd: h, young: true, size: .7, x: sp.x, y: sp.y, ang: 0, dir: 'down', side: 'left', act: 'idle', t: 1, clk: 0, turn: 1, sp: 1, goal: null, goalKind: null, wt: 0 };
+          h.members.push(m); w.capivaras.push(m); h.birthT = 0; w.events.push({ t: 'c', kind: 'squeak', x: sp.x, y: sp.y });
+        }
+      }
+    }
+    for (const m of h.members) {
+      m.clk += dt; if (m.hold > 0) { m.hold -= dt; continue; }
+      const inW = inWaterPx(w, m.x, m.y);
+      if (h.mood === 'flee' || h.mood === 'sleep') {
+        const g = m.goal || (m.goal = waterSpot(w, h));
+        if (inW && Math.hypot(g.x - m.x, g.y - m.y) < 22) { m.act = 'swim'; m.dir = m.dir; }
+        else if (stepTo(w, h, m, g.x, g.y, (h.mood === 'flee' ? CP.run : CP.walk * 1.4) * m.sp, dt, ctx)) m.act = inW ? 'swim' : 'walk';
+        else m.act = inW ? 'swim' : 'idle';
+        if (m.act === 'swim' && (m.clk | 0) % 4 === 0 && w.r() < dt * 2) m.goal = waterSpot(w, h);          // boiando: muda de lugar devagar
+      } else if (h.mood === 'alert') {
+        if (m.act !== 'swim') { m.act = 'idle'; faceTo(m, T.x, T.y); }
+      } else {
+        m.t -= dt; m.wt = m.act === 'walk' ? m.wt + dt : 0;
+        if (m.act === 'swim') {                                      // nadando por prazer: deriva na poça, depois sai para o capim
+          if (m.goal && Math.hypot(m.goal.x - m.x, m.goal.y - m.y) > 12) stepTo(w, h, m, m.goal.x, m.goal.y, 9 * m.sp, dt, ctx); else if (w.r() < dt * .4) m.goal = waterSpot(w, h);
+          if (m.t <= 0) { const sp = landSpot(w, h, ctx, { x: h.pool.x * TS + h.pool.w * TS / 2, y: h.pool.y * TS + h.pool.h * TS / 2, r: 280 }); if (sp) { m.goal = sp; m.act = 'walk'; m.t = 4; } else m.t = 3; }
+        } else if (m.act === 'walk') {
+          const g = m.goal;
+          if (!g || m.wt > 26 || Math.hypot(g.x - m.x, g.y - m.y) < 10 || !stepTo(w, h, m, g.x, g.y, CP.walk * m.sp, dt, ctx)) {
+            if (m.goalKind === 'water' && g && inW) { m.act = 'swim'; m.t = 8 + w.r() * 8; }
+            else if (m.goalKind === 'graze') { m.act = 'graze'; m.t = 6 + w.r() * 6; }
+            else { m.act = 'idle'; m.t = 1.5 + w.r() * 3; }
+            m.goal = null; m.goalKind = null;
+          }
+        } else if (m.act === 'graze') { if (m.t <= 0) { m.act = 'idle'; m.t = 1 + w.r() * 2; } }
+        else if (m.t <= 0) {                                         // parado: pasta, passeia, ou vai nadar
+          const q = w.r(); let cx = 0, cy = 0; for (const o of h.members) { cx += o.x; cy += o.y; } cx /= h.members.length; cy /= h.members.length;
+          if (q < .15) { m.goal = waterSpot(w, h); m.goalKind = 'water'; m.act = 'walk'; }
+          else if (q < .6) { const sp = landSpot(w, h, ctx, { x: cx, y: cy, r: 200 }); if (sp) { m.goal = sp; m.goalKind = 'graze'; m.act = 'walk'; } else m.t = 2; }
+          else if (q < .8) { const sp = landSpot(w, h, ctx, { x: cx, y: cy, r: 160 }); if (sp) { m.goal = sp; m.goalKind = 'walk'; m.act = 'walk'; } else m.t = 2; }
+          else m.t = 2 + w.r() * 4;
+        }
+      }
+      if (m.act === 'walk') separate(w, h, m, ctx);
+    }
+  }
+
+  /* ---------- os jacarés ---------- */
+  function updateJacare(w, j, dt, ctx) {
+    const F = w.F, pool = j.pool, x0 = pool.x * TS + 18, x1 = (pool.x + pool.w) * TS - 18, y0 = pool.y * TS + 16, y1 = (pool.y + pool.h) * TS - 16;
+    j.clk += dt; j.cd -= dt; j.disturb -= dt; j.t -= dt;
+    const dpl = Math.hypot(j.x - ctx.px, j.y - ctx.py), plWater = inWaterPx(w, ctx.px, ctx.py), timed = ctx.min !== undefined;
+    const bask = timed && ctx.min >= JA.sunFrom && ctx.min < JA.sunTo && !ctx.rain && j.disturb <= 0 && !!j.spot;
+    const poolPt = () => ({ x: x0 + w.r() * (x1 - x0), y: y0 + w.r() * (y1 - y0) });
+    const face = (tx, ty) => { j.ang = Math.atan2(ty - j.y, tx - j.x); j.dir = dirOf(j.ang, j.dir); j.side = tx < j.x ? 'left' : 'right'; };
+    const go = (gx, gy, sp) => { const d = Math.hypot(gx - j.x, gy - j.y); if (d < 1) return true; const k = Math.min(1, sp * dt / d); j.x += (gx - j.x) * k; j.y += (gy - j.y) * k; face(gx, gy); return d - sp * dt < 2; };
+    j.land = !inWaterPx(w, j.x, j.y);
+    const away = () => { let b = null, bd = -1; for (let k = 0; k < 8; k++) { const p = poolPt(), d = Math.hypot(p.x - ctx.px, p.y - ctx.py); if (d > bd) { bd = d; b = p; } } return b; };
+    // incomodado: o jogador na margem a < JA.hiss ou dentro da poça a < JA.hissWater faz o jacaré chiar; dentro da poça a < JA.snap, um bote de aviso (sem dano)
+    if (j.act !== 'hiss' && j.act !== 'snap' && j.act !== 'lunge' && j.disturb <= 0) {
+      if (plWater && dpl < JA.snap) { j.act = 'snap'; j.t = .8; face(ctx.px, ctx.py); w.events.push({ t: 'j', kind: 'snap', x: j.x, y: j.y }); }
+      else if (dpl < (plWater ? JA.hissWater : JA.hiss)) { j.act = 'hiss'; j.t = 1.3; face(ctx.px, ctx.py); w.events.push({ t: 'j', kind: 'hiss', x: j.x, y: j.y }); }
+    }
+    switch (j.act) {
+      case 'hiss': case 'snap':
+        if (j.t <= 0) { j.disturb = 25; j.act = 'walk'; j.goal = j.land ? { ...poolPt(), water: true } : { ...away(), water: true }; }
+        break;
+      case 'sun':
+        if (!bask) { j.act = 'walk'; j.goal = { ...poolPt(), water: true }; }
+        break;
+      case 'walk': {
+        const g = j.goal || (j.goal = { ...poolPt(), water: true });
+        if (go(g.x, g.y, j.land ? JA.walk : JA.swim * 1.4)) {
+          if (g.spot) { j.act = 'sun'; j.side = pool.x * TS + pool.w * TS / 2 > j.x ? 'right' : 'left'; }
+          else { j.act = 'swim'; j.t = 2 + w.r() * 3; w.events.push({ t: 'j', kind: 'splash', x: j.x, y: j.y }); }
+          j.goal = null;
+        }
+        break;
+      }
+      case 'lunge': {
+        const t = j.target;
+        if (!t || (t.herd && !t.herd.members.includes(t))) { j.act = 'swim'; j.goal = null; j.target = null; j.cd = JA.cd; break; }
+        const d = Math.hypot(t.x - j.x, t.y - j.y); go(t.x, t.y, JA.lunge);
+        if (d < 30 || j.t <= 0) {
+          if (d < 34 && t.young && w.r() < JA.snatch) {              // levou um filhote para debaixo da água (some com o chape)
+            const h = t.herd; h.members.splice(h.members.indexOf(t), 1); const list = h.members === undefined ? null : (w.queixadas.includes(t) ? w.queixadas : w.capivaras); if (list) list.splice(list.indexOf(t), 1);
+            w.events.push({ t: 'j', kind: 'snatch', x: t.x, y: t.y });
+          } else w.events.push({ t: 'j', kind: 'snap', x: j.x, y: j.y });
+          j.act = 'swim'; j.goal = null; j.target = null; j.cd = JA.cd; j.t = 3;
+        }
+        break;
+      }
+      case 'float':
+        if (j.t <= 0) { j.act = 'swim'; j.goal = null; }
+        break;
+      default: {                                                     // 'swim'
+        if (!j.goal || go(j.goal.x, j.goal.y, JA.swim)) { if (j.goal && w.r() < .6) { j.act = 'float'; j.t = 3 + w.r() * 6; } j.goal = poolPt(); }
+        else if (j.goal) go(j.goal.x, j.goal.y, 0);
+      }
+    }
+    // da água: vai tomar sol na hora; ou espreita quem bebe perto (filhote de queixada ou de capivara é o alvo mais fácil)
+    if ((j.act === 'swim' || j.act === 'float') && bask) { j.act = 'walk'; j.goal = { x: j.spot.x, y: j.spot.y, spot: true }; }
+    else if ((j.act === 'swim' || j.act === 'float') && timed && j.cd <= 0 && j.disturb <= 0) {
+      let best = null, bd = JA.huntR;
+      for (const m of [...w.queixadas, ...w.capivaras]) if ((m.act === 'drink' || m.act === 'graze') && m.herd.zone === j.zone) { const d = Math.hypot(m.x - j.x, m.y - j.y) * (m.young ? .8 : 1); if (d < bd) { bd = d; best = m; } }
+      if (best) { j.act = 'lunge'; j.target = best; best.hold = 1.1; j.t = 1.4; w.events.push({ t: 'j', kind: 'splash', x: j.x, y: j.y }); }
     }
   }
 
@@ -569,6 +796,8 @@ const Fauna = (() => {
     for (const a of w.acuri) { a.t += dt; if (a.t >= Q.regen) { a.t = 0; if (a.fallen < Q.maxFallen) a.fallen++; } }      // as acuris deixam cair fruto devagar
     for (const h of w.herds) updateHerd(w, h, dt, ctx);
     for (const p of w.panthers) updatePanther(w, p, dt, ctx);
+    for (const h of w.cherds) updateCapyHerd(w, h, dt, ctx);
+    for (const j of w.jacares) updateJacare(w, j, dt, ctx);
     for (let i = w.carcasses.length - 1; i >= 0; i--) { const c = w.carcasses[i]; c.clk += dt; c.age += dt; if (c.age > P.carcass) w.carcasses.splice(i, 1); }      // a carcaça fica um tempo (a pantera come) e some
     for (const tr of w.trails) for (const a of tr.ants) {
       a.u += a.v * a.sp * dt;
@@ -577,6 +806,6 @@ const Fauna = (() => {
   }
   function drain(w) { const e = w.events; w.events = []; return e; }
 
-  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, queixadaFrame, pantherFrame, create, update, drain, antAt, aztecaAt };
+  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, CAPIVARA, CP, JACARE, JA, JA_POOLS, BREJO, queixadaFrame, pantherFrame, capyFrame, jacareFrame, create, update, drain, antAt, aztecaAt };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Fauna;      // testes em Node: require('../fauna.js')

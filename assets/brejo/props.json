@@ -1,0 +1,37 @@
+{
+  "image": "props.png",
+  "cell": [
+    118,
+    116
+  ],
+  "columns": 1,
+  "rows": [
+    "toca",
+    "aguape",
+    "ovo",
+    "ninho",
+    "taboa"
+  ],
+  "frames": 1,
+  "faces": {
+    "toca": "front",
+    "aguape": "front",
+    "ovo": "front",
+    "ninho": "front",
+    "taboa": "front"
+  },
+  "anchor": "pés (ou a linha d'água) na base da célula (PAD_B px acima da borda inferior) e centro do corpo no meio",
+  "padBottom": 2,
+  "footprintWidth": {
+    "toca": 111,
+    "aguape": 95,
+    "ovo": 42,
+    "ninho": 88,
+    "taboa": 106
+  },
+  "size": [
+    118,
+    580
+  ],
+  "note": "adereços do brejo: toca da capivara, aguapé, ovo e ninho do jacaré e taboas; ancorados na base-centro"
+}

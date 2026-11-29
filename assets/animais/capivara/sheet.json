@@ -1,0 +1,43 @@
+{
+  "image": "sheet.png",
+  "cell": [
+    122,
+    91
+  ],
+  "columns": 1,
+  "rows": [
+    "frente",
+    "costas",
+    "perfil",
+    "pastando",
+    "nadando_adulta",
+    "nadando_filhote",
+    "filhote"
+  ],
+  "frames": 1,
+  "faces": {
+    "frente": "front",
+    "costas": "back",
+    "perfil": "left",
+    "pastando": "left",
+    "nadando_adulta": "left",
+    "nadando_filhote": "left",
+    "filhote": "front"
+  },
+  "anchor": "pés (ou a linha d'água) na base da célula (PAD_B px acima da borda inferior) e centro do corpo no meio",
+  "padBottom": 2,
+  "footprintWidth": {
+    "frente": 90,
+    "costas": 69,
+    "perfil": 90,
+    "pastando": 103,
+    "nadando_adulta": 46,
+    "nadando_filhote": 42,
+    "filhote": 62
+  },
+  "size": [
+    122,
+    637
+  ],
+  "note": "uma POSE por linha (perfil e pastando olham para a ESQUERDA; frente e costas são 3/4; o jogo espelha). nadando_adulta e nadando_filhote = só a cabeça e o dorso (a água o jogo desenha). Pose estática: o jogo anima por código."
+}

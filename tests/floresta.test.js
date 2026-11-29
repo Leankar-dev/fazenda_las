@@ -28,7 +28,7 @@ test('a moldura externa do mapa inteiro é toda árvore; trilhas e clareiras nun
 });
 test('densidade da mata: ~60% dos tiles de mata têm árvore (nem deserto, nem parede maciça)', () => {
   let n = 0, t = 0; for (let y = F.MINY + 1; y < F.MAXY; y++) for (let x = 1; x < F.MW - 1; x++) if (F.kindAt(x, y) === 'mata') { n++; if (trees.has(key(x, y)) || acuris.has(key(x, y)) || embaubas.has(key(x, y))) t++; }
-  assert.ok(n > 1000 && t / n > .5 && t / n < .7, (t / n).toFixed(3) + ' de ' + n);
+  assert.ok(n > 800 && t / n > .5 && t / n < .7, (t / n).toFixed(3) + ' de ' + n);
 });
 test('clareiras e trilhas cabem na sua mata, e as duas matas têm as suas (onça e queixada em cada uma)', () => {
   for (const c of F.CLEARINGS) { const z = F.ZONES[c.zone]; assert.ok(c.x >= z.x && c.x + c.w <= z.x + z.w && c.y >= z.y && c.y + c.h <= z.y + z.h, c.id + ' cabe em ' + z.name); }
@@ -59,12 +59,24 @@ test('ÁGUA: um córrego e poças em cada mata, na mata (não na fazenda), sem �
   for (const z of ['norte', 'sul']) { assert.ok(F.WATER.some(r => r.zone === z && r.kind === 'corrego') && F.WATER.some(r => r.zone === z && r.kind === 'poca'), 'córrego e poça em ' + z); }
   for (const [x, y] of L.trees) assert.ok(!water.has(key(x, y)), 'árvore na água: ' + x + ',' + y);
   for (const [x, y] of [...L.acuris, ...L.embaubas]) assert.ok(!water.has(key(x, y)), 'acuri/embaúba na água: ' + x + ',' + y);
-  for (const c of F.CLEARINGS) for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) assert.ok(!water.has(key(x, y)), c.id + ' tem água dentro: ' + x + ',' + y);
+  for (const c of F.CLEARINGS.filter(c => c.habitat !== 'capivara')) for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) assert.ok(!water.has(key(x, y)), c.id + ' tem água dentro: ' + x + ',' + y);      // (a VÁRZEA é a clareira com a poça dentro)
   const ford = F.TRAILS.filter(t => F.WATER.some(r => r.kind === 'corrego' && t.x < r.x + r.w && t.x + t.w > r.x && t.y < r.y + r.h && t.y + t.h > r.y)); assert.ok(ford.some(t => t.id === 'tronco_norte') && ford.some(t => t.id === 'tronco_sul'), 'o córrego cruza o tronco da trilha em cada mata (vau)');
   assert.ok(!F.inWater(8, 2) && !F.inWater(30, 20) && F.waterAt(8, 2) === null, 'a fazenda não tem esta água (o lago dela é do game.js)');
   assert.ok(F.DEPENDENTES.agua.queixada && F.DEPENDENTES.agua.pantera && F.DEPENDENTES.queixada.pantera, 'a cadeia: água para todos e a pantera caça o queixada');
   // beira da água: perto de clareira (os bichos vêm beber ali): a poça do norte fica entre a clareira da onça e a dos queixadas
   const pn = F.WATER.find(r => r.id === 'poca_norte'), co = F.CLEARINGS.find(c => c.id === 'clareira_onca_norte'), cq = F.CLEARINGS.find(c => c.id === 'clareira_queixada_norte'); assert.ok(pn.x > co.x + co.w - 1 && pn.x + pn.w - 1 < cq.x, 'poça entre as duas clareiras');
+});
+test('VÁRZEAS: uma clareira de capim por mata, colada na trilha, com uma poça inteira dentro (onde as capivaras pastam e nadam) e nenhuma árvore especial dentro', () => {
+  const vz = F.CLEARINGS.filter(c => c.habitat === 'capivara'); assert.deepStrictEqual(vz.map(c => c.zone).sort(), ['norte', 'sul']);
+  for (const c of vz) {
+    const z = F.ZONES[c.zone]; assert.ok(c.x >= z.x && c.x + c.w <= z.x + z.w && c.y >= z.y && c.y + c.h <= z.y + z.h, c.id + ' cabe na mata');
+    const pool = F.WATER.filter(r => r.kind === 'poca' && r.x >= c.x && r.x + r.w <= c.x + c.w && r.y >= c.y && r.y + r.h <= c.y + c.h); assert.strictEqual(pool.length, 1, c.id + ' tem exatamente 1 poça dentro');
+    assert.ok(F.TRAILS.some(t => t.y <= c.y + c.h && t.y + t.h >= c.y - 1 && t.x < c.x + c.w && t.x + t.w > c.x), c.id + ' encosta numa trilha (alcançável a pé)');
+    for (const [x, y] of [...L.acuris, ...L.embaubas]) assert.ok(!inRect(c, x, y), c.id + ' tem árvore especial dentro: ' + x + ',' + y);
+    for (const [x, y] of L.trees) assert.ok(!inRect(c, x, y), c.id + ' tem árvore comum dentro: ' + x + ',' + y);
+    for (const cl of F.CLEARINGS.filter(o => o !== c)) assert.ok(c.x + c.w <= cl.x || cl.x + cl.w <= c.x || c.y + c.h <= cl.y || cl.y + cl.h <= c.y, c.id + ' não sobrepõe ' + cl.id);
+  }
+  assert.ok(F.DEPENDENTES.capivara.jacare && F.DEPENDENTES.agua.jacare && F.DEPENDENTES.queixada.jacare);
 });
 test('ACESSÍVEL a pé: da fazenda dá para chegar em TODA clareira (busca em largura, sem atravessar árvore nem acuri; a fazenda só é aberta nas trilhas)', () => {
   const free = (x, y) => {

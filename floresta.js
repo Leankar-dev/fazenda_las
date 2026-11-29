@@ -1,6 +1,6 @@
 'use strict';
 /* ============================================================
-   floresta.js  -  as DUAS MATAS da fazenda (norte e sul): layout, trilhas, clareiras, ÁGUA (córregos e poças), palmeiras ACURI e árvores EMBAÚBA
+   floresta.js  -  as DUAS MATAS da fazenda (norte e sul): layout, trilhas, clareiras (onça, queixada e VÁRZEA), ÁGUA (córregos e poças), palmeiras ACURI e árvores EMBAÚBA
    Este módulo é só DADOS e LÓGICA (sem DOM): o game.js planta as árvores, desenha o chão e o mapa, e os testes (tests/floresta.test.js) conferem o layout em Node.
 
    COMO O MUNDO CRESCEU (sem mexer em nada que já existia): a fazenda continua 64 × 49 (y 0..48, a casa em y 0..4). A mata NORTE fica ACIMA da casa (y -14..-1) e a mata SUL abaixo
@@ -9,6 +9,8 @@
 
      • TRAILS ...... trilhas de terra (2 tiles de largura) que ligam a fazenda às clareiras: duas saindo da fazenda para o norte (x 12–13 ao lado da casa e x 52–53) e duas para o sul
      • CLEARINGS ... clareiras SEM árvore, reservadas para os bichos da mata que virão (onça, queixada...): o campo `habitat` diz para quem cada uma é
+     • VÁRZEA ...... uma clareira de capim com uma poça dentro, em cada mata (`habitat: 'capivara'`): as capivaras pastam e nadam ali. É onde mora o jacaré-do-pantanal, que fica nas poças (nunca no lago
+                     da fazenda, que é do pescador): no norte, na poça entre a clareira da onça e a dos queixadas (o ponto de encontro de todo mundo); no sul, na poça da várzea.
      • WATER ....... um CÓRREGO raso com poças em cada mata, para os bichos beberem (sem água a mata não sustenta queixada nem pantera). É ATRAVESSÁVEL a pé (raso, com pedras): onde cruza o tronco
                      da trilha é o "vau". Nasce entre as duas clareiras do norte (a poça fica entre a clareira da onça e a dos queixadas: ponto de encontro de caça e presa) e, no sul, corre pela folga
                      entre as duas clareiras. Não nasce árvore na água.
@@ -38,6 +40,8 @@ const Floresta = (() => {
     { id: 'clareira_queixada_norte', zone: 'norte', habitat: 'queixada', x: 40, y: -13, w: 19, h: 5 },
     { id: 'clareira_onca_sul', zone: 'sul', habitat: 'onca', x: 28, y: 56, w: 15, h: 5 },
     { id: 'clareira_queixada_sul', zone: 'sul', habitat: 'queixada', x: 46, y: 56, w: 15, h: 5 },
+    { id: 'varzea_norte', zone: 'norte', habitat: 'capivara', x: 30, y: -6, w: 14, h: 5 },           // colada na trilha (y -8..-7); a poça de baixo (poca_norte_2) fica dentro
+    { id: 'varzea_sul', zone: 'sul', habitat: 'capivara', x: 36, y: 49, w: 17, h: 5 },              // colada no tronco do sul (y 54..55); a poça (poca_sul) fica dentro
   ];
   /* A água: segmentos retangulares (córrego = 2 tiles de largura; poça = lagoinha rasa). `kind` só muda o desenho e o nome. Raso e atravessável: o jogador atravessa (com respingos) e os bichos vadeiam. */
   const WATER = [
@@ -53,14 +57,14 @@ const Floresta = (() => {
   };
   /* acuris: [x, y, variação 0|1]. Ao redor das clareiras do queixada (onde ele vai comer) e algumas no meio da mata, perto das trilhas. */
   const ACURI_POS = [
-    [42, -12, 0], [45, -10, 1], [48, -13, 0], [51, -11, 1], [54, -9, 0], [56, -13, 1], [58, -10, 0], [44, -9, 0], [26, -4, 1], [40, -4, 0], [47, -5, 1],      // norte
-    [48, 57, 0], [51, 60, 1], [54, 57, 0], [57, 60, 1], [59, 57, 0], [47, 60, 0], [33, 50, 1], [50, 51, 0], [38, 58, 1],                                     // sul
+    [42, -12, 0], [45, -10, 1], [48, -13, 0], [51, -11, 1], [54, -9, 0], [56, -13, 1], [58, -10, 0], [44, -9, 0], [26, -4, 1], [45, -3, 0], [47, -5, 1],      // norte
+    [48, 57, 0], [51, 60, 1], [54, 57, 0], [57, 60, 1], [59, 57, 0], [47, 60, 0], [33, 50, 1], [55, 51, 0], [38, 58, 1],                                     // sul
   ];
 
   /* embaúbas: [x, y, variação 0|1]. Beira de trilha e de clareira (pioneira: precisa de luz), nunca dentro delas; entre as clareiras e nas pontas, onde o jogador passa e os bichos vão procurar o fruto. */
   const EMBAUBA_POS = [
-    [16, -11, 0], [33, -11, 1], [39, -9, 0], [35, -9, 1], [60, -11, 0], [22, -6, 1], [30, -6, 0], [44, -6, 1], [16, -6, 0], [58, -5, 1],                    // norte
-    [30, 53, 0], [36, 52, 1], [42, 53, 0], [50, 52, 1], [27, 58, 1], [43, 59, 1], [43, 57, 0], [61, 58, 1], [22, 53, 0], [40, 52, 1],                      // sul
+    [16, -11, 0], [33, -11, 1], [39, -9, 0], [35, -9, 1], [60, -11, 0], [22, -6, 1], [29, -6, 0], [44, -6, 1], [16, -6, 0], [58, -5, 1],                    // norte
+    [30, 53, 0], [34, 51, 1], [53, 53, 0], [54, 50, 1], [27, 58, 1], [43, 59, 1], [43, 57, 0], [61, 58, 1], [22, 53, 0], [35, 49, 1],                      // sul
   ];
   /* A despensa de cada árvore da mata (o que os bichos que virão podem comer) e quem depende dela. `fruits` = cachos de fruto, `leaves` = folhas novas; o jogo copia isso para cada árvore. */
   const ARVORES = {
@@ -69,8 +73,10 @@ const Floresta = (() => {
   };
   const DEPENDENTES = {
     acuri: { queixada: 'fruto', arara_azul: 'fruto (o coco da acuri é o prato dela)' },
-    queixada: { pantera: 'presa (a onça-preta caça o bando nas clareiras, de madrugada e ao entardecer)' },
-    agua: { queixada: 'beber', pantera: 'beber', martim_pescador: 'pescar', aves: 'beber e se banhar' },
+    capivara: { jacare: 'presa (os filhotes, na beira da água)', pantera: 'presa (futuro)' },
+    queixada: { jacare: 'presa (os filhotes que bebem na poça dele)', pantera: 'presa (a onça-preta caça o bando nas clareiras, de madrugada e ao entardecer)' },
+    agua: { queixada: 'beber', capivara: 'beber, nadar e dormir (a salvo da pantera)', jacare: 'mora (as poças; nunca o lago da fazenda)', pantera: 'beber', martim_pescador: 'pescar', aves: 'beber e se banhar' },
+    capim: { capivara: 'pasto (a várzea)' },
     embauba: { tucano: 'fruto', sanhaco: 'fruto', preguica: 'folha (futuro)', formiga_azteca: 'mora no tronco oco e defende a árvore' },
   };
 
