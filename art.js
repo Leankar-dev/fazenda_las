@@ -617,6 +617,12 @@ const Art = (() => {
     const e = EMB[v], base = EMB_H - 10, y = base - 26 - (base - 26 - (e.top + 22)) * f, k = (base - y) / (base - e.top), x = EMB_CX + e.lean * k;
     return { x: x - EMB_W / 2, y: y - EMB_H, w: 10 - 3 * f };
   }
+  /* O ponto do tronco a `h` px ACIMA DO CHÃO (a preguiça sobe e pendura no galho), em coordenadas do sprite relativas à base (como `embaubaTrunk`): x acompanha a inclinação da árvore, y = -10 - h
+     (o pé da árvore fica 10 px acima da borda de baixo da imagem). O galho da preguiça fica a SL.branchH (fauna.js) = 96 px (v 0) ou 74 px (v 1): o topo da copa (EMB.top) + 48. */
+  function embaubaAt(v, h) {
+    const e = EMB[v], base = EMB_H - 10, k = Math.max(0, h) / (base - e.top);
+    return { x: EMB_CX + e.lean * k - EMB_W / 2, y: -10 - h };
+  }
   function lobedLeaf(g, x, y, R, rot, squash, silver, r) {
     const N = 9; g.save(); g.translate(x, y); g.rotate(rot); g.scale(1, squash);
     const pts = []; for (let i = 0; i < N * 2; i++) { const a = i * Math.PI / N, rr = i % 2 ? R * .6 : R * (.92 + r() * .12); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
@@ -810,7 +816,7 @@ const Art = (() => {
   }
 
   const out = {
-    TAU, mk, ball, leaf, shadow, mulberry32, crops, drawCan, drawChicken, drawEgg, icon, drawBird, drawBeetle, drawAnt, embaubaTrunk, BIRD_LOOK,
+    TAU, mk, ball, leaf, shadow, mulberry32, crops, drawCan, drawChicken, drawEgg, icon, drawBird, drawBeetle, drawAnt, embaubaTrunk, embaubaAt, BIRD_LOOK,
     CW, CH, FRUIT_SP,
     stall: null, sign: null, bin: null, well: null, coop: null, trees: [], rocks: [], stump: null, bushes: [], acuri: [], embauba: [], birds: null, nests: [],
     init() {

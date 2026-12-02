@@ -1192,6 +1192,51 @@
       ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
     },
   };
+  /* AS PREGUIÇAS (fauna.js: PREGUICA/SL; assets/animais/preguica/sheet.png): o sheet carregou e foi recortado (27 linhas, cada uma com os seus quadros); 2 preguiças por mata, penduradas na embaúba;
+     dormem encolhidas de noite; descem o tronco de manhã e passeiam; acenam e fogem do jogador; a queda do gancho da Harpia (killSloth). A lógica fina está em tests/fauna.test.js: aqui é o jogo de verdade. */
+  S_['preguica'] = {
+    seed() { T.reset(); },
+    async run() {
+      await bootReady(); const G = await startNew(0), S = G.S, FA = G.fauna, Z = G.Fauna.PREGUICA, SL = G.Fauna.SL, SI = G.SLIMGS;
+      const opacos = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n; };
+      const vazio = Z.rows.filter(r => !(SI.frames && SI.frames[r] && SI.frames[r].length === Z.frames[r] && SI.frames[r].every(c => c.width === Z.cell[0] && c.height === Z.cell[1] && opacos(c) > 600)));
+      ok('preguiças: o sheet carregou e foi recortado em ' + Z.rows.length + ' linhas (de 2 a 6 quadros de ' + Z.cell.join(' × ') + '), todos com o bicho desenhado', vazio.length === 0 && SI.sheet.width === Z.cell[0] * Z.cols && SI.sheet.height === Z.cell[1] * Z.rows.length, vazio.join(','));
+      G.Fauna.P.hideFrom = 0; G.Fauna.P.hideTo = 1e9;                                       // (as panteras ficam na toca: só estas verificações)
+      ok('4 preguiças, 2 por mata, cada uma na SUA embaúba (sólida, em pé), penduradas no galho', FA.sloths.length === 4 && FA.sloths.filter(s => s.zone === 'norte').length === 2 && FA.sloths.every(s => s.act === 'hang' && s.inTree && G.trees.some(t => t.embauba && t.x === s.home.x && t.y === s.home.y) && G.blocked(s.home.x, s.home.y) && !G.blocked(Math.floor(s.home.base.x / 64), Math.floor(s.home.base.y / 64))), FA.sloths.map(s => s.act).join());
+      const look = s => { const cv = $('game'), z = G.getZoom(), t = s.home; G.P.x = t.x * 64 + 32; G.P.y = (t.y + 1) * 64 + 170; G.cam.x = G.P.x - cv.clientWidth / 2 / z; G.cam.y = G.P.y - cv.clientHeight / 2 / z - 70; };
+      const far = () => { G.P.x = 2 * 64; G.P.y = 30 * 64; };
+      S.rain = false; S.min = 8 * 60; far(); tick(G, 20); for (const s of FA.sloths) look(s), steps(G, 3);
+      ok('desenhou as 4 preguiças penduradas (de frente e de costas) sem erro JS', !window.__errs.length && FA.sloths.every(s => s.act === 'hang'), window.__errs.join('|'));
+      S.min = 22 * 60; tick(G, 30); const sleep = FA.sloths.every(s => s.act === 'curl'); for (const s of FA.sloths) look(s), steps(G, 3);
+      ok('à noite dormem encolhidas em bolinha no galho (e desenhou sem erro)', sleep && !window.__errs.length, FA.sloths.map(s => s.act).join());
+      S.min = 13 * 60; tick(G, 30); const sesta = FA.sloths.every(s => s.act === 'curl'); S.min = 10 * 60; S.rain = true; tick(G, 10); const chuva = FA.sloths.every(s => s.act === 'curl'); S.rain = false; tick(G, 30);
+      ok('na sesta (13h) e na chuva também dormem; passada a chuva acordam', sesta && chuva && FA.sloths.every(s => s.act === 'hang' || s.act === 'descend'), FA.sloths.map(s => s.act).join());
+      for (const s of FA.sloths) { s.cd = 0; s.t = 0; s.pose = 'up'; }
+      const per = FA.sloths.map(() => ({ acts: new Set(), moved: 0 })), done = q => ['hang', 'descend', 'walk', 'sit', 'climb'].every(a => q.acts.has(a)) && q.moved > 25; let drawn = 0;
+      for (let i = 0; i < 4000 && !per.some(done); i++) {
+        tick(G, 1, .1);
+        FA.sloths.forEach((s, j) => {
+          per[j].acts.add(s.act); if (!s.inTree) per[j].moved = Math.max(per[j].moved, Math.hypot(s.x - s.home.base.x, s.y - s.home.base.y));
+          if ((!s.inTree && !(i % 40)) || (s.act === 'descend' && s.u < .8 && !(i % 20))) { look(s); steps(G, 2); drawn++; far(); }       // (desenha de perto; depois o jogador volta para longe)
+        });
+      }
+      const rel = per.map(q => [...q.acts].join('/') + ':' + q.moved.toFixed(0)).join(' | ');
+      ok('de manhã uma preguiça desce o tronco, passeia (a > 25 px da árvore, nunca em tronco), senta e volta a subir', per.some(done) && FA.sloths.every(s => s.inTree || !G.blocked(Math.floor(s.x / 64), Math.floor(s.y / 64))), rel);
+      ok('desenhou preguiças andando, sentadas e subindo o tronco (' + drawn + ' quadros) sem erro JS', drawn > 3 && !window.__errs.length, window.__errs.join('|'));
+      // o jogador chega perto de uma preguiça no chão: acena a ~180 px e foge para o tronco a < 105 px
+      const s = FA.sloths[0]; s.act = 'sit'; s.t = 60; s.inTree = false; s.u = 0; s.h = 0; s.x = s.home.base.x; s.y = s.home.base.y; s.homing = false; s.fleeing = false; s.waveCd = 0; s.dir = 'down';
+      G.P.x = s.x + 180; G.P.y = s.y; tick(G, 1, .1); const acenou = s.act === 'wave'; steps(G, 3);
+      G.P.x = s.x + 60; G.P.y = s.y + 20; tick(G, 1, .1); const fugiu = s.homing && s.fleeing; steps(G, 3);
+      ok('a ~180 px a preguiça no chão acena; a < 105 px foge para o tronco', acenou && fugiu, s.act);
+      // o gancho da Harpia: killSloth derruba, a carcaça fica deitada, some e outra nasce na mesma embaúba
+      far(); const k = FA.sloths[1], home = k.home; k.act = 'hang'; k.inTree = true; k.u = 1; k.h = SL.branchH[home.v]; G.Fauna.killSloth(FA, k); tick(G, 20, .1); look(k); steps(G, 3);
+      ok('killSloth: a preguiça cai do galho e fica deitada no chão (die_*), desenhada sem erro', k.act === 'dead' && k.h === 0 && !k.inTree && /^die_/.test(G.Fauna.slothFrame(k).row) && !window.__errs.length, k.act + '/' + k.h);
+      far(); tick(G, Math.ceil((SL.carcass + SL.respawn + 10) * 10), .1); ok('a carcaça some e, passado o tempo, nasce outra na MESMA embaúba (pendurada)', FA.sloths.length === 4 && !FA.sloths.includes(k) && FA.sloths.some(q => q.home === home && q.inTree), FA.sloths.length);
+      ok('o save não ganhou nada das preguiças (ambiente)', !JSON.stringify(S).includes('preguica') && !JSON.stringify(S).includes('sloth') && !('sloths' in S), '');
+      ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
+
   /* A mata no SAVE: árvore derrubada na mata (y negativo e do sul) continua derrubada; felled inválido (fora do mapa) cai; o jogador salvo DENTRO da mata volta lá (não é jogado para a casa). */
   S_['floresta-save'] = {
     seed() {

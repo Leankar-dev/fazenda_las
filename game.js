@@ -69,6 +69,7 @@
   const CAPIMGS = {}, JACIMGS = {}, BRIMGS = {};      // poses estáticas (1 coluna, 1 pose por linha): capivara, jacaré e os adereços do brejo; X.frames[linha] = canvas
   const PAIMGS = {};                      // sprite sheet das panteras (assets/animais/pantera/sheet.png): PAIMGS.frames[linha][quadro] e PAIMGS.eyes[linha][quadro] (onde estão os olhos amarelos, para brilhar à noite)
   const QIMGS = {};                       // sprite sheet dos queixadas (assets/animais/queixada/sheet.png) recortado em QIMGS.frames[linha][quadro]
+  const SLIMGS = {};                      // sprite sheet das preguiças (assets/animais/preguica/sheet.png) recortado em SLIMGS.frames[linha][quadro] (cada linha tem os seus quadros: Fauna.PREGUICA.frames)
   const PIMGS = {};                       // sprites de pesca (assets/pesca/*.png): peixes, equipamentos, boia, doca, estaca, margem
   // recorta a sheet dos queixadas em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: QUEIXADA). Sheet que não carregou = quadros vazios (nunca lança).
   function sliceQueixada() {
@@ -77,6 +78,14 @@
     rows.forEach((n, r) => {
       QIMGS.frames[n] = [];
       for (let f = 0; f < Z.cols; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); QIMGS.frames[n].push(c); }
+    });
+  }
+  // recorta a sheet das preguiças em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: PREGUICA), só os quadros que a linha tem. Sheet que não carregou = quadros vazios (nunca lança).
+  function sliceSloth() {
+    const Z = Fauna.PREGUICA, sh = SLIMGS.sheet, [cw, ch] = Z.cell, ok = !!sh && sh.width >= cw * Z.cols && sh.height >= ch * Z.rows.length; SLIMGS.frames = {};
+    Z.rows.forEach((n, r) => {
+      SLIMGS.frames[n] = [];
+      for (let f = 0; f < Z.frames[n]; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); SLIMGS.frames[n].push(c); }
     });
   }
   // recorta uma folha de POSES (1 coluna, 1 pose por linha: capivara, jacaré, adereços do brejo) em canvas; folha que não carregou = quadros vazios (nunca lança)
@@ -779,6 +788,11 @@
         if (kind === 'squeak') { tone(1500, .07, 'sine', .07 * q, 500); tone(1900, .06, 'sine', .06 * q, 300, .1); }
         else if (kind === 'call') { tone(900, .14, 'sine', .06 * q, 500); tone(1200, .1, 'sine', .05 * q, 200, .16); }
         else noise(.2, .05 * q, 1200, 'lowpass', 0, 1800);
+      },
+      preguica(kind, v = 1) {      // o "ai-ai" agudo e curtinho da preguiça (aceno, susto, filhote nascendo) e o baque de quem cai
+        const q = Math.max(.2, v);
+        if (kind === 'thud' || kind === 'fall') { tone(90, .12, 'sine', .1 * q, -40); noise(.1, .06 * q, 400, 'lowpass', 0, 300); }
+        else { tone(1750, .11, 'sine', .055 * q, -650); tone(1500, .14, 'sine', .05 * q, -500, .15); }
       },
       wade() { noise(.1, .04, 1500, 'bandpass', 0, 900); },
       flutter(v = 1) { noise(.2, .07 * Math.max(.2, v), 2400, 'highpass', 0, 1600); },
@@ -2368,6 +2382,12 @@
       if (Snd.muted || d > 12 || time - faunaSndP < .6) return;
       faunaSndP = time; if (ev.t === 'j') Snd.jacare(ev.kind, clamp(1 - d / 12, .2, 1)); else Snd.capivara(ev.kind, clamp(1 - d / 12, .2, 1)); return;
     }
+    if (ev.t === 's') {                                  // preguiça: folhinha que cai quando mastiga (visual), "ai-ai" do aceno e o baque da queda (som, só perto)
+      if (ev.kind === 'munch' && running) burst(ev.x, ev.y - ev.h, 2, ['#6fbf3a', '#3f9a3c', '#9bd45a'], { min: 4, max: 14, up: -6, r0: 1.4, r1: 2.4, life: 1.1, g: 40 });
+      if (ev.kind === 'thud' && running) burst(ev.x, ev.y, 8, ['#b8a07a', '#9a8460', '#6fbf3a'], { min: 10, max: 40, up: 30, r0: 1.4, r1: 3, life: .7, g: 80 });
+      const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (ev.kind === 'munch' || Snd.muted || !running || d > 9 || time - faunaSndP < .6) return;
+      faunaSndP = time; Snd.preguica(ev.kind, clamp(1 - d / 9, .2, 1)); return;
+    }
     if (ev.t === 'q' && ev.kind === 'eat' && running) burst(ev.x, ev.y - 10, 4, ['#d8933a', '#f0b04a', '#7a4418'], { min: 15, max: 50, up: 45, r0: 1.2, r1: 2.4, life: .8 });      // migalhas do fruto da acuri (o visual não depende do som)
     if (Snd.muted || !running || time - faunaSndT < .5) return;
     const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (d > 10) return;
@@ -2380,6 +2400,7 @@
     const vw = W / zoom, vh = H / zoom, seen = m => m.x > cam.x - 40 && m.x < cam.x + vw + 40 && m.y > cam.y - 40 && m.y < cam.y + vh + 80;
     zzT -= dt; let z = false; if (zzT <= 0) { zzT = rnd(1.6, 3); z = true; }
     for (const m of [...fauna.capivaras, ...fauna.jacares]) if ((m.act === 'walk' || m.act === 'run' || m.act === 'lunge') && seen(m) && Floresta.inWater(Math.floor(m.x / TS), Math.floor(m.y / TS)) && Math.random() < dt * 5) ring(m.x, m.y + 1, 'rgba(225,245,255,.8)', 3, 16, .6);      // marolas de quem anda dentro d'água
+    for (const s of fauna.sloths) if ((s.act === 'sleep' || s.act === 'curl') && z && seen(s) && Math.random() < .5) floatText(s.x + (s.act === 'curl' ? s.bx * 14 : s.side === 'left' ? -14 : 14), s.y - s.h - (s.act === 'curl' ? 24 : 20), 'z', '#cfe3ff');
     for (const m of fauna.queixadas) {
       if (!seen(m)) continue;
       if (m.act === 'run' && Math.random() < dt * 9) burst(m.x - Math.cos(m.ang) * 14, m.y - 2, 1, ['#b8a07a', '#9a8460', '#cdb98f'], { min: 8, max: 26, up: 22, r0: 1.6, r1: 3.4, life: .8, g: 60 });
@@ -2411,6 +2432,7 @@
     for (const m of fauna.queixadas) if (seen(m.x, m.y - 40, 70)) list.push({ y: m.y, d: () => drawQueixada(m) });
     for (const c of fauna.carcasses) if (seen(c.x, c.y - 40, 70)) list.push({ y: c.y, d: () => drawQueixada(c, Math.min(1, (Fauna.P.carcass - c.age) / 8)) });
     for (const p of fauna.panthers) if (p.al > 0 && seen(p.x, p.y - 60, 130)) list.push({ y: p.y, d: () => drawPantera(p) });
+    for (const s of fauna.sloths) if (!s.inTree && seen(s.x, s.y - s.h - 30, 70)) list.push({ y: s.y, d: () => drawPreguica(s) });      // (as penduradas e as subindo o tronco são desenhadas junto da embaúba: drawPreguicaTree)
     for (const d of fauna.decor) if (seen(d.x, d.y - 40, 90)) list.push({ y: d.y, d: () => drawBrejo(d) });
     for (const m of fauna.capivaras) if (seen(m.x, m.y - 30, 70)) list.push({ y: m.y, d: () => drawCapivara(m) });
     for (const j of fauna.jacares) if (seen(j.x, j.y - 30, 110)) list.push({ y: j.y, d: () => drawJacare(j) });
@@ -2467,6 +2489,32 @@
       g.rotate(side * k * .08); g.translate(0, k * 1.6); if (!side) g.scale(1, 1 - k * .035);
     } else if (m.act === 'sleep') g.scale(1, 1 + Math.sin(m.clk * 1.5) * .014);      // respira
     g.drawImage(img, -w / 2, -h + 3 * sc, w, h); g.restore();
+  }
+  function drawPreguica(s) {                          // uma preguiça no chão (ou caindo do galho): o quadro vem do fauna.js (ação + direção); aqui só se escala, ancora nos pés e dá vida (balanço, respirar, mastigar)
+    const Z = Fauna.PREGUICA, f = Fauna.slothFrame(s), img = SLIMGS.frames && SLIMGS.frames[f.row] && SLIMGS.frames[f.row][f.frame]; if (!img) return;
+    const sc = Z.h / Z.ref, w = Z.cell[0] * sc, h = Z.cell[1] * sc, moving = s.act === 'walk' || s.act === 'run', dead = s.act === 'dead';
+    Art.shadow(g, s.x, s.y - 1, Z.foot[f.row] * sc * .5, 5, .3 * (1 - clamp(s.h / 140, 0, .75)));
+    g.save(); g.translate(s.x, s.y - s.h - (moving ? Math.abs(Math.sin(s.clk * Z.fps[s.act] * Math.PI)) * 1.2 : 0));
+    if (s.act === 'sleep') g.scale(1, 1 + Math.sin(s.clk * 1.2) * .016);                       // respira
+    else if (dead && s.h > 0) g.rotate(s.clk * 5 * (s.side === 'left' ? -1 : 1));              // despenca rodando
+    g.drawImage(img, -w / 2, -h + Z.padBottom * sc, w, h); g.restore();
+  }
+  function drawPreguicaTree(t) {                       // as preguiças DESTA embaúba (já dentro do balanço da árvore, origem = base da imagem): penduradas no galho, encolhidas em bolinha, ou subindo/descendo o tronco de costas
+    if (!fauna) return;
+    const Z = Fauna.PREGUICA, SLc = Fauna.SL, H = SLc.branchH[t.v], sc = Z.h / Z.ref, w = Z.cell[0] * sc, h = Z.cell[1] * sc;
+    for (const s of fauna.sloths) {
+      if (!s.inTree || s.home.x !== t.x || s.home.y !== t.y) continue;
+      const f = Fauna.slothFrame(s), img = SLIMGS.frames && SLIMGS.frames[f.row] && SLIMGS.frames[f.row][f.frame]; if (!img) continue;
+      if (Z.branchRows.includes(f.row)) {              // o topo do galho na altura do galho, um pouco para o lado do tronco; o jogo balança o corpo de leve (e mastiga)
+        const p = Art.embaubaAt(t.v, H), x = p.x + s.bx * SLc.side, breath = f.row === 'curl_down' ? Math.sin(s.clk * 1.1 + s.id) * .018 : 0, munch = f.row === 'hang_down' && !s.looking ? Math.max(0, Math.sin(s.clk * 5 + s.id)) : 0;
+        g.save(); g.translate(x, p.y - Z.padTop * sc); g.rotate(Math.sin(time * .8 + s.id) * .02);
+        g.translate(0, munch * .9); g.scale(1, 1 + breath);
+        g.drawImage(img, -w / 2, 0, w, h); g.restore();
+      } else {                                          // no tronco: os pés sobem de 0 até (galho - a altura do corpo), para a cabeça chegar ao galho quando ela se pendura
+        const fh = s.u * Math.max(0, H - Z.h), p = Art.embaubaAt(t.v, fh);
+        g.drawImage(img, p.x - w / 2, p.y - h + Z.padBottom * sc, w, h);
+      }
+    }
   }
   function drawFlyers(vx0, vy0, vx1, vy1) {             // pássaros da mata em voo: por cima de tudo (passam sobre as copas)
     if (!fauna) return;
@@ -2707,7 +2755,7 @@
     drawFaunaSorted(list, cam.x, cam.y, cam.x + vw, cam.y + vh);
     for (const t of trees) {
       if (t.x < x0 - 1 || t.x > x1 + 1 || t.y < y0 - (t.acuri || t.embauba ? 4 : 2) || t.y > y1 + 3) continue;
-      list.push({ y: (t.y + 1) * TS - 8, d: () => { const im = t.embauba ? Art.embauba[t.v] : t.acuri ? Art.acuri[t.v] : Art.trees[t.v]; g.save(); g.translate(t.x * TS + 32 + (t.shake > 0 ? Math.sin(t.shake * 80) * 3 : 0), (t.y + 1) * TS + 4); g.rotate(Math.sin(time * .9 + t.x * .7 + t.y * .3) * (t.embauba ? .014 : t.acuri ? .016 : .011) * windAmt()); g.drawImage(im, -im.width / 2, -im.height); if (t.embauba) drawAztecas(t); g.restore(); } });
+      list.push({ y: (t.y + 1) * TS - 8, d: () => { const im = t.embauba ? Art.embauba[t.v] : t.acuri ? Art.acuri[t.v] : Art.trees[t.v]; g.save(); g.translate(t.x * TS + 32 + (t.shake > 0 ? Math.sin(t.shake * 80) * 3 : 0), (t.y + 1) * TS + 4); g.rotate(Math.sin(time * .9 + t.x * .7 + t.y * .3) * (t.embauba ? .014 : t.acuri ? .016 : .011) * windAmt()); g.drawImage(im, -im.width / 2, -im.height); if (t.embauba) { drawAztecas(t); drawPreguicaTree(t); } g.restore(); } });
     }
     for (const o of obs) {
       if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1 + 1) continue;
@@ -2971,7 +3019,7 @@
       SaveManager.session.startNew(prev); save();
     }
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, SLIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {
@@ -3011,6 +3059,7 @@
       }
       jobs.push(...Animals.load(load));
       jobs.push(load('assets/animais/queixada/sheet.png', QIMGS, 'sheet').then(sliceQueixada));
+      jobs.push(load('assets/animais/preguica/sheet.png', SLIMGS, 'sheet').then(sliceSloth));
       jobs.push(load('assets/animais/pantera/sheet.png', PAIMGS, 'sheet').then(slicePantera));
       jobs.push(load('assets/animais/capivara/sheet.png', CAPIMGS, 'sheet').then(() => slicePoses(CAPIMGS, Fauna.CAPIVARA)));
       jobs.push(load('assets/animais/jacare/sheet.png', JACIMGS, 'sheet').then(() => slicePoses(JACIMGS, Fauna.JACARE)));

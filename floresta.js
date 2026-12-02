@@ -17,8 +17,8 @@
      • ACURI ....... a palmeira acuri (Attalea phalerata): o FRUTO dela alimenta os bichos da mata (o queixada vai comê-lo). Fica ao redor das clareiras de queixada e espalhada pela mata.
                      É solida, não se derruba (o machado só avisa) e cada uma carrega `fruits` (cachos) para a futura IA dos bichos consumirem.
      • EMBAÚBA ..... a árvore pioneira (Cecropia pachystachya): nasce na BEIRA das clareiras e das trilhas, onde bate sol. É a base de uma teia: o fruto (cachos em "dedos") e a folha alimentam
-                     tucano, sanhaço e (no futuro) a preguiça, e o tronco oco abriga a formiga AZTECA, que a defende. Também é sólida, não se derruba e carrega `fruits` e `leaves`.
-     • ECOSSISTEMA . a tabela de quem depende de quem (`ARVORES` + `DEPENDENTES`): é por ela que os bichos que virão (preguiça, queixada, onça...) vão achar comida. A fauna que já vive aqui
+                     tucano, sanhaço e a preguiça (2 por mata, no galho), e o tronco oco abriga a formiga AZTECA, que a defende. Também é sólida, não se derruba e carrega `fruits` e `leaves`.
+     • ECOSSISTEMA . a tabela de quem depende de quem (`ARVORES` + `DEPENDENTES`): é por ela que os bichos que virão (preguiça, queixada, onça, a harpia que virá...) vão achar comida. A fauna que já vive aqui
                      (pássaros, besouros, formigas) está em fauna.js.
      • layout() .... as árvores (determinístico: mesma mata em todo jogo), as acuris, as embaúbas e as células da fazenda que as trilhas atravessam (o jogo limpa as árvores velhas delas)
    ============================================================ */
@@ -77,7 +77,8 @@ const Floresta = (() => {
     queixada: { jacare: 'presa (os filhotes que bebem na poça dele)', pantera: 'presa (a onça-preta caça o bando nas clareiras, de madrugada e ao entardecer)' },
     agua: { queixada: 'beber', capivara: 'beber, nadar e dormir (a salvo da pantera)', jacare: 'mora (as poças; nunca o lago da fazenda)', pantera: 'beber', martim_pescador: 'pescar', aves: 'beber e se banhar' },
     capim: { capivara: 'pasto (a várzea)' },
-    embauba: { tucano: 'fruto', sanhaco: 'fruto', preguica: 'folha (futuro)', formiga_azteca: 'mora no tronco oco e defende a árvore' },
+    embauba: { tucano: 'fruto', sanhaco: 'fruto', preguica: 'folha (mora no galho: 2 por mata)', formiga_azteca: 'mora no tronco oco e defende a árvore' },
+    preguica: { harpia: 'presa (futuro: a harpia a leva do galho; Fauna.killSloth)' },
   };
 
   const inWild = (x, y) => y < 0 || y >= BASE_H;                                   // mata: fora do terreno arável da fazenda

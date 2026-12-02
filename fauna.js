@@ -26,6 +26,11 @@
      • QUEIXADAS ... um BANDO de 6 (4 adultos e 2 filhotes) em cada clareira dos queixadas (floresta.js: habitat 'queixada'). Calmos: andam juntos, fuçam e COMEM o fruto caído das acuris (cada acuri
                      tem `fallen`, que se repõe devagar: é a dependência do ecossistema, Floresta.DEPENDENTES.acuri.queixada); com o jogador a < 300 px ficam em ALERTA (encaram e estalam os dentes: a
                      sentinela usa o quadro de "ataque"); a < 165 px o bando todo FOGE (corre) para o canto mais longe da clareira; de noite DORMEM deitados. O sprite é assets/animais/queixada/sheet.png.
+     • PREGUIÇAS ... a preguiça-comum (Bradypus variegatus): 2 por mata, cada uma com a SUA embaúba (a folha dela é o prato; floresta.js: DEPENDENTES.embauba.preguica). Passa o dia PENDURADA num galho
+                     (de frente, mastigando; de vez em quando de costas) e dorme ENCOLHIDA em bolinha de noite, na chuva e na sesta (12h30–14h30). Em duas janelas do dia (9h30–12h e 15h–17h30) desce o tronco
+                     DE COSTAS, passeia devagar (7 px/s) por perto da árvore, senta, às vezes cochila e volta a subir. Se o jogador chega a 230 px acena (uma vez a cada 50 s); a < 105 px (ou com pantera/jacaré
+                     atacando por perto) corre para o tronco e sobe. Se o jogador chega perto do galho, ela o encara. Quando a HARPIA vier: `killSloth(w, s)` derruba a preguiça do galho (cai, fica deitada
+                     `SL.carcass` s para a harpia comer) e, passado `SL.respawn` s, uma nova nasce na mesma embaúba, longe de quem olha. O sprite é assets/animais/preguica/sheet.png.
    ============================================================ */
 const Fauna = (() => {
   const TS = 64;
@@ -62,6 +67,40 @@ const Fauna = (() => {
     foot: { idle_right: 52, idle_left: 54, idle_down: 42, idle_up: 40, walk_right: 54, walk_left: 55, walk_down: 43, walk_up: 41, run_right: 56, run_left: 56, run_down: 42, run_up: 40, attack_right: 56, attack_left: 56, attack_down: 41, attack_up: 40, die_right: 56, die_left: 61, die_down: 44, die_up: 40 },
     fps: { idle: 2.2, walk: 6, run: 11, attack: 7, die: 4 }, lying: 3,         // `lying` = o quadro do 'die' com o bicho deitado (usado para dormir)
   };
+  /* O sprite sheet das PREGUIÇAS (assets/animais/preguica/sheet.png + sheet.json, gerados por tools/make-sloth-sprites.py): 6 colunas (quadros) x 27 linhas '<ação>_<direção>'; cada linha tem de 2 a 6 quadros
+     (`frames`). A fonte só tem a preguiça virada para a direita: a esquerda é o espelho, já assado. Linhas de GALHO (`branchRows`: hang_down, hang_up, curl_down) têm o galho no topo da célula (o jogo prende o
+     galho na embaúba); as outras têm os PÉS na base. As constantes são IGUAIS às do sheet.json (tests/fauna.test.js confere). `h` = altura da preguiça de pé na tela (px; `ref` é a dela no sheet). */
+  const PREGUICA = {
+    cell: [98, 87], cols: 6, ref: 69, h: 46, padTop: 2, padBottom: 2,
+    rows: ['idle_right', 'idle_left', 'idle_down', 'idle_up', 'walk_right', 'walk_left', 'walk_down', 'walk_up', 'run_right', 'run_left', 'run_down', 'run_up', 'hang_down', 'hang_up', 'curl_down', 'sit_right', 'sit_left', 'sit_down', 'sleep_right', 'sleep_left', 'sleep_down', 'sleep_up', 'wave_right', 'wave_left', 'wave_down', 'die_right', 'die_left'],
+    frames: { idle_right: 6, idle_left: 6, idle_down: 3, idle_up: 4, walk_right: 6, walk_left: 6, walk_down: 3, walk_up: 4, run_right: 6, run_left: 6, run_down: 3, run_up: 4, hang_down: 6, hang_up: 4, curl_down: 3, sit_right: 3, sit_left: 3, sit_down: 3, sleep_right: 2, sleep_left: 2, sleep_down: 3, sleep_up: 2, wave_right: 3, wave_left: 3, wave_down: 2, die_right: 4, die_left: 4 },
+    foot: { idle_right: 50, idle_left: 50, idle_down: 46, idle_up: 41, walk_right: 54, walk_left: 54, walk_down: 39, walk_up: 40, run_right: 53, run_left: 53, run_down: 43, run_up: 38, hang_down: 58, hang_up: 44, curl_down: 44, sit_right: 47, sit_left: 47, sit_down: 53, sleep_right: 69, sleep_left: 69, sleep_down: 54, sleep_up: 60, wave_right: 54, wave_left: 54, wave_down: 59, die_right: 56, die_left: 56 },
+    branchRows: ['hang_down', 'hang_up', 'curl_down'],
+    fps: { idle: 1.2, walk: 2.2, run: 4.5, hang: 1.3, climb: 2.2, sit: 1.4, wave: 2.8, die: 3 }, lying: 3,         // `lying` = o quadro do 'die' com a preguiça deitada
+  };
+  /* O comportamento das preguiças (px, px/s, s; horas em minutos do dia). `homes` = a embaúba de cada uma [x, y] (tile; na BEIRA DA TRILHA, com a terra aberta ao pé: o jogador a vê e as árvores da frente não a escondem). `branchH` = altura do galho acima do chão por
+     variação da embaúba (art.js: topo da copa + 48 px). `climb` = px/s no tronco; `leash` = quanto se afasta da árvore. */
+  const SL = {
+    homes: { norte: [[35, -9], [39, -9]], sul: [[30, 53], [53, 53]] }, branchH: [96, 74], side: 15,
+    walk: 7, run: 17, climb: 9, look: 150, shy: 230, alert: 230, flee: 105, predator: 260, leash: 125, waveCd: 50,
+    siesta: [12.5 * 60, 14.5 * 60], windows: [[9.5 * 60, 12 * 60], [15 * 60, 17.5 * 60]], tripCd: [70, 160], carcass: 70, respawn: 150,
+  };
+  /* Que quadro mostrar para uma preguiça (a ação vem do comportamento): no galho (de frente / de costas / encolhida em bolinha), subindo e descendo o tronco (de costas), andando, sentada, dormindo, acenando
+     e deitada. `frame` sempre cabe nos quadros da linha. */
+  function slothFrame(s) {
+    const Z = PREGUICA, side = s.side === 'left' ? 'left' : 'right', d = s.dir, fr = (row, rate) => ({ row, frame: Math.floor(s.clk * rate + s.id) % Z.frames[row] });
+    switch (s.act) {
+      case 'hang': return fr(s.pose === 'up' ? 'hang_up' : 'hang_down', Z.fps.hang);
+      case 'curl': return { row: 'curl_down', frame: s.id % Z.frames.curl_down };
+      case 'climb': case 'descend': return fr('walk_up', Z.fps.climb);
+      case 'dead': return { row: 'die_' + side, frame: Math.min(Z.lying, Math.floor(s.clk * Z.fps.die)) };
+      case 'sleep': { const row = d === 'down' ? 'sleep_down' : d === 'up' ? 'sleep_up' : 'sleep_' + side; return { row, frame: s.id % Z.frames[row] }; }
+      case 'sit': return d === 'up' ? fr('idle_up', Z.fps.idle) : fr('sit_' + (d === 'down' ? 'down' : side), Z.fps.sit);
+      case 'wave': return d === 'up' ? fr('idle_up', Z.fps.idle) : fr('wave_' + (d === 'down' ? 'down' : side), Z.fps.wave);
+      case 'walk': case 'run': return fr(s.act + '_' + d, Z.fps[s.act]);
+      default: return fr('idle_' + d, Z.fps.idle);
+    }
+  }
   /* O sprite sheet das panteras (assets/animais/pantera/sheet.png + sheet.json, gerados por tools/make-panther-sprites.py): 4 colunas x 16 linhas '<ação>_<direção>'; idle e attack têm 1 quadro,
      walk e run têm 4. SEM pose deitada ou de morte (a pantera descansa na toca, fora da vista). As constantes são IGUAIS às do sheet.json (tests/fauna.test.js confere). `h` = altura do
      corpo na caminhada (a referência `ref`) na tela, em px. */
@@ -154,7 +193,7 @@ const Fauna = (() => {
     const isOcc = (x, y) => occ.has(x + ',' + y);
     const rectDist = (rc, x, y) => Math.max(rc.x - x, 0, x - (rc.x + rc.w - 1)) + Math.max(rc.y - y, 0, y - (rc.y + rc.h - 1));      // "distância" Manhattan até um retângulo (0 = dentro)
     const nearOpen = (x, y, d) => F.TRAILS.some(t => rectDist(t, x, y) <= d) || F.CLEARINGS.some(c => rectDist(c, x, y) <= d);
-    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], acuri: [], herds: [], queixadas: [], panthers: [], carcasses: [], banks: [], cherds: [], capivaras: [], jacares: [], decor: [], nid: 0, events: [], callCd: 0 };
+    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], acuri: [], herds: [], queixadas: [], panthers: [], carcasses: [], banks: [], cherds: [], capivaras: [], jacares: [], decor: [], sloths: [], slothQueue: [], nid: 0, events: [], callCd: 0 };
     for (const z of ['norte', 'sul']) for (const k of ['embauba', 'acuri', 'arvore', 'chao', 'margem']) w.perch[z][k] = [];
     const isBlk = (x, y) => isOcc(x, y) || F.inWater(x, y);                         // (árvore ou água: onde formiga, formigueiro e besouro não vão)
 
@@ -162,7 +201,7 @@ const Fauna = (() => {
     const addPerch = (kind, x, y, h, px, py) => { const zone = F.zoneAt(x, y); if (zone) w.perch[zone][kind].push({ kind, zone, tx: x, ty: y, x: px, y: py, h, taken: null }); };
     for (const [x, y] of L.trees) if (!F.isBorder(x, y) && nearOpen(x, y, 3) && F.inWild(x, y + 1) && !isOcc(x, y + 1)) addPerch('arvore', x, y, 104 + r() * 22, x * TS + 32 + (r() - .5) * 44, (y + 1) * TS + 4);
     for (const [x, y] of L.acuris) for (const dx of [-20, 20]) addPerch('acuri', x, y, 152 + r() * 10, x * TS + 32 + dx, (y + 1) * TS + 4);
-    for (const [x, y] of L.embaubas) { for (const dx of [-24, 6, 26]) addPerch('embauba', x, y, 168 + r() * 24, x * TS + 32 + dx, (y + 1) * TS + 4); w.embaubas.push({ x, y, seed: x * 31 + y * 17 }); }
+    for (const [x, y, v] of L.embaubas) { for (const dx of [-24, 6, 26]) addPerch('embauba', x, y, 168 + r() * 24, x * TS + 32 + dx, (y + 1) * TS + 4); w.embaubas.push({ x, y, v, seed: x * 31 + y * 17 }); }
     for (let y = F.MINY; y <= F.MAXY; y++) for (let x = 1; x < F.MW - 1; x++) if (F.inWild(x, y) && !isOcc(x, y) && (F.kindAt(x, y) === 'clareira' || F.kindAt(x, y) === 'trilha') && r() < .5) addPerch('chao', x, y, 0, x * TS + 14 + r() * 36, y * TS + 20 + r() * 34);
 
     // ---- as MARGENS: tiles de terra livres ao lado da água; o ponto fica puxado 20 px para dentro da margem do lado da água (o bicho bebe de frente para ela); poleiro baixo do martim-pescador
@@ -284,6 +323,16 @@ const Fauna = (() => {
           w.trails.push(tr);
         }
       }
+    }
+
+    // ---- as preguiças: cada uma na SUA embaúba (SL.homes), pendurada no galho. Sorteio à parte (rng próprio): mexer aqui não muda o resto da mata
+    w.rs = rng(seed + 7770);
+    for (const z of ['norte', 'sul']) for (const [hx, hy] of SL.homes[z]) {
+      const e = w.embaubas.find(q => q.x === hx && q.y === hy); if (!e) continue;
+      const base = { x: hx * TS + 32, y: (hy + 1) * TS + 18 }, tx = hx, ty = hy + 1;
+      if (isOcc(tx, ty) || F.inWater(tx, ty) || !F.inWild(tx, ty)) continue;                    // (sem chão livre ao pé da árvore, sem preguiça)
+      const home = { x: hx, y: hy, v: e.v, zone: z, base, foot: { x: hx * TS + 32, y: (hy + 1) * TS - 6 } };
+      w.sloths.push(newSloth(w, home, 'hang'));
     }
     return w;
   }
@@ -788,6 +837,102 @@ const Fauna = (() => {
     }
   }
 
+  /* ---------- as preguiças ---------- */
+  function newSloth(w, home, act) {
+    const r = w.rs || w.r, s = { id: w.nid++, zone: home.zone, home, x: home.foot.x, y: home.foot.y, h: SL.branchH[home.v], u: 1, inTree: true, act, pose: r() < .5 ? 'down' : 'up', dir: 'down', side: r() < .5 ? 'left' : 'right', bx: r() < .5 ? -1 : 1,
+      t: 2 + r() * 6, clk: r() * 9, turn: r() < .5 ? 1 : -1, sp: .9 + r() * .2, cd: 20 + r() * 80, waveCd: 0, munchT: 2 + r() * 3, goal: null, homing: false, fleeing: false, wt: 0, looking: false, deadT: 0, vy: 0 };
+    return s;
+  }
+  const slothFace = (s, tx, ty) => { s.ang = Math.atan2(ty - s.y, tx - s.x); s.dir = dirOf(s.ang, s.dir); if (s.dir === 'left' || s.dir === 'right') s.side = s.dir; };
+  function canStandS(w, s, x, y, ctx) {
+    const F = w.F, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+    return Math.hypot(x - s.home.base.x, y - s.home.base.y) < SL.leash && F.inWild(tx, ty) && F.zoneAt(tx, ty) === s.zone && !F.isBorder(tx, ty) && !F.inWater(tx, ty) && !(ctx.blocked || w.solid)(tx, ty);
+  }
+  function stepS(w, s, tx, ty, speed, dt, ctx) {                     // anda em direção ao ponto, desviando de tronco; false = não conseguiu andar
+    const base = Math.atan2(ty - s.y, tx - s.x);
+    for (const off of [0, .5, -.5, 1, -1, 1.6, -1.6]) {
+      const a = base + off * s.turn, nx = s.x + Math.cos(a) * speed * dt, ny = s.y + Math.sin(a) * speed * dt;
+      if (canStandS(w, s, nx, ny, ctx)) { s.x = nx; s.y = ny; s.ang = a; s.dir = dirOf(a, s.dir); if (s.dir === 'left' || s.dir === 'right') s.side = s.dir; return true; }
+    }
+    return false;
+  }
+  function slothSpot(w, s, ctx) {                                    // um ponto de passeio com LINHA LIVRE até o pé da árvore (ida e volta em reta, sem se perder na mata)
+    const b = s.home.base;
+    for (let k = 0; k < 40; k++) {
+      const a = w.rs() * 6.2832, d = 40 + w.rs() * (SL.leash - 56), x = b.x + Math.cos(a) * d, y = b.y + Math.sin(a) * d * .7; let ok = canStandS(w, s, x, y, ctx);
+      for (let i = 1; ok && i < 10; i++) ok = canStandS(w, s, b.x + (x - b.x) * i / 10, b.y + (y - b.y) * i / 10, ctx);
+      if (ok) return { x, y };
+    }
+    return null;
+  }
+  function goHome(s, fleeing) { s.homing = true; s.fleeing = fleeing; s.goal = s.home.base; s.act = fleeing ? 'run' : 'walk'; s.wt = 0; }
+  /* Derruba a preguiça (a Harpia): ela cai do galho e fica deitada SL.carcass s (a harpia come); depois some e, SL.respawn s depois, uma nova nasce na mesma embaúba, longe de quem olha. */
+  function killSloth(w, s) {
+    if (!s || s.act === 'dead' || !w.sloths.includes(s)) return false;
+    s.act = 'dead'; s.clk = 0; s.deadT = 0; s.vy = 0; s.inTree = false; s.homing = false; s.goal = null;
+    w.events.push({ t: 's', kind: 'fall', x: s.x, y: s.y, h: s.h }); return true;
+  }
+  function updateSloth(w, s, dt, ctx) {
+    s.clk += dt; s.cd -= dt; s.waveCd -= dt;
+    if (s.act === 'dead') {                                          // cai do galho (gravidade), fica deitada no pé da árvore e some
+      s.deadT += dt;
+      if (s.h > 0) { s.vy += 520 * dt; s.h = Math.max(0, s.h - s.vy * dt); if (s.h <= 0) { s.y = s.home.base.y - 4; s.u = 0; w.events.push({ t: 's', kind: 'thud', x: s.x, y: s.y, h: 0 }); } }
+      return;
+    }
+    const timed = ctx.min !== undefined, siesta = timed && ctx.min >= SL.siesta[0] && ctx.min < SL.siesta[1];
+    const rest = !!ctx.night || !!ctx.rain || siesta, open = !timed || SL.windows.some(([a, b]) => ctx.min >= a && ctx.min < b);
+    const dpl = Math.hypot(s.x - ctx.px, s.y - ctx.py), H = SL.branchH[s.home.v], rate = SL.climb / H;
+    switch (s.act) {
+      case 'curl':                                                   // dorme encolhida no galho
+        if (!rest) { s.act = 'hang'; s.pose = 'up'; s.t = 3 + w.rs() * 4; }
+        return;
+      case 'hang':
+        if (rest) { s.act = 'curl'; return; }
+        s.looking = dpl < SL.look; if (s.looking) s.pose = 'down';
+        s.t -= dt; s.munchT -= dt;
+        if (s.pose === 'down' && !s.looking && s.munchT <= 0) { s.munchT = 2.4 + w.rs() * 2.4; w.events.push({ t: 's', kind: 'munch', x: s.x + s.bx * SL.side, y: s.y, h: s.h - 14 }); }      // mastiga folha da embaúba
+        if (s.t <= 0) {
+          s.t = 7 + w.rs() * 12;
+          if (!s.looking) s.pose = w.rs() < .4 ? 'up' : 'down';
+          if (open && s.cd <= 0 && !s.looking && dpl > SL.shy && w.rs() < .5) { s.act = 'descend'; s.pose = 'up'; }
+        }
+        return;
+      case 'descend': case 'climb': {
+        const up = s.act === 'climb';
+        if (!up && (rest || dpl < SL.flee * 1.5)) { s.act = 'climb'; s.fleeing = dpl < SL.flee * 1.5; return; }       // a noite chegou ou o jogador apareceu: volta
+        s.u = clamp(s.u + (up ? 1 : -1) * rate * (s.fleeing ? 2.4 : 1) * dt, 0, 1); s.h = s.u * H;
+        if (up && s.u >= 1) { s.act = rest ? 'curl' : 'hang'; s.pose = 'up'; s.t = 4 + w.rs() * 6; s.cd = SL.tripCd[0] + w.rs() * (SL.tripCd[1] - SL.tripCd[0]); s.fleeing = false; s.homing = false; s.inTree = true; s.x = s.home.foot.x; s.y = s.home.foot.y; }
+        else if (!up && s.u <= 0) {                                  // chegou ao chão: vai passear (se não houver ponto livre, volta a subir)
+          s.inTree = false; s.h = 0; s.u = 0; s.x = s.home.base.x; s.y = s.home.base.y; s.dir = 'down'; s.goal = slothSpot(w, s, ctx);
+          if (s.goal) { s.act = 'walk'; s.wt = 0; s.homing = false; } else { s.inTree = true; s.act = 'climb'; s.x = s.home.foot.x; s.y = s.home.foot.y; }
+        }
+        return;
+      }
+    }
+    // ---- no chão: andando, correndo, sentada, dormindo, acenando
+    let dPred = Infinity; for (const pa of predatorsOf(w, s.zone)) dPred = Math.min(dPred, Math.hypot(pa.x - s.x, pa.y - s.y));
+    const threat = dpl < SL.flee || dPred < SL.predator;
+    if (threat && (!s.homing || !s.fleeing)) { goHome(s, true); w.events.push({ t: 's', kind: 'squeak', x: s.x, y: s.y, h: 0 }); }
+    else if (rest && !s.homing) goHome(s, false);
+    if (!s.homing && s.waveCd <= 0 && dpl < SL.alert && dpl > SL.flee * 1.2 && s.act !== 'wave' && s.act !== 'sleep') {      // o jogador chegou perto, mas não assusta: ela acena
+      s.act = 'wave'; s.t = 2.8; s.waveCd = SL.waveCd; slothFace(s, ctx.px, ctx.py); w.events.push({ t: 's', kind: 'squeak', x: s.x, y: s.y, h: 0 });
+    }
+    switch (s.act) {
+      case 'walk': case 'run': {
+        s.wt += dt; const g = s.goal || s.home.base, d = Math.hypot(g.x - s.x, g.y - s.y);
+        if (d > 8 && s.wt < 45 && stepS(w, s, g.x, g.y, (s.act === 'run' ? SL.run : SL.walk) * s.sp, dt, ctx)) break;
+        if (s.homing) {                                              // chegou ao pé da árvore (ou não consegue: encosta no tronco) e sobe de costas
+          s.act = 'climb'; s.inTree = true; s.u = .001; s.h = .1; s.x = s.home.foot.x; s.y = s.home.foot.y; s.dir = 'up';
+        } else { s.act = 'sit'; s.t = 5 + w.rs() * 5; s.dir = 'down'; s.goal = null; }
+        break;
+      }
+      case 'sit': s.t -= dt; if (s.t <= 0) { if (w.rs() < .3) { s.act = 'sleep'; s.t = 6 + w.rs() * 4; } else goHome(s, false); } break;
+      case 'sleep': s.t -= dt; if (s.t <= 0) goHome(s, false); break;
+      case 'wave': s.t -= dt; if (s.t <= 0) { s.act = 'sit'; s.t = 4 + w.rs() * 3; } break;
+      default: s.act = 'sit'; s.t = 3;
+    }
+  }
+
   function update(w, dt, ctx) {
     dt = Math.min(dt, .1); w.time += dt;
     const active = !!ctx.day && !ctx.rain;
@@ -798,6 +943,14 @@ const Fauna = (() => {
     for (const p of w.panthers) updatePanther(w, p, dt, ctx);
     for (const h of w.cherds) updateCapyHerd(w, h, dt, ctx);
     for (const j of w.jacares) updateJacare(w, j, dt, ctx);
+    for (let i = w.sloths.length - 1; i >= 0; i--) {
+      const s = w.sloths[i]; updateSloth(w, s, dt, ctx);
+      if (s.act === 'dead' && s.deadT > SL.carcass) { w.sloths.splice(i, 1); w.slothQueue.push({ home: s.home, t: SL.respawn }); }      // a preguiça comida some; outra nasce depois
+    }
+    for (let i = w.slothQueue.length - 1; i >= 0; i--) {              // a repovoação: no galho de sempre, longe de quem olha
+      const q = w.slothQueue[i]; q.t -= dt;
+      if (q.t <= 0 && Math.hypot(q.home.foot.x - ctx.px, q.home.foot.y - ctx.py) > 380) { w.slothQueue.splice(i, 1); const s = newSloth(w, q.home, 'hang'); w.sloths.push(s); w.events.push({ t: 's', kind: 'squeak', x: s.x, y: s.y, h: s.h }); }
+    }
     for (let i = w.carcasses.length - 1; i >= 0; i--) { const c = w.carcasses[i]; c.clk += dt; c.age += dt; if (c.age > P.carcass) w.carcasses.splice(i, 1); }      // a carcaça fica um tempo (a pantera come) e some
     for (const tr of w.trails) for (const a of tr.ants) {
       a.u += a.v * a.sp * dt;
@@ -806,6 +959,6 @@ const Fauna = (() => {
   }
   function drain(w) { const e = w.events; w.events = []; return e; }
 
-  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, CAPIVARA, CP, JACARE, JA, JA_POOLS, BREJO, queixadaFrame, pantherFrame, capyFrame, jacareFrame, create, update, drain, antAt, aztecaAt };
+  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, CAPIVARA, CP, JACARE, JA, JA_POOLS, BREJO, queixadaFrame, pantherFrame, capyFrame, jacareFrame, PREGUICA, SL, slothFrame, killSloth, create, update, drain, antAt, aztecaAt };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Fauna;      // testes em Node: require('../fauna.js')

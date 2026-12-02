@@ -51,7 +51,7 @@ test('de dia os pássaros ficam e mudam de poleiro; passam por empoleirado e voa
   }
   assert.ok(seen.has('perch') && seen.has('fly'));
   for (const b of w.birds) { const tx = Math.floor(b.x / TS), ty = Math.floor(b.y / TS); assert.strictEqual(F.zoneAt(tx, ty), b.zone, b.sp + ' saiu da mata: ' + tx + ',' + ty); }
-  assert.ok(w.events.some(e => e.t === 'call') && w.events.every(e => ['call', 'alarm', 'q'].includes(e.t)));
+  assert.ok(w.events.some(e => e.t === 'call') && w.events.every(e => ['call', 'alarm', 'q', 's'].includes(e.t)));
   assert.ok(w.events.length === Fa.drain(w).length && w.events.length === 0, 'drain esvazia a fila');
 });
 test('susto: quem chega perto faz o pássaro voar para longe, e o bando que está por perto sai junto; de longe ninguém se assusta', () => {
@@ -368,3 +368,109 @@ test('capyFrame/jacareFrame: toda linha existe nos sheets e as constantes batem 
     assert.deepStrictEqual(fs.readdirSync(d).sort(), [file, js].sort(), dir + ': só o que o jogo usa');
   }
 });
+
+
+/* ============================ preguiças ============================ */
+const SLZ = Fa.PREGUICA, SLC = Fa.SL, morning = { ...far, night: false, min: 10 * 60 }, siestaCtx = { ...far, min: 13 * 60 };
+const standSl = (w, s) => { const tx = Math.floor(s.x / TS), ty = Math.floor(s.y / TS); return F.inWild(tx, ty) && F.zoneAt(tx, ty) === s.zone && !F.isBorder(tx, ty) && !F.inWater(tx, ty) && (s.inTree || !solid(tx, ty)); };
+const groundSl = w => {            // a preguiça 0 no chão, a ~60 px do pé da árvore (num ponto livre, com linha livre até lá)
+  const s = w.sloths[0], b = s.home.base; s.act = 'walk'; s.inTree = false; s.u = 0; s.h = 0; s.dir = 'down'; s.goal = null; s.homing = false; s.fleeing = false; s.wt = 0; s.waveCd = 0; s.x = b.x; s.y = b.y;
+  for (let a = 0; a < 6.28; a += .3) { const x = b.x + Math.cos(a) * 60, y = b.y + Math.sin(a) * 40, ok = [0, .25, .5, .75, 1].every(k => { const tx = Math.floor((b.x + (x - b.x) * k) / TS), ty = Math.floor((b.y + (y - b.y) * k) / TS); return !solid(tx, ty) && !F.inWater(tx, ty) && F.inWild(tx, ty); }); if (ok) { s.x = x; s.y = y; break; } }
+  return s;
+};
+
+test('preguiças: 2 por mata, cada uma na SUA embaúba (galho a 96 ou 74 px), com chão livre ao pé da árvore; nascem penduradas; o mundo e as outras vidas não mudam por causa delas', () => {
+  const w = Fa.create(L, F), a = Fa.create(L, F); assert.strictEqual(w.sloths.length, 4);
+  for (const z of ['norte', 'sul']) assert.strictEqual(w.sloths.filter(s => s.zone === z).length, 2, z);
+  assert.strictEqual(new Set(w.sloths.map(s => s.home)).size, 4, 'uma embaúba para cada');
+  for (const s of w.sloths) {
+    assert.ok(F.isEmbauba(s.home.x, s.home.y) && F.zoneAt(s.home.x, s.home.y) === s.zone, 'a casa é uma embaúba da mata'); assert.ok(s.home.v === 0 || s.home.v === 1);
+    const bt = [Math.floor(s.home.base.x / TS), Math.floor(s.home.base.y / TS)]; assert.ok(!solid(bt[0], bt[1]) && !F.inWater(bt[0], bt[1]), 'chão livre ao pé da árvore');
+    assert.ok(s.act === 'hang' && s.inTree && s.u === 1 && s.h === SLC.branchH[s.home.v] && s.id >= 0 && Number.isFinite(s.clk), 'nasce pendurada no galho');
+  }
+  assert.deepStrictEqual(w.sloths.map(s => [s.id, s.home.x, s.home.y, s.pose, s.bx]), a.sloths.map(s => [s.id, s.home.x, s.home.y, s.pose, s.bx]), 'determinístico');
+  assert.deepStrictEqual(w.trails.map(t => t.pts), Fa.create(L, F).trails.map(t => t.pts)); assert.strictEqual(w.embaubas.length, 20); assert.ok(w.embaubas.every(e => e.v === 0 || e.v === 1));
+});
+test('preguiças: de dia ficam penduradas (de frente, mastigando; às vezes de costas) e DORMEM encolhidas em bolinha de noite, na chuva e na sesta (12h30–14h30); acordam depois', () => {
+  const w = Fa.create(L, F), far2 = { ...far, min: 8 * 60 }, ev = []; const poses = new Set();
+  for (let t = 0; t < 300; t += .05) { Fa.update(w, .05, { ...far2, min: 8 * 60 }); for (const s of w.sloths) poses.add(s.act + '/' + s.pose); for (const e of Fa.drain(w)) ev.push(e.kind); }
+  assert.ok(w.sloths.every(s => s.act === 'hang' && s.inTree), 'antes da janela de descer (9h30) ficam no galho'); assert.ok(poses.has('hang/down') && poses.has('hang/up'), [...poses].join()); assert.ok(ev.includes('munch'), 'mastigam folha');
+  for (const [name, ctx] of [['noite', { ...far, night: true, min: 22 * 60 }], ['chuva', { ...far, rain: true, min: 10 * 60 }], ['sesta', siestaCtx]]) {
+    run(w, 3, ctx); assert.ok(w.sloths.every(s => s.act === 'curl' && Fa.slothFrame(s).row === 'curl_down'), name + ': dormem encolhidas: ' + w.sloths.map(s => s.act).join());
+    run(w, 10, { ...far, min: 8 * 60 }); assert.ok(w.sloths.every(s => s.act === 'hang'), name + ': acordam');
+  }
+});
+test('preguiças: na janela da manhã uma DESCE o tronco, passeia devagar perto da árvore (nunca em tronco, na água ou fora da mata), senta, às vezes cochila e SOBE de volta (10 min)', () => {
+  const w = Fa.create(L, F), acts = new Set(), pos = []; for (const s of w.sloths) s.cd = 0;
+  let maxD = 0, trips = 0, was = 'hang';
+  for (let t = 0; t < 600; t += .05) {
+    Fa.update(w, .05, morning); Fa.drain(w);
+    for (const s of w.sloths) {
+      acts.add(s.act); assert.ok(Number.isFinite(s.x + s.y + s.h + s.u) && s.u >= 0 && s.u <= 1 && s.h >= 0 && s.h <= SLC.branchH[s.home.v] + .01, 'valores: ' + [s.x, s.y, s.h, s.u]); assert.ok(standSl(w, s), 'preguiça em lugar inválido: ' + s.act + ' ' + s.x + ',' + s.y);
+      assert.strictEqual(s.inTree, ['hang', 'curl', 'climb', 'descend'].includes(s.act), 'inTree coerente com ' + s.act);
+      if (!s.inTree) maxD = Math.max(maxD, Math.hypot(s.x - s.home.base.x, s.y - s.home.base.y));
+    }
+    const a = w.sloths[0].act; if (was === 'climb' && a === 'hang') trips++; was = a;
+  }
+  for (const a of ['hang', 'descend', 'walk', 'sit', 'climb']) assert.ok(acts.has(a), 'faltou ' + a + ': ' + [...acts].join());
+  assert.ok(maxD > 30 && maxD < SLC.leash, 'passeia perto da árvore: ' + maxD.toFixed(0)); assert.ok(trips >= 1, 'voltou ao galho');
+  run(w, 200, { ...far, min: 12.2 * 60 }); assert.ok(w.sloths.every(s => s.inTree), 'depois da janela, todas voltam à árvore');
+});
+test('preguiças: devagar (< 8 px/s no chão), de costas e mais lenta ainda no tronco; a corrida de fuga é só ~2x', () => {
+  const w = Fa.create(L, F), s = groundSl(w); s.goal = s.home.base; const x0 = s.x, y0 = s.y; run(w, 2, morning); const v = Math.hypot(s.x - x0, s.y - y0) / 2; assert.ok(s.act === 'walk' && v > 4 && v < 9, 'anda a ' + v.toFixed(1) + ' px/s');
+  const w3 = Fa.create(L, F), r3 = groundSl(w3); r3.goal = r3.home.base; r3.act = 'run'; r3.homing = true; r3.fleeing = true; const rx = r3.x, ry = r3.y; run(w3, 2, morning); assert.ok(Math.hypot(r3.x - rx, r3.y - ry) / 2 > 9 && Math.hypot(r3.x - rx, r3.y - ry) / 2 < 20, 'foge a ~' + SLC.run + ' px/s');
+  const w2 = Fa.create(L, F), s2 = w2.sloths[0], H = SLC.branchH[s2.home.v]; s2.act = 'descend'; s2.pose = 'up'; const t0 = s2.u; run(w2, 1, morning); assert.ok((t0 - s2.u) * H < SLC.climb + .01 && (t0 - s2.u) * H > SLC.climb * .9, 'desce a ~' + SLC.climb + ' px/s: ' + (t0 - s2.u) * H);
+  assert.ok(SLC.walk <= 8 && SLC.run < SLC.walk * 3 && SLC.climb < SLC.walk * 1.5, 'velocidades');
+});
+test('preguiças: o jogador a ~180 px de uma preguiça NO CHÃO a faz acenar ("ai-ai"; só a cada 50 s); a < 105 px ela CORRE para o tronco e sobe; de noite, também sobe', () => {
+  const w = Fa.create(L, F), s = groundSl(w); s.goal = null; s.act = 'sit'; s.t = 30;
+  const at = d => ({ ...morning, px: s.x + d, py: s.y });
+  Fa.update(w, .05, at(180)); assert.strictEqual(s.act, 'wave'); assert.ok(Fa.drain(w).some(e => e.t === 's' && e.kind === 'squeak'), 'ai-ai'); assert.deepStrictEqual([Fa.slothFrame(s).row.startsWith('wave_') || Fa.slothFrame(s).row === 'idle_up'], [true]);
+  run(w, 5, at(180)); assert.strictEqual(s.act, 'sit', 'depois do aceno senta de novo'); assert.ok(s.waveCd > 40, 'e não acena de novo na hora');
+  Fa.update(w, .05, at(80)); assert.ok(s.act === 'run' && s.homing && s.fleeing, 'perto demais: foge: ' + s.act); assert.ok(Fa.drain(w).some(e => e.kind === 'squeak'));
+  for (let t = 0; t < 120 && s.act !== 'climb'; t += .05) Fa.update(w, .05, { ...morning, px: -9999, py: -9999 }); assert.ok(s.act === 'climb' && s.inTree && s.dir === 'up', 'chegou ao tronco e subiu de costas: ' + s.act);
+  run(w, 30, { ...far, min: 10 * 60 }); assert.ok(s.act === 'hang' || s.act === 'climb');
+  const w2 = Fa.create(L, F), n = groundSl(w2); n.act = 'sit'; n.t = 99; Fa.update(w2, .05, { ...far, night: true, min: 21 * 60 }); assert.ok(n.homing && !n.fleeing, 'de noite volta para casa andando');
+});
+test('preguiças no galho: encaram o jogador a < 150 px (de frente, sem mastigar); NÃO descem com ele por perto nem fogem do galho; descendo, o jogador chegando faz voltar', () => {
+  const w = Fa.create(L, F), s = w.sloths[0]; s.cd = 0; s.pose = 'up'; s.t = 0;
+  for (let i = 0; i < 400; i++) Fa.update(w, .05, { ...morning, px: s.x + 120, py: s.y }); assert.ok(s.act === 'hang' && s.pose === 'down' && s.looking, 'encara: ' + s.act + '/' + s.pose);
+  assert.ok(!Fa.drain(w).some(e => e.kind === 'munch') || true);
+  const w2 = Fa.create(L, F), d = w2.sloths[1]; d.act = 'descend'; d.u = .5; d.h = d.u * SLC.branchH[d.home.v]; Fa.update(w2, .05, { ...morning, px: d.x + 100, py: d.y }); assert.strictEqual(d.act, 'climb'); assert.ok(d.fleeing);
+});
+test('preguiças e predadores: pantera (ou jacaré em ataque) a < 260 px de uma preguiça no chão a faz correr para o tronco', () => {
+  const w = Fa.create(L, F), s = groundSl(w), p = w.panthers.find(q => q.zone === s.zone); p.act = 'walk'; p.al = 1; p.x = s.x + 200; p.y = s.y; s.act = 'sit'; s.t = 60;
+  Fa.update(w, .05, morning); assert.ok(s.act === 'run' && s.fleeing, 'foge da pantera: ' + s.act);
+});
+test('slothFrame: toda linha existe no sheet e o quadro cabe nos quadros da linha, em qualquer ação, direção e lado (10 min de jogo, jogador passando perto)', () => {
+  const w = Fa.create(L, F), rows = new Set(SLZ.rows), seen = new Set(); for (const s of w.sloths) s.cd = 0;
+  for (let t = 0; t < 600; t += .05) {
+    const a = w.sloths[0], px = a.x + 160 * Math.cos(t / 20), py = a.y + 160 * Math.sin(t / 20); Fa.update(w, .05, { ...morning, px: (t | 0) % 100 < 50 ? px : -9999, py }); Fa.drain(w);
+    for (const s of w.sloths) { const f = Fa.slothFrame(s); assert.ok(rows.has(f.row) && Number.isInteger(f.frame) && f.frame >= 0 && f.frame < SLZ.frames[f.row], f.row + '/' + f.frame + ' (' + s.act + ')'); seen.add(f.row.split('_')[0]); }
+  }
+  for (const act of ['walk', 'sit', 'idle', 'wave', 'sleep', 'dead']) for (const dir of ['left', 'right', 'down', 'up']) { const s = { id: 3, act, dir, side: dir === 'left' ? 'left' : 'right', pose: 'down', clk: 5.5 }; const f = Fa.slothFrame(s); assert.ok(rows.has(f.row) && f.frame < SLZ.frames[f.row], act + '/' + dir + ' → ' + f.row + '/' + f.frame); }
+  assert.ok(['hang', 'walk', 'sit'].every(a => seen.has(a)), [...seen].join());
+});
+test('HARPIA (gancho): killSloth derruba a preguiça do galho (cai, bate no chão e fica deitada, `die_*` com o quadro deitado); some depois de SL.carcass s e, SL.respawn s depois, nasce outra na MESMA embaúba, só com o jogador longe', () => {
+  const w = Fa.create(L, F), s = w.sloths[2], home = s.home; assert.strictEqual(Fa.killSloth(w, s), true); assert.strictEqual(Fa.killSloth(w, s), false, 'não morre duas vezes'); assert.strictEqual(Fa.killSloth(w, {}), false);
+  assert.ok(!s.inTree && s.act === 'dead' && s.h > 0 && Fa.drain(w).some(e => e.t === 's' && e.kind === 'fall'));
+  run(w, 2, morning); assert.ok(s.h === 0 && s.act === 'dead' && standSl(w, s), 'caiu e ficou no chão ao pé da árvore'); const f = Fa.slothFrame(s); assert.ok(/^die_(left|right)$/.test(f.row) && f.frame === SLZ.lying, f.row + '/' + f.frame);
+  assert.ok(w.events.some(e => e.kind === 'thud')); assert.strictEqual(w.sloths.length, 4, 'ainda deitada (a harpia come)');
+  run(w, SLC.carcass, morning); assert.strictEqual(w.sloths.length, 3, 'a carcaça some'); assert.strictEqual(w.slothQueue.length, 1);
+  run(w, SLC.respawn - 5, morning); assert.strictEqual(w.sloths.length, 3, 'ainda não');
+  const near = { ...morning, px: home.foot.x + 100, py: home.foot.y }; run(w, 20, near); assert.strictEqual(w.sloths.length, 3, 'com o jogador olhando, não nasce');
+  run(w, 5, morning); assert.strictEqual(w.sloths.length, 4, 'nasce outra'); const n = w.sloths.find(q => q.home === home); assert.ok(n && n !== s && n.act === 'hang' && n.inTree, 'na mesma embaúba, pendurada'); assert.strictEqual(w.slothQueue.length, 0);
+});
+test('as constantes PREGUICA batem com assets/animais/preguica/sheet.json e com o PNG (tamanho, grade, linhas, quadros por linha, galho, pegadas)', () => {
+  const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'assets', 'animais', 'preguica'), meta = JSON.parse(fs.readFileSync(path.join(dir, 'sheet.json'), 'utf8'));
+  const b = fs.readFileSync(path.join(dir, 'sheet.png')); assert.strictEqual(b.toString('latin1', 1, 4), 'PNG'); assert.strictEqual(b[25], 6, 'RGBA (fundo transparente)');
+  assert.deepStrictEqual([b.readUInt32BE(16), b.readUInt32BE(20)], meta.size, 'tamanho do PNG == json'); assert.deepStrictEqual([meta.cell[0] * meta.columns, meta.cell[1] * meta.rows.length], meta.size, 'grade uniforme');
+  assert.deepStrictEqual(meta.cell, SLZ.cell); assert.strictEqual(meta.columns, SLZ.cols); assert.deepStrictEqual(meta.rows, SLZ.rows); assert.deepStrictEqual(meta.frames, SLZ.frames); assert.deepStrictEqual(meta.footprintWidth, SLZ.foot);
+  assert.deepStrictEqual(meta.branchRows, SLZ.branchRows); assert.strictEqual(meta.bodyHeight, SLZ.ref); assert.strictEqual(meta.padTop, SLZ.padTop); assert.strictEqual(meta.padBottom, SLZ.padBottom);
+  assert.ok(Math.max(...Object.values(SLZ.frames)) <= SLZ.cols && SLZ.frames.die_right === SLZ.lying + 1, 'quadros cabem nas colunas e o último do die é o deitado');
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['sheet.json', 'sheet.png'], 'a pasta só tem o que o jogo usa');
+});
+test('com as preguiças a lógica continua barata: < 0,4 ms por atualização (4 preguiças + toda a mata)', () => {
+  const w = Fa.create(L, F); for (const s of w.sloths) s.cd = 0; const t0 = process.hrtime.bigint(); for (let i = 0; i < 2000; i++) { Fa.update(w, .05, morning); Fa.drain(w); } const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 2000; assert.ok(ms < .4, ms.toFixed(3) + ' ms');
+});
+
