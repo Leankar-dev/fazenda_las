@@ -29,8 +29,13 @@
      • PREGUIÇAS ... a preguiça-comum (Bradypus variegatus): 2 por mata, cada uma com a SUA embaúba (a folha dela é o prato; floresta.js: DEPENDENTES.embauba.preguica). Passa o dia PENDURADA num galho
                      (de frente, mastigando; de vez em quando de costas) e dorme ENCOLHIDA em bolinha de noite, na chuva e na sesta (12h30–14h30). Em duas janelas do dia (9h30–12h e 15h–17h30) desce o tronco
                      DE COSTAS, passeia devagar (7 px/s) por perto da árvore, senta, às vezes cochila e volta a subir. Se o jogador chega a 230 px acena (uma vez a cada 50 s); a < 105 px (ou com pantera/jacaré
-                     atacando por perto) corre para o tronco e sobe. Se o jogador chega perto do galho, ela o encara. Quando a HARPIA vier: `killSloth(w, s)` derruba a preguiça do galho (cai, fica deitada
+                     atacando por perto) corre para o tronco e sobe. Se o jogador chega perto do galho, ela o encara. `killSloth(w, s)` (a HARPIA) derruba a preguiça do galho (cai, fica deitada
                      `SL.carcass` s para a harpia comer) e, passado `SL.respawn` s, uma nova nasce na mesma embaúba, longe de quem olha. O sprite é assets/animais/preguica/sheet.png.
+     • HARPIAS ..... a harpia (Harpia harpyja): UMA em cada mata, de sentinela no alto de uma embaúba (os poleiros mais altos). De dia, com fome (`HP.hungry`, devagar: ~6 min) e fora do intervalo,
+                     escolhe uma PREGUIÇA da mata (de preferência uma no chão) que o jogador não esteja guardando (a < 300 px), assobia, decola, voa até perto, MERGULHA de garras à frente e a derruba
+                     (`killSloth`, 85%). Pousa ao lado da carcaça e COME por ~38 s (de asas abertas, protegendo a presa, se o jogador chega a 230 px); sacia, espera ~5 min e volta ao poleiro. O jogador
+                     PODE SALVAR a preguiça: a < 170 px da harpia caçando (ou a < 130 px da presa) ela desiste, grita e vai para outro poleiro; a < 120 px da harpia empoleirada ou comendo ela também
+                     sai voando. A harpia NUNCA ataca o jogador. De noite dorme em bolinha no poleiro; na chuva não caça. O sprite é assets/animais/harpia/sheet.png.
    ============================================================ */
 const Fauna = (() => {
   const TS = 64;
@@ -99,6 +104,39 @@ const Fauna = (() => {
       case 'wave': return d === 'up' ? fr('idle_up', Z.fps.idle) : fr('wave_' + (d === 'down' ? 'down' : side), Z.fps.wave);
       case 'walk': case 'run': return fr(s.act + '_' + d, Z.fps[s.act]);
       default: return fr('idle_' + d, Z.fps.idle);
+    }
+  }
+  /* O sprite sheet da HARPIA (assets/animais/harpia/sheet.png + sheet.json, gerados por tools/make-harpy-sprites.py): 7 colunas (quadros) x 33 linhas '<ação>_<direção>'; cada linha tem de 1 a 7 quadros
+     (`frames`). A esquerda é o espelho da direita, já assado. Linhas de VOO e MERGULHO (`centerRows`) têm o centro do corpo no meio da célula (o jogo as desenha na altura `h` do voo); as demais, os
+     PÉS (ou o galho) na base. Não há andando/correndo de frente: `*_down` é a parada de frente. As constantes são IGUAIS às do sheet.json (tests/fauna.test.js confere). `h` = altura da harpia de pé na tela. */
+  const HARPIA = {
+    cell: [118, 82], cols: 7, ref: 74, h: 58, padBottom: 2,
+    rows: ['idle_right', 'idle_left', 'idle_down', 'idle_up', 'walk_right', 'walk_left', 'walk_down', 'walk_up', 'run_right', 'run_left', 'run_down', 'run_up', 'fly_right', 'fly_left', 'fly_down', 'fly_up', 'strike_right', 'strike_left', 'land_right', 'land_left', 'perch_right', 'perch_left', 'perch_up', 'sleep_right', 'sleep_left', 'eat_right', 'eat_left', 'call_right', 'call_left', 'mantle_right', 'mantle_left', 'die_right', 'die_left'],
+    frames: { idle_right: 2, idle_left: 2, idle_down: 1, idle_up: 3, walk_right: 7, walk_left: 7, walk_down: 1, walk_up: 4, run_right: 5, run_left: 5, run_down: 1, run_up: 4, fly_right: 5, fly_left: 5, fly_down: 2, fly_up: 1, strike_right: 7, strike_left: 7, land_right: 2, land_left: 2, perch_right: 2, perch_left: 2, perch_up: 2, sleep_right: 1, sleep_left: 1, eat_right: 3, eat_left: 3, call_right: 2, call_left: 2, mantle_right: 2, mantle_left: 2, die_right: 3, die_left: 3 },
+    foot: { idle_right: 55, idle_left: 55, idle_down: 45, idle_up: 40, walk_right: 56, walk_left: 56, walk_down: 45, walk_up: 33, run_right: 71, run_left: 71, run_down: 45, run_up: 32, fly_right: 72, fly_left: 72, fly_down: 83, fly_up: 89, strike_right: 69, strike_left: 69, land_right: 68, land_left: 68, perch_right: 56, perch_left: 56, perch_up: 46, sleep_right: 63, sleep_left: 63, eat_right: 52, eat_left: 52, call_right: 38, call_left: 38, mantle_right: 60, mantle_left: 60, die_right: 60, die_left: 60 },
+    centerRows: ['fly_right', 'fly_left', 'fly_down', 'fly_up', 'strike_right', 'strike_left'],
+    fps: { idle: 1, perch: .8, fly: 5.5, land: 6, eat: 1.6, call: 2.5, mantle: 3 }, dive: 5, grab: 6,         // `dive`/`grab` = os quadros do 'strike' (asas para trás no mergulho; garras à frente e bico aberto na pegada)
+  };
+  /* O comportamento da harpia (px, px/s, s; horas em minutos do dia). `alt` = altitude da aproximação; `stoop` = a que distância (no chão) da presa ela começa o mergulho. */
+  const HP = {
+    active: [6.5 * 60, 17.5 * 60], hungry: 60, hunger: .17, cd: 300, cd0: [80, 150], cruise: 88, dive: 250, alt: 160, stoop: 180, eat: 38, kill: .85,
+    shy: 120, scare: 170, guard: 130, safeTarget: 300, mantle: 230, perchMin: 380,
+  };
+  /* Que quadro mostrar para uma harpia (a ação vem do comportamento): no poleiro (de lado, ou de costas), dormindo em bolinha, chamando (bico aberto), decolando e pousando (asas erguidas), voando, mergulhando
+     (asas para trás) e pegando (garras à frente), comendo (cabeça baixa; de asas abertas se o jogador está perto). `frame` sempre cabe nos quadros da linha. */
+  function harpyFrame(hp) {
+    const Z = HARPIA, side = hp.side === 'left' ? 'left' : 'right', fr = (row, rate) => ({ row, frame: Math.floor(hp.clk * rate + hp.id) % Z.frames[row] });
+    switch (hp.act) {
+      case 'sleep': return { row: 'sleep_' + side, frame: 0 };
+      case 'perch': return fr(hp.pose === 'back' ? 'perch_up' : 'perch_' + side, Z.fps.perch);
+      case 'call': return fr('call_' + side, Z.fps.call);
+      case 'takeoff': case 'landing': return fr('land_' + side, Z.fps.land);
+      case 'dive': return { row: 'strike_' + side, frame: Z.dive };
+      case 'grab': return { row: 'strike_' + side, frame: Z.grab };
+      case 'eat': return hp.guard ? fr('mantle_' + side, Z.fps.mantle) : fr('eat_' + side, Z.fps.eat);
+      case 'descend': if (hp.h < 26) return fr('land_' + side, Z.fps.land);                 // (a última braçada: asas erguidas, garras para baixo)
+      // fall through
+      default: return fr('fly_' + (hp.dir === 'down' || hp.dir === 'up' ? hp.dir : side), Z.fps.fly);      // 'move' e 'hunt'
     }
   }
   /* O sprite sheet das panteras (assets/animais/pantera/sheet.png + sheet.json, gerados por tools/make-panther-sprites.py): 4 colunas x 16 linhas '<ação>_<direção>'; idle e attack têm 1 quadro,
@@ -193,7 +231,7 @@ const Fauna = (() => {
     const isOcc = (x, y) => occ.has(x + ',' + y);
     const rectDist = (rc, x, y) => Math.max(rc.x - x, 0, x - (rc.x + rc.w - 1)) + Math.max(rc.y - y, 0, y - (rc.y + rc.h - 1));      // "distância" Manhattan até um retângulo (0 = dentro)
     const nearOpen = (x, y, d) => F.TRAILS.some(t => rectDist(t, x, y) <= d) || F.CLEARINGS.some(c => rectDist(c, x, y) <= d);
-    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], acuri: [], herds: [], queixadas: [], panthers: [], carcasses: [], banks: [], cherds: [], capivaras: [], jacares: [], decor: [], sloths: [], slothQueue: [], nid: 0, events: [], callCd: 0 };
+    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], acuri: [], herds: [], queixadas: [], panthers: [], carcasses: [], banks: [], cherds: [], capivaras: [], jacares: [], decor: [], sloths: [], slothQueue: [], harpies: [], nid: 0, events: [], callCd: 0 };
     for (const z of ['norte', 'sul']) for (const k of ['embauba', 'acuri', 'arvore', 'chao', 'margem']) w.perch[z][k] = [];
     const isBlk = (x, y) => isOcc(x, y) || F.inWater(x, y);                         // (árvore ou água: onde formiga, formigueiro e besouro não vão)
 
@@ -333,6 +371,14 @@ const Fauna = (() => {
       if (isOcc(tx, ty) || F.inWater(tx, ty) || !F.inWild(tx, ty)) continue;                    // (sem chão livre ao pé da árvore, sem preguiça)
       const home = { x: hx, y: hy, v: e.v, zone: z, base, foot: { x: hx * TS + 32, y: (hy + 1) * TS - 6 } };
       w.sloths.push(newSloth(w, home, 'hang'));
+    }
+    // ---- as harpias: uma em cada mata, num dos poleiros mais altos (a copa das embaúbas). Sorteio à parte (rng próprio)
+    w.rh = rng(seed + 9910);
+    for (const z of ['norte', 'sul']) {
+      const hp = { id: w.nid++, zone: z, x: 0, y: 0, h: 0, ang: 0, dir: 'down', side: w.rh() < .5 ? 'left' : 'right', pose: 'side', act: 'perch', t: 3 + w.rh() * 5, clk: w.rh() * 9, hunger: 25 + w.rh() * 25, cd: HP.cd0[0] + w.rh() * (HP.cd0[1] - HP.cd0[0]), perch: null, to: null, target: null, meal: null, next: 'move', guard: false, won: false, eatT: 0 };
+      const free = w.perch[z].embauba.filter(p => !p.taken), p = free[Math.floor(w.rh() * free.length)] || w.perch[z].embauba[0];
+      if (!p) continue;
+      p.taken = hp; hp.perch = p; hp.x = p.x; hp.y = p.y; hp.h = p.h; w.harpies.push(hp);
     }
     return w;
   }
@@ -911,6 +957,7 @@ const Fauna = (() => {
     }
     // ---- no chão: andando, correndo, sentada, dormindo, acenando
     let dPred = Infinity; for (const pa of predatorsOf(w, s.zone)) dPred = Math.min(dPred, Math.hypot(pa.x - s.x, pa.y - s.y));
+    for (const hp of w.harpies) if (hp.zone === s.zone && (hp.act === 'hunt' || hp.act === 'dive')) dPred = Math.min(dPred, Math.hypot(hp.x - s.x, hp.y - s.y));      // a harpia caçando assusta quem está no chão
     const threat = dpl < SL.flee || dPred < SL.predator;
     if (threat && (!s.homing || !s.fleeing)) { goHome(s, true); w.events.push({ t: 's', kind: 'squeak', x: s.x, y: s.y, h: 0 }); }
     else if (rest && !s.homing) goHome(s, false);
@@ -933,6 +980,98 @@ const Fauna = (() => {
     }
   }
 
+  /* ---------- as harpias ---------- */
+  const harpyFace = (hp, tx, ty) => { const dx = tx - hp.x, dy = ty - hp.y; hp.ang = Math.atan2(dy, dx); hp.dir = dirOf(hp.ang, hp.dir); if (Math.abs(dx) > 2) hp.side = dx < 0 ? 'left' : 'right'; };
+  function harpyFly(hp, tx, ty, th, sp, dt) {                         // voa em direção ao ponto (x, y, altura); devolve o que falta (px, em 3D)
+    const dx = tx - hp.x, dy = ty - hp.y, dh = th - hp.h, d = Math.hypot(dx, dy, dh); if (d < 1e-3) return 0;
+    const k = Math.min(1, sp * dt / d); hp.x += dx * k; hp.y += dy * k; hp.h += dh * k; if (Math.hypot(dx, dy) > 3) harpyFace(hp, tx, ty);
+    return Math.max(0, d - sp * dt);
+  }
+  function harpyPerch(w, hp, minD) {                                  // um poleiro livre, longe do atual (o mais alto da mata: copa de embaúba); marcado como dela
+    const list = w.perch[hp.zone].embauba.filter(p => !p.taken && p !== hp.perch), far = list.filter(p => Math.hypot(p.x - hp.x, p.y - hp.y) >= minD), pool = far.length ? far : list;
+    const p = pool[Math.floor(w.rh() * pool.length)] || hp.perch; if (p) p.taken = hp; return p;
+  }
+  function harpyLeave(w, hp) { if (hp.perch && hp.perch.taken === hp) hp.perch.taken = null; hp.perch = null; }
+  function harpyMove(w, hp, scared) {                                 // para outro poleiro (assustada, depois de comer, caçada desfeita)
+    hp.target = null; hp.meal = null; hp.guard = false; hp.next = 'move'; hp.act = 'takeoff'; hp.t = .7; hp.to = harpyPerch(w, hp, HP.perchMin);
+    if (scared) w.events.push({ t: 'h', kind: 'scare', x: hp.x, y: hp.y, h: hp.h });
+  }
+  function findSloth(w, hp, ctx) {                                    // a preguiça mais fácil da mata: no chão pesa mais; nunca uma que o jogador está guardando
+    let best = null, bs = Infinity;
+    for (const s of w.sloths) {
+      if (s.act === 'dead' || s.zone !== hp.zone || Math.hypot(s.x - ctx.px, s.y - ctx.py) < HP.safeTarget) continue;
+      const sc = Math.hypot(s.x - hp.x, s.y - hp.y) * (s.inTree ? 1 : .6) + w.rh() * 60; if (sc < bs) { bs = sc; best = s; }
+    }
+    return best;
+  }
+  const slothSpotOf = s => s.inTree ? { x: s.home.foot.x + (s.bx || 0) * SL.side, y: s.home.foot.y, h: Math.max(10, s.h - 22) } : { x: s.x, y: s.y, h: 12 };
+  function updateHarpy(w, hp, dt, ctx) {
+    hp.clk += dt; hp.cd -= dt; hp.hunger = Math.min(100, hp.hunger + dt * HP.hunger);
+    const timed = ctx.min !== undefined, active = (timed ? ctx.min >= HP.active[0] && ctx.min < HP.active[1] : !!ctx.day) && !ctx.rain, dpl = Math.hypot(hp.x - ctx.px, hp.y - ctx.py);
+    const tg = hp.target, tgOk = tg && tg.act !== 'dead' && w.sloths.includes(tg);
+    switch (hp.act) {
+      case 'sleep': if (active) { hp.act = 'perch'; hp.t = 2; } break;
+      case 'perch':
+        if (!active) { hp.act = 'sleep'; break; }
+        if (dpl < HP.shy) { harpyMove(w, hp, true); break; }                    // gente embaixo: sai voando
+        hp.t -= dt; if (hp.t <= 0) { hp.t = 5 + w.rh() * 9; const q = w.rh(); if (q < .3) hp.side = hp.side === 'left' ? 'right' : 'left'; hp.pose = q > .8 ? 'back' : 'side'; }
+        if (hp.hunger > HP.hungry && hp.cd <= 0 && dpl > 240) {
+          const s = findSloth(w, hp, ctx);
+          if (s) { hp.target = s; hp.act = 'call'; hp.t = 1.4; hp.pose = 'side'; harpyFace(hp, s.x, s.y); w.events.push({ t: 'h', kind: 'call', x: hp.x, y: hp.y, h: hp.h }); }
+        }
+        break;
+      case 'call':
+        hp.t -= dt; if (dpl < HP.shy) { harpyMove(w, hp, true); break; }
+        if (!tgOk) { hp.act = 'perch'; hp.target = null; hp.cd = 30; break; }
+        harpyFace(hp, tg.x, tg.y); if (hp.t <= 0) { hp.act = 'takeoff'; hp.t = .7; hp.next = 'hunt'; }
+        break;
+      case 'takeoff':                                                          // asas erguidas: larga o poleiro e segue para a caça ou para o poleiro novo
+        hp.t -= dt; if (hp.t > 0) break;
+        harpyLeave(w, hp); hp.act = hp.next; if (hp.act === 'hunt') { hp.dt = 0; } else if (!hp.to) hp.to = harpyPerch(w, hp, HP.perchMin);
+        break;
+      case 'hunt': case 'dive': {
+        if (!tgOk) { hp.cd = HP.cd * .3; harpyMove(w, hp, false); break; }
+        const sp = slothSpotOf(tg);
+        if (dpl < HP.scare || Math.hypot(sp.x - ctx.px, sp.y - ctx.py) < HP.guard) { hp.cd = HP.cd * .5; harpyMove(w, hp, true); break; }      // o jogador a espanta (e salva a preguiça)
+        if (hp.act === 'hunt') {
+          harpyFly(hp, sp.x, sp.y, HP.alt, HP.cruise, dt);
+          if (Math.hypot(sp.x - hp.x, sp.y - hp.y) < HP.stoop) { hp.act = 'dive'; w.events.push({ t: 'h', kind: 'strike', x: hp.x, y: hp.y, h: hp.h }); }
+        } else if (harpyFly(hp, sp.x, sp.y, sp.h, HP.dive, dt) < 12) {
+          hp.act = 'grab'; hp.t = .6; hp.won = w.rh() < HP.kill;
+          if (hp.won) {
+            const wasTree = tg.inTree, meal = wasTree ? { x: tg.home.foot.x + 22, y: tg.home.base.y + 4 } : { x: tg.x + 22, y: tg.y + 4 };
+            hp.won = killSloth(w, tg); hp.meal = meal; if (hp.won) w.events.push({ t: 'h', kind: 'kill', x: hp.x, y: hp.y, h: hp.h });
+          }
+          if (!hp.won) w.events.push({ t: 'h', kind: 'miss', x: hp.x, y: hp.y, h: hp.h });
+        }
+        break;
+      }
+      case 'grab':                                                             // a pegada: ou levou, ou errou (a preguiça se agarra ao galho)
+        hp.t -= dt; if (hp.t > 0) break;
+        if (hp.won) { hp.act = 'descend'; harpyFace(hp, hp.meal.x, hp.meal.y); }
+        else { hp.cd = HP.cd * .4; hp.hunger = Math.max(0, hp.hunger - 12); harpyMove(w, hp, false); }
+        break;
+      case 'descend':                                                          // desce em espiral até a carcaça (pouso com asas erguidas)
+        if (harpyFly(hp, hp.meal.x, hp.meal.y, 0, HP.cruise * .8, dt) < 2) { hp.act = 'eat'; hp.h = 0; hp.t = HP.eat; hp.eatT = 0; harpyFace(hp, hp.meal.x - 22, hp.meal.y); }
+        break;
+      case 'eat':
+        hp.t -= dt; hp.guard = dpl < HP.mantle; hp.eatT += dt;
+        if (hp.eatT > 1.5) { hp.eatT = 0; w.events.push({ t: 'h', kind: 'eat', x: hp.x, y: hp.y, h: 0 }); }
+        if (dpl < HP.shy) { hp.hunger *= .5; hp.cd = HP.cd * .5; harpyMove(w, hp, true); }                      // foge da gente, deixando a carcaça
+        else if (hp.t <= 0) { hp.hunger = 0; hp.cd = HP.cd + w.rh() * 60; harpyMove(w, hp, false); }
+        break;
+      case 'move':
+        if (!hp.to) hp.to = harpyPerch(w, hp, HP.perchMin);
+        if (!hp.to) { hp.act = 'perch'; break; }
+        if (harpyFly(hp, hp.to.x, hp.to.y, hp.to.h, HP.cruise, dt) < 2) { hp.act = 'landing'; hp.t = .7; }
+        break;
+      case 'landing':
+        hp.t -= dt; if (hp.t <= 0) { hp.perch = hp.to; hp.to = null; hp.x = hp.perch.x; hp.y = hp.perch.y; hp.h = hp.perch.h; hp.act = 'perch'; hp.t = 4 + w.rh() * 5; }
+        break;
+      default: hp.act = 'move';
+    }
+  }
+
   function update(w, dt, ctx) {
     dt = Math.min(dt, .1); w.time += dt;
     const active = !!ctx.day && !ctx.rain;
@@ -943,6 +1082,7 @@ const Fauna = (() => {
     for (const p of w.panthers) updatePanther(w, p, dt, ctx);
     for (const h of w.cherds) updateCapyHerd(w, h, dt, ctx);
     for (const j of w.jacares) updateJacare(w, j, dt, ctx);
+    for (const hp of w.harpies) updateHarpy(w, hp, dt, ctx);
     for (let i = w.sloths.length - 1; i >= 0; i--) {
       const s = w.sloths[i]; updateSloth(w, s, dt, ctx);
       if (s.act === 'dead' && s.deadT > SL.carcass) { w.sloths.splice(i, 1); w.slothQueue.push({ home: s.home, t: SL.respawn }); }      // a preguiça comida some; outra nasce depois
@@ -959,6 +1099,6 @@ const Fauna = (() => {
   }
   function drain(w) { const e = w.events; w.events = []; return e; }
 
-  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, CAPIVARA, CP, JACARE, JA, JA_POOLS, BREJO, queixadaFrame, pantherFrame, capyFrame, jacareFrame, PREGUICA, SL, slothFrame, killSloth, create, update, drain, antAt, aztecaAt };
+  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, CAPIVARA, CP, JACARE, JA, JA_POOLS, BREJO, queixadaFrame, pantherFrame, capyFrame, jacareFrame, PREGUICA, SL, slothFrame, killSloth, HARPIA, HP, harpyFrame, create, update, drain, antAt, aztecaAt };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Fauna;      // testes em Node: require('../fauna.js')

@@ -51,7 +51,7 @@ test('de dia os pássaros ficam e mudam de poleiro; passam por empoleirado e voa
   }
   assert.ok(seen.has('perch') && seen.has('fly'));
   for (const b of w.birds) { const tx = Math.floor(b.x / TS), ty = Math.floor(b.y / TS); assert.strictEqual(F.zoneAt(tx, ty), b.zone, b.sp + ' saiu da mata: ' + tx + ',' + ty); }
-  assert.ok(w.events.some(e => e.t === 'call') && w.events.every(e => ['call', 'alarm', 'q', 's'].includes(e.t)));
+  assert.ok(w.events.some(e => e.t === 'call') && w.events.every(e => ['call', 'alarm', 'q', 's', 'h'].includes(e.t)));
   assert.ok(w.events.length === Fa.drain(w).length && w.events.length === 0, 'drain esvazia a fila');
 });
 test('susto: quem chega perto faz o pássaro voar para longe, e o bando que está por perto sai junto; de longe ninguém se assusta', () => {
@@ -371,6 +371,7 @@ test('capyFrame/jacareFrame: toda linha existe nos sheets e as constantes batem 
 
 
 /* ============================ preguiças ============================ */
+const mkS = () => { const w = Fa.create(L, F); w.harpies.length = 0; return w; };      // (as harpias têm os seus próprios testes: aqui a mata não tem nenhuma)
 const SLZ = Fa.PREGUICA, SLC = Fa.SL, morning = { ...far, night: false, min: 10 * 60 }, siestaCtx = { ...far, min: 13 * 60 };
 const standSl = (w, s) => { const tx = Math.floor(s.x / TS), ty = Math.floor(s.y / TS); return F.inWild(tx, ty) && F.zoneAt(tx, ty) === s.zone && !F.isBorder(tx, ty) && !F.inWater(tx, ty) && (s.inTree || !solid(tx, ty)); };
 const groundSl = w => {            // a preguiça 0 no chão, a ~60 px do pé da árvore (num ponto livre, com linha livre até lá)
@@ -380,7 +381,7 @@ const groundSl = w => {            // a preguiça 0 no chão, a ~60 px do pé da
 };
 
 test('preguiças: 2 por mata, cada uma na SUA embaúba (galho a 96 ou 74 px), com chão livre ao pé da árvore; nascem penduradas; o mundo e as outras vidas não mudam por causa delas', () => {
-  const w = Fa.create(L, F), a = Fa.create(L, F); assert.strictEqual(w.sloths.length, 4);
+  const w = mkS(), a = mkS(); assert.strictEqual(w.sloths.length, 4);
   for (const z of ['norte', 'sul']) assert.strictEqual(w.sloths.filter(s => s.zone === z).length, 2, z);
   assert.strictEqual(new Set(w.sloths.map(s => s.home)).size, 4, 'uma embaúba para cada');
   for (const s of w.sloths) {
@@ -389,10 +390,10 @@ test('preguiças: 2 por mata, cada uma na SUA embaúba (galho a 96 ou 74 px), co
     assert.ok(s.act === 'hang' && s.inTree && s.u === 1 && s.h === SLC.branchH[s.home.v] && s.id >= 0 && Number.isFinite(s.clk), 'nasce pendurada no galho');
   }
   assert.deepStrictEqual(w.sloths.map(s => [s.id, s.home.x, s.home.y, s.pose, s.bx]), a.sloths.map(s => [s.id, s.home.x, s.home.y, s.pose, s.bx]), 'determinístico');
-  assert.deepStrictEqual(w.trails.map(t => t.pts), Fa.create(L, F).trails.map(t => t.pts)); assert.strictEqual(w.embaubas.length, 20); assert.ok(w.embaubas.every(e => e.v === 0 || e.v === 1));
+  assert.deepStrictEqual(w.trails.map(t => t.pts), mkS().trails.map(t => t.pts)); assert.strictEqual(w.embaubas.length, 20); assert.ok(w.embaubas.every(e => e.v === 0 || e.v === 1));
 });
 test('preguiças: de dia ficam penduradas (de frente, mastigando; às vezes de costas) e DORMEM encolhidas em bolinha de noite, na chuva e na sesta (12h30–14h30); acordam depois', () => {
-  const w = Fa.create(L, F), far2 = { ...far, min: 8 * 60 }, ev = []; const poses = new Set();
+  const w = mkS(), far2 = { ...far, min: 8 * 60 }, ev = []; const poses = new Set();
   for (let t = 0; t < 300; t += .05) { Fa.update(w, .05, { ...far2, min: 8 * 60 }); for (const s of w.sloths) poses.add(s.act + '/' + s.pose); for (const e of Fa.drain(w)) ev.push(e.kind); }
   assert.ok(w.sloths.every(s => s.act === 'hang' && s.inTree), 'antes da janela de descer (9h30) ficam no galho'); assert.ok(poses.has('hang/down') && poses.has('hang/up'), [...poses].join()); assert.ok(ev.includes('munch'), 'mastigam folha');
   for (const [name, ctx] of [['noite', { ...far, night: true, min: 22 * 60 }], ['chuva', { ...far, rain: true, min: 10 * 60 }], ['sesta', siestaCtx]]) {
@@ -401,7 +402,7 @@ test('preguiças: de dia ficam penduradas (de frente, mastigando; às vezes de c
   }
 });
 test('preguiças: na janela da manhã uma DESCE o tronco, passeia devagar perto da árvore (nunca em tronco, na água ou fora da mata), senta, às vezes cochila e SOBE de volta (10 min)', () => {
-  const w = Fa.create(L, F), acts = new Set(), pos = []; for (const s of w.sloths) s.cd = 0;
+  const w = mkS(), acts = new Set(), pos = []; for (const s of w.sloths) s.cd = 0;
   let maxD = 0, trips = 0, was = 'hang';
   for (let t = 0; t < 600; t += .05) {
     Fa.update(w, .05, morning); Fa.drain(w);
@@ -417,33 +418,33 @@ test('preguiças: na janela da manhã uma DESCE o tronco, passeia devagar perto 
   run(w, 200, { ...far, min: 12.2 * 60 }); assert.ok(w.sloths.every(s => s.inTree), 'depois da janela, todas voltam à árvore');
 });
 test('preguiças: devagar (< 8 px/s no chão), de costas e mais lenta ainda no tronco; a corrida de fuga é só ~2x', () => {
-  const w = Fa.create(L, F), s = groundSl(w); s.goal = s.home.base; const x0 = s.x, y0 = s.y; run(w, 2, morning); const v = Math.hypot(s.x - x0, s.y - y0) / 2; assert.ok(s.act === 'walk' && v > 4 && v < 9, 'anda a ' + v.toFixed(1) + ' px/s');
-  const w3 = Fa.create(L, F), r3 = groundSl(w3); r3.goal = r3.home.base; r3.act = 'run'; r3.homing = true; r3.fleeing = true; const rx = r3.x, ry = r3.y; run(w3, 2, morning); assert.ok(Math.hypot(r3.x - rx, r3.y - ry) / 2 > 9 && Math.hypot(r3.x - rx, r3.y - ry) / 2 < 20, 'foge a ~' + SLC.run + ' px/s');
-  const w2 = Fa.create(L, F), s2 = w2.sloths[0], H = SLC.branchH[s2.home.v]; s2.act = 'descend'; s2.pose = 'up'; const t0 = s2.u; run(w2, 1, morning); assert.ok((t0 - s2.u) * H < SLC.climb + .01 && (t0 - s2.u) * H > SLC.climb * .9, 'desce a ~' + SLC.climb + ' px/s: ' + (t0 - s2.u) * H);
+  const w = mkS(), s = groundSl(w); s.goal = s.home.base; const x0 = s.x, y0 = s.y; run(w, 2, morning); const v = Math.hypot(s.x - x0, s.y - y0) / 2; assert.ok(s.act === 'walk' && v > 4 && v < 9, 'anda a ' + v.toFixed(1) + ' px/s');
+  const w3 = mkS(), r3 = groundSl(w3); r3.goal = r3.home.base; r3.act = 'run'; r3.homing = true; r3.fleeing = true; const rx = r3.x, ry = r3.y; run(w3, 2, morning); assert.ok(Math.hypot(r3.x - rx, r3.y - ry) / 2 > 9 && Math.hypot(r3.x - rx, r3.y - ry) / 2 < 20, 'foge a ~' + SLC.run + ' px/s');
+  const w2 = mkS(), s2 = w2.sloths[0], H = SLC.branchH[s2.home.v]; s2.act = 'descend'; s2.pose = 'up'; const t0 = s2.u; run(w2, 1, morning); assert.ok((t0 - s2.u) * H < SLC.climb + .01 && (t0 - s2.u) * H > SLC.climb * .9, 'desce a ~' + SLC.climb + ' px/s: ' + (t0 - s2.u) * H);
   assert.ok(SLC.walk <= 8 && SLC.run < SLC.walk * 3 && SLC.climb < SLC.walk * 1.5, 'velocidades');
 });
 test('preguiças: o jogador a ~180 px de uma preguiça NO CHÃO a faz acenar ("ai-ai"; só a cada 50 s); a < 105 px ela CORRE para o tronco e sobe; de noite, também sobe', () => {
-  const w = Fa.create(L, F), s = groundSl(w); s.goal = null; s.act = 'sit'; s.t = 30;
+  const w = mkS(), s = groundSl(w); s.goal = null; s.act = 'sit'; s.t = 30;
   const at = d => ({ ...morning, px: s.x + d, py: s.y });
   Fa.update(w, .05, at(180)); assert.strictEqual(s.act, 'wave'); assert.ok(Fa.drain(w).some(e => e.t === 's' && e.kind === 'squeak'), 'ai-ai'); assert.deepStrictEqual([Fa.slothFrame(s).row.startsWith('wave_') || Fa.slothFrame(s).row === 'idle_up'], [true]);
   run(w, 5, at(180)); assert.strictEqual(s.act, 'sit', 'depois do aceno senta de novo'); assert.ok(s.waveCd > 40, 'e não acena de novo na hora');
   Fa.update(w, .05, at(80)); assert.ok(s.act === 'run' && s.homing && s.fleeing, 'perto demais: foge: ' + s.act); assert.ok(Fa.drain(w).some(e => e.kind === 'squeak'));
   for (let t = 0; t < 120 && s.act !== 'climb'; t += .05) Fa.update(w, .05, { ...morning, px: -9999, py: -9999 }); assert.ok(s.act === 'climb' && s.inTree && s.dir === 'up', 'chegou ao tronco e subiu de costas: ' + s.act);
   run(w, 30, { ...far, min: 10 * 60 }); assert.ok(s.act === 'hang' || s.act === 'climb');
-  const w2 = Fa.create(L, F), n = groundSl(w2); n.act = 'sit'; n.t = 99; Fa.update(w2, .05, { ...far, night: true, min: 21 * 60 }); assert.ok(n.homing && !n.fleeing, 'de noite volta para casa andando');
+  const w2 = mkS(), n = groundSl(w2); n.act = 'sit'; n.t = 99; Fa.update(w2, .05, { ...far, night: true, min: 21 * 60 }); assert.ok(n.homing && !n.fleeing, 'de noite volta para casa andando');
 });
 test('preguiças no galho: encaram o jogador a < 150 px (de frente, sem mastigar); NÃO descem com ele por perto nem fogem do galho; descendo, o jogador chegando faz voltar', () => {
-  const w = Fa.create(L, F), s = w.sloths[0]; s.cd = 0; s.pose = 'up'; s.t = 0;
+  const w = mkS(), s = w.sloths[0]; s.cd = 0; s.pose = 'up'; s.t = 0;
   for (let i = 0; i < 400; i++) Fa.update(w, .05, { ...morning, px: s.x + 120, py: s.y }); assert.ok(s.act === 'hang' && s.pose === 'down' && s.looking, 'encara: ' + s.act + '/' + s.pose);
   assert.ok(!Fa.drain(w).some(e => e.kind === 'munch') || true);
-  const w2 = Fa.create(L, F), d = w2.sloths[1]; d.act = 'descend'; d.u = .5; d.h = d.u * SLC.branchH[d.home.v]; Fa.update(w2, .05, { ...morning, px: d.x + 100, py: d.y }); assert.strictEqual(d.act, 'climb'); assert.ok(d.fleeing);
+  const w2 = mkS(), d = w2.sloths[1]; d.act = 'descend'; d.u = .5; d.h = d.u * SLC.branchH[d.home.v]; Fa.update(w2, .05, { ...morning, px: d.x + 100, py: d.y }); assert.strictEqual(d.act, 'climb'); assert.ok(d.fleeing);
 });
 test('preguiças e predadores: pantera (ou jacaré em ataque) a < 260 px de uma preguiça no chão a faz correr para o tronco', () => {
-  const w = Fa.create(L, F), s = groundSl(w), p = w.panthers.find(q => q.zone === s.zone); p.act = 'walk'; p.al = 1; p.x = s.x + 200; p.y = s.y; s.act = 'sit'; s.t = 60;
+  const w = mkS(), s = groundSl(w), p = w.panthers.find(q => q.zone === s.zone); p.act = 'walk'; p.al = 1; p.x = s.x + 200; p.y = s.y; s.act = 'sit'; s.t = 60;
   Fa.update(w, .05, morning); assert.ok(s.act === 'run' && s.fleeing, 'foge da pantera: ' + s.act);
 });
 test('slothFrame: toda linha existe no sheet e o quadro cabe nos quadros da linha, em qualquer ação, direção e lado (10 min de jogo, jogador passando perto)', () => {
-  const w = Fa.create(L, F), rows = new Set(SLZ.rows), seen = new Set(); for (const s of w.sloths) s.cd = 0;
+  const w = mkS(), rows = new Set(SLZ.rows), seen = new Set(); for (const s of w.sloths) s.cd = 0;
   for (let t = 0; t < 600; t += .05) {
     const a = w.sloths[0], px = a.x + 160 * Math.cos(t / 20), py = a.y + 160 * Math.sin(t / 20); Fa.update(w, .05, { ...morning, px: (t | 0) % 100 < 50 ? px : -9999, py }); Fa.drain(w);
     for (const s of w.sloths) { const f = Fa.slothFrame(s); assert.ok(rows.has(f.row) && Number.isInteger(f.frame) && f.frame >= 0 && f.frame < SLZ.frames[f.row], f.row + '/' + f.frame + ' (' + s.act + ')'); seen.add(f.row.split('_')[0]); }
@@ -452,7 +453,7 @@ test('slothFrame: toda linha existe no sheet e o quadro cabe nos quadros da linh
   assert.ok(['hang', 'walk', 'sit'].every(a => seen.has(a)), [...seen].join());
 });
 test('HARPIA (gancho): killSloth derruba a preguiça do galho (cai, bate no chão e fica deitada, `die_*` com o quadro deitado); some depois de SL.carcass s e, SL.respawn s depois, nasce outra na MESMA embaúba, só com o jogador longe', () => {
-  const w = Fa.create(L, F), s = w.sloths[2], home = s.home; assert.strictEqual(Fa.killSloth(w, s), true); assert.strictEqual(Fa.killSloth(w, s), false, 'não morre duas vezes'); assert.strictEqual(Fa.killSloth(w, {}), false);
+  const w = mkS(), s = w.sloths[2], home = s.home; assert.strictEqual(Fa.killSloth(w, s), true); assert.strictEqual(Fa.killSloth(w, s), false, 'não morre duas vezes'); assert.strictEqual(Fa.killSloth(w, {}), false);
   assert.ok(!s.inTree && s.act === 'dead' && s.h > 0 && Fa.drain(w).some(e => e.t === 's' && e.kind === 'fall'));
   run(w, 2, morning); assert.ok(s.h === 0 && s.act === 'dead' && standSl(w, s), 'caiu e ficou no chão ao pé da árvore'); const f = Fa.slothFrame(s); assert.ok(/^die_(left|right)$/.test(f.row) && f.frame === SLZ.lying, f.row + '/' + f.frame);
   assert.ok(w.events.some(e => e.kind === 'thud')); assert.strictEqual(w.sloths.length, 4, 'ainda deitada (a harpia come)');
@@ -472,5 +473,93 @@ test('as constantes PREGUICA batem com assets/animais/preguica/sheet.json e com 
 });
 test('com as preguiças a lógica continua barata: < 0,4 ms por atualização (4 preguiças + toda a mata)', () => {
   const w = Fa.create(L, F); for (const s of w.sloths) s.cd = 0; const t0 = process.hrtime.bigint(); for (let i = 0; i < 2000; i++) { Fa.update(w, .05, morning); Fa.drain(w); } const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 2000; assert.ok(ms < .4, ms.toFixed(3) + ' ms');
+});
+
+
+/* ============================ harpias ============================ */
+const HZ = Fa.HARPIA, HPc = Fa.HP, hungry = w => { for (const h of w.harpies) { h.hunger = 100; h.cd = 0; } return w; };
+const am = { ...far, night: false, min: 10 * 60 };
+const mkH = () => { const w = Fa.create(L, F); return w; };
+
+test('harpias: UMA em cada mata, no alto de uma embaúba (poleiro dela), dormindo ou de sentinela; os outros poleiros e o mundo não mudam por causa delas', () => {
+  const w = mkH(); assert.strictEqual(w.harpies.length, 2); assert.deepStrictEqual(w.harpies.map(h => h.zone).sort(), ['norte', 'sul']);
+  for (const h of w.harpies) {
+    assert.ok(h.perch && h.perch.kind === 'embauba' && h.perch.taken === h && h.perch.zone === h.zone && h.perch.h > 160, 'poleiro alto da embaúba'); assert.deepStrictEqual([h.x, h.y, h.h], [h.perch.x, h.perch.y, h.perch.h]);
+    assert.ok(h.act === 'perch' && h.cd >= HPc.cd0[0] && h.cd <= HPc.cd0[1] && h.hunger < 60, 'nasce de sentinela, sem fome e com intervalo');
+  }
+  const a = Fa.create(L, F); assert.deepStrictEqual(w.harpies.map(h => [h.id, h.x, h.y, h.side]), a.harpies.map(h => [h.id, h.x, h.y, h.side]), 'determinístico');
+  assert.strictEqual(new Set(w.birds.map(b => b.perch)).size, w.birds.length, 'nenhum pássaro no poleiro dela'); assert.ok(w.birds.every(b => !w.harpies.some(h => h.perch === b.perch)));
+});
+test('harpias: de noite dormem em bolinha no poleiro, na chuva ficam quietas (não caçam), de manhã acordam; sem fome ou no intervalo, ficam de sentinela (10 min) e nunca caçam', () => {
+  const w = mkH(); const n = { ...far, night: true, min: 22 * 60 }; run(w, 3, n); assert.ok(w.harpies.every(h => h.act === 'sleep' && Fa.harpyFrame(h).row.startsWith('sleep_')));
+  hungry(w); run(w, 120, n); assert.ok(w.harpies.every(h => h.act === 'sleep'), 'dormindo não caça mesmo com fome');
+  run(w, 1, am); assert.ok(w.harpies.every(h => h.act === 'perch' || h.act === 'call'), 'acordaram: ' + w.harpies.map(h => h.act));
+  const w2 = mkH(); for (const h of w2.harpies) { h.hunger = 0; h.cd = 0; } run(w2, 600, am); assert.ok(w2.harpies.every(h => ['perch', 'call'].includes(h.act) || h.hunger > 60) && w2.sloths.length === 4, 'sem fome (< 6 min) não caça');
+  const w3 = hungry(mkH()); run(w3, 300, { ...am, rain: true }); assert.ok(w3.harpies.every(h => h.act === 'perch' || h.act === 'sleep') && w3.sloths.length === 4, 'na chuva não caça');
+});
+test('CAÇA: faminta, de dia, a harpia escolhe uma preguiça, assobia, decola, voa, MERGULHA e a derruba; pousa ao lado da carcaça e COME; sacia, espera e volta ao poleiro (a preguiça renasce)', () => {
+  const w = hungry(mkH()), h = w.harpies[0], seen = new Set(), ev = []; for (const q of w.harpies.slice(1)) q.cd = 1e9;
+  const sl0 = w.sloths.filter(s => s.zone === h.zone).length; let eat0 = null;
+  for (let t = 0; t < 240; t += .05) {
+    Fa.update(w, .05, am); for (const e of Fa.drain(w)) ev.push(e.t + ':' + e.kind);
+    seen.add(h.act); assert.ok(Number.isFinite(h.x + h.y + h.h) && h.h >= -.01, 'valores: ' + [h.x, h.y, h.h, h.act]);
+    if (h.act === 'eat' && eat0 === null) { eat0 = [h.x, h.y]; const c = w.sloths.find(s => s.act === 'dead'); assert.ok(c && Math.hypot(c.x - h.x, c.y - h.y) < 60 && h.h === 0, 'pousou ao lado da carcaça'); assert.ok(/^die_/.test(Fa.slothFrame(c).row)); }
+  }
+  for (const a of ['call', 'takeoff', 'hunt', 'dive', 'grab', 'descend', 'eat', 'move', 'landing', 'perch']) assert.ok(seen.has(a), 'faltou ' + a + ': ' + [...seen].join());
+  for (const k of ['h:call', 'h:strike', 'h:kill', 'h:eat', 's:fall']) assert.ok(ev.includes(k), 'evento ' + k);
+  assert.ok(h.act === 'perch' && h.hunger < 60 && h.cd > 0 && h.perch && h.perch.taken === h, 'saciada, de volta a um poleiro (o dela): ' + [h.act, h.hunger, h.cd, !!h.perch]); assert.strictEqual(w.sloths.filter(s => s.zone === h.zone && s.act !== 'dead').length + w.slothQueue.filter(q => q.home.zone === h.zone).length >= sl0 - 0, true);
+  run(w, 400, am); assert.strictEqual(w.sloths.length, 4, 'a mata se repõe: nasceu outra preguiça'); assert.ok(w.slothQueue.length === 0);
+});
+test('caça: prefere a preguiça NO CHÃO (mais exposta); nunca escolhe uma que o jogador está guardando (< 300 px); a preguiça no chão corre para a árvore quando a harpia mergulha', () => {
+  const w = hungry(mkH()), h = w.harpies[0], zs = w.sloths.filter(s => s.zone === h.zone), g = zs[0];
+  g.act = 'sit'; g.inTree = false; g.u = 0; g.h = 0; g.x = g.home.base.x + 40; g.y = g.home.base.y; g.t = 99; for (const q of w.harpies.slice(1)) q.cd = 1e9;
+  Fa.update(w, .05, am); assert.strictEqual(h.target, g, 'foi atrás da que está no chão');
+  const w2 = hungry(mkH()), h2 = w2.harpies[0]; for (const s of w2.sloths.filter(q => q.zone === h2.zone)) { s.act = 'curl'; } const guarded = { ...am, px: w2.sloths[0].home.foot.x, py: w2.sloths[0].home.foot.y + 80 };
+  run(w2, 5, guarded); assert.ok(h2.target === null || h2.target.zone === h2.zone); assert.ok(!h2.target || Math.hypot(h2.target.x - guarded.px, h2.target.y - guarded.py) >= HPc.safeTarget, 'não escolhe a guardada');
+  const w3 = hungry(mkH()), h3 = w3.harpies[0], g3 = w3.sloths.find(s => s.zone === h3.zone); g3.act = 'sit'; g3.inTree = false; g3.u = 0; g3.h = 0; g3.x = g3.home.base.x; g3.y = g3.home.base.y; g3.t = 99; g3.dir = 'down'; for (const q of w3.harpies.slice(1)) q.cd = 1e9;
+  for (let t = 0; t < 60 && h3.act !== 'hunt'; t += .05) Fa.update(w3, .05, am); h3.x = g3.x + 200; h3.y = g3.y; h3.h = HPc.alt; Fa.update(w3, .05, am); assert.ok(g3.homing && g3.fleeing, 'a preguiça foge da harpia: ' + g3.act);
+});
+test('O JOGADOR SALVA A PREGUIÇA: perto da harpia caçando (< 170 px) ou da presa (< 130 px) ela DESISTE, grita (scare), vai para outro poleiro e a preguiça segue viva; a harpia NUNCA muda de rumo para o jogador', () => {
+  for (const [nome, ptFn] of [['perto da harpia', (h, s) => ({ x: h.x + 100, y: h.y })], ['perto da presa', (h, s) => ({ x: s.home.foot.x + 90, y: s.home.foot.y })]]) {
+    const w = hungry(mkH()), h = w.harpies[0], ev = []; for (const q of w.harpies.slice(1)) q.cd = 1e9;
+    for (let t = 0; t < 60 && h.act !== 'hunt'; t += .05) Fa.update(w, .05, am);
+    assert.strictEqual(h.act, 'hunt', nome); const s = h.target, p = ptFn(h, s); for (let i = 0; i < 60; i++) { Fa.update(w, .05, { ...am, px: p.x, py: p.y }); for (const e of Fa.drain(w)) ev.push(e.kind); }
+    assert.ok(!['hunt', 'dive', 'grab'].includes(h.act), nome + ': desistiu: ' + h.act); assert.ok(ev.includes('scare'), nome + ': gritou'); assert.ok(w.sloths.includes(s) && s.act !== 'dead', 'a preguiça segue viva'); assert.ok(h.cd > 100, 'e ela espera');
+  }
+  const w = mkH(), h = w.harpies[0]; Fa.update(w, .05, { ...am, px: h.x + 60, py: h.y }); assert.ok(h.act === 'takeoff', 'empoleirada com gente embaixo: sai voando'); run(w, 3, { ...am, px: -9999, py: -9999 }); assert.ok(h.act === 'move' || h.act === 'landing' || h.act === 'perch');
+});
+test('a harpia comendo: asas abertas protegendo a presa com o jogador a < 230 px; foge a < 120 px (deixa a carcaça); sem ninguém, termina de comer', () => {
+  const w = hungry(mkH()), h = w.harpies[0]; for (const q of w.harpies.slice(1)) q.cd = 1e9;
+  for (let t = 0; t < 120 && h.act !== 'eat'; t += .05) Fa.update(w, .05, am); assert.strictEqual(h.act, 'eat'); assert.ok(/^eat_/.test(Fa.harpyFrame(h).row));
+  Fa.update(w, .05, { ...am, px: h.x + 200, py: h.y }); assert.ok(h.guard && /^mantle_/.test(Fa.harpyFrame(h).row), 'asas abertas');
+  const hg = h.hunger; Fa.update(w, .05, { ...am, px: h.x + 90, py: h.y }); assert.ok(h.act === 'takeoff' && h.hunger <= hg, 'foge do jogador'); assert.ok(Fa.drain(w).some(e => e.kind === 'scare'));
+});
+test('caça: a pegada pode FALHAR (85% de acerto): a preguiça se salva, a harpia espera e tenta de novo mais tarde; nada quebra', () => {
+  const old = HPc.kill; try {
+    HPc.kill = 0; const w = hungry(mkH()), h = w.harpies[0], ev = []; for (const q of w.harpies.slice(1)) q.cd = 1e9;
+    for (let t = 0; t < 120; t += .05) { Fa.update(w, .05, am); for (const e of Fa.drain(w)) ev.push(e.kind); if (ev.includes('miss')) break; }
+    assert.ok(ev.includes('miss') && !ev.includes('kill') && !ev.includes('fall'), 'errou: ' + ev.join()); run(w, 10, am); assert.ok(w.sloths.length === 4 && w.sloths.every(s => s.act !== 'dead'), 'ninguém morreu'); assert.ok(h.cd > 80 && ['move', 'takeoff', 'landing', 'perch'].includes(h.act), h.act);
+  } finally { HPc.kill = old; }
+});
+test('harpyFrame: toda linha existe no sheet e o quadro cabe nos quadros da linha, em qualquer ação e lado (1 h de jogo, jogador passando); o voo e o mergulho usam as linhas de centro', () => {
+  const w = hungry(mkH()), rows = new Set(HZ.rows), seen = new Set(), c = new Set(HZ.centerRows);
+  for (let t = 0; t < 1800; t += .05) {
+    const p = w.harpies[0], px = (t | 0) % 300 < 40 ? p.x + 400 * Math.cos(t / 9) : -9999; Fa.update(w, .05, { ...am, px, py: p.y + 400 * Math.sin(t / 9) }); Fa.drain(w); for (const h of w.harpies) if (h.cd > 5) h.cd = 5, h.hunger = 100;
+    for (const h of w.harpies) { const f = Fa.harpyFrame(h); assert.ok(rows.has(f.row) && Number.isInteger(f.frame) && f.frame >= 0 && f.frame < HZ.frames[f.row], f.row + '/' + f.frame + ' (' + h.act + ')'); seen.add(h.act); if (h.act === 'dive' || h.act === 'grab') assert.ok(c.has(f.row)); }
+  }
+  for (const a of ['perch', 'dive', 'eat', 'hunt']) assert.ok(seen.has(a), [...seen].join());
+  for (const act of ['sleep', 'perch', 'call', 'takeoff', 'landing', 'dive', 'grab', 'eat', 'move', 'hunt', 'descend']) for (const side of ['left', 'right']) for (const dir of ['left', 'right', 'down', 'up']) for (const hh of [0, 100]) { const f = Fa.harpyFrame({ id: 3, act, side, dir, h: hh, clk: 7.7, pose: 'side', guard: hh > 0 }); assert.ok(rows.has(f.row) && f.frame < HZ.frames[f.row], act + '/' + side + '/' + dir + ' → ' + f.row); }
+});
+test('as constantes HARPIA batem com assets/animais/harpia/sheet.json e com o PNG (tamanho, grade, linhas, quadros por linha, âncoras, pegadas)', () => {
+  const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'assets', 'animais', 'harpia'), meta = JSON.parse(fs.readFileSync(path.join(dir, 'sheet.json'), 'utf8'));
+  const b = fs.readFileSync(path.join(dir, 'sheet.png')); assert.strictEqual(b.toString('latin1', 1, 4), 'PNG'); assert.strictEqual(b[25], 6, 'RGBA (fundo transparente)');
+  assert.deepStrictEqual([b.readUInt32BE(16), b.readUInt32BE(20)], meta.size, 'tamanho do PNG == json'); assert.deepStrictEqual([meta.cell[0] * meta.columns, meta.cell[1] * meta.rows.length], meta.size, 'grade uniforme');
+  assert.deepStrictEqual(meta.cell, HZ.cell); assert.strictEqual(meta.columns, HZ.cols); assert.deepStrictEqual(meta.rows, HZ.rows); assert.deepStrictEqual(meta.frames, HZ.frames); assert.deepStrictEqual(meta.footprintWidth, HZ.foot);
+  assert.deepStrictEqual(meta.rows.filter(r => meta.anchors[r] === 'center'), HZ.centerRows); assert.strictEqual(meta.bodyHeight, HZ.ref); assert.strictEqual(meta.padBottom, HZ.padBottom);
+  assert.ok(Math.max(...Object.values(HZ.frames)) <= HZ.cols && HZ.dive < HZ.frames.strike_right && HZ.grab < HZ.frames.strike_right, 'quadros do mergulho existem');
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['sheet.json', 'sheet.png'], 'a pasta só tem o que o jogo usa');
+});
+test('com as harpias e as preguiças a lógica continua barata: < 0,5 ms por atualização (caçando)', () => {
+  const w = hungry(mkH()); const t0 = process.hrtime.bigint(); for (let i = 0; i < 2000; i++) { Fa.update(w, .05, am); Fa.drain(w); for (const h of w.harpies) if (h.cd > 1) h.cd = 0; } const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 2000; assert.ok(ms < .5, ms.toFixed(3) + ' ms');
 });
 

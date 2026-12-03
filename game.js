@@ -70,6 +70,7 @@
   const PAIMGS = {};                      // sprite sheet das panteras (assets/animais/pantera/sheet.png): PAIMGS.frames[linha][quadro] e PAIMGS.eyes[linha][quadro] (onde estão os olhos amarelos, para brilhar à noite)
   const QIMGS = {};                       // sprite sheet dos queixadas (assets/animais/queixada/sheet.png) recortado em QIMGS.frames[linha][quadro]
   const SLIMGS = {};                      // sprite sheet das preguiças (assets/animais/preguica/sheet.png) recortado em SLIMGS.frames[linha][quadro] (cada linha tem os seus quadros: Fauna.PREGUICA.frames)
+  const HAIMGS = {};                      // sprite sheet das harpias (assets/animais/harpia/sheet.png) recortado em HAIMGS.frames[linha][quadro]
   const PIMGS = {};                       // sprites de pesca (assets/pesca/*.png): peixes, equipamentos, boia, doca, estaca, margem
   // recorta a sheet dos queixadas em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: QUEIXADA). Sheet que não carregou = quadros vazios (nunca lança).
   function sliceQueixada() {
@@ -78,6 +79,14 @@
     rows.forEach((n, r) => {
       QIMGS.frames[n] = [];
       for (let f = 0; f < Z.cols; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); QIMGS.frames[n].push(c); }
+    });
+  }
+  // recorta a sheet das harpias em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: HARPIA), só os quadros que a linha tem. Sheet que não carregou = quadros vazios (nunca lança).
+  function sliceHarpy() {
+    const Z = Fauna.HARPIA, sh = HAIMGS.sheet, [cw, ch] = Z.cell, ok = !!sh && sh.width >= cw * Z.cols && sh.height >= ch * Z.rows.length; HAIMGS.frames = {};
+    Z.rows.forEach((n, r) => {
+      HAIMGS.frames[n] = [];
+      for (let f = 0; f < Z.frames[n]; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); HAIMGS.frames[n].push(c); }
     });
   }
   // recorta a sheet das preguiças em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: PREGUICA), só os quadros que a linha tem. Sheet que não carregou = quadros vazios (nunca lança).
@@ -788,6 +797,14 @@
         if (kind === 'squeak') { tone(1500, .07, 'sine', .07 * q, 500); tone(1900, .06, 'sine', .06 * q, 300, .1); }
         else if (kind === 'call') { tone(900, .14, 'sine', .06 * q, 500); tone(1200, .1, 'sine', .05 * q, 200, .16); }
         else noise(.2, .05 * q, 1200, 'lowpass', 0, 1800);
+      },
+      harpia(kind, v = 1) {        // o assobio agudo e descendente da harpia (chamado), o grito do mergulho, a pegada e o susto
+        const q = Math.max(.2, v);
+        if (kind === 'call') { tone(2300, .38, 'sine', .06 * q, -1000); tone(2100, .34, 'sine', .05 * q, -900, .46); }
+        else if (kind === 'strike') { noise(.4, .08 * q, 2200, 'bandpass', 0, 3200); tone(1700, .22, 'sawtooth', .04 * q, -900, .05); }
+        else if (kind === 'kill') { tone(95, .13, 'sine', .1 * q, -40); noise(.1, .07 * q, 700, 'lowpass', 0, 500); tone(1900, .1, 'square', .03 * q, -700); }
+        else if (kind === 'scare') { tone(2500, .2, 'sawtooth', .045 * q, -1400); noise(.25, .05 * q, 1800, 'highpass', 0, 3000); }
+        else noise(.12, .04 * q, 1500, 'bandpass', 0, 700);
       },
       preguica(kind, v = 1) {      // o "ai-ai" agudo e curtinho da preguiça (aceno, susto, filhote nascendo) e o baque de quem cai
         const q = Math.max(.2, v);
@@ -2367,7 +2384,7 @@
   }
 
   /* ---------------- a vida das matas: formigas, besouros e pássaros ---------------- */
-  let faunaSndP = 0, hissToastT = -99;
+  let faunaSndP = 0, hissToastT = -99, harpToastT = -99;
   function faunaSound(ev) {
     if ((ev.kind === 'drink') && running) ring(ev.x, ev.y - 2, 'rgba(220,242,255,.9)', 2, 13, .75);      // marolas na água de quem bebe
     if (ev.t === 'p') {                                  // a pantera: ouve-se de mais longe (14 tiles); o rugido do bote e o rosnado têm o seu próprio intervalo
@@ -2381,6 +2398,15 @@
       if (ev.t === 'j' && ev.kind === 'hiss' && d < 6 && time - hissToastT > 45) { hissToastT = time; toast('🐊 Chiii! O jacaré não gosta de visita: dê espaço a ele.', 'bad'); }
       if (Snd.muted || d > 12 || time - faunaSndP < .6) return;
       faunaSndP = time; if (ev.t === 'j') Snd.jacare(ev.kind, clamp(1 - d / 12, .2, 1)); else Snd.capivara(ev.kind, clamp(1 - d / 12, .2, 1)); return;
+    }
+    if (ev.t === 'h') {                                  // harpia: ouve-se de longe (16 tiles); o mergulho avisa o jogador (uma vez por 40 s); penas ao pegar a presa, migalhas ao comer
+      const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS;
+      if (running && ev.kind === 'strike' && d < 14 && time - harpToastT > 40) { harpToastT = time; toast('🦅 A harpia mergulhou sobre uma preguiça! Corra até lá para espantá-la.', 'bad'); }
+      if (running && ev.kind === 'scare' && d < 12 && time - harpToastT > 25) { harpToastT = time; toast('🦅 A harpia foi embora (e a preguiça respira aliviada).', 'good'); }
+      if (running && ev.kind === 'kill') burst(ev.x, ev.y - ev.h, 10, ['#2b2f3a', '#e9edf2', '#454b5a'], { min: 15, max: 60, up: -20, r0: 1.4, r1: 3, life: 1.1, g: 70 });
+      if (running && ev.kind === 'eat') burst(ev.x, ev.y - 10, 2, ['#8a5a32', '#6a4020'], { min: 8, max: 26, up: 24, r0: 1.2, r1: 2.2, life: .7, g: 70 });
+      if (ev.kind === 'eat' || Snd.muted || !running || d > 16 || time - faunaSndP < 1) return;
+      faunaSndP = time; Snd.harpia(ev.kind, clamp(1 - d / 16, .2, 1)); return;
     }
     if (ev.t === 's') {                                  // preguiça: folhinha que cai quando mastiga (visual), "ai-ai" do aceno e o baque da queda (som, só perto)
       if (ev.kind === 'munch' && running) burst(ev.x, ev.y - ev.h, 2, ['#6fbf3a', '#3f9a3c', '#9bd45a'], { min: 4, max: 14, up: -6, r0: 1.4, r1: 2.4, life: 1.1, g: 40 });
@@ -2432,7 +2458,8 @@
     for (const m of fauna.queixadas) if (seen(m.x, m.y - 40, 70)) list.push({ y: m.y, d: () => drawQueixada(m) });
     for (const c of fauna.carcasses) if (seen(c.x, c.y - 40, 70)) list.push({ y: c.y, d: () => drawQueixada(c, Math.min(1, (Fauna.P.carcass - c.age) / 8)) });
     for (const p of fauna.panthers) if (p.al > 0 && seen(p.x, p.y - 60, 130)) list.push({ y: p.y, d: () => drawPantera(p) });
-    for (const s of fauna.sloths) if (!s.inTree && seen(s.x, s.y - s.h - 30, 70)) list.push({ y: s.y, d: () => drawPreguica(s) });      // (as penduradas e as subindo o tronco são desenhadas junto da embaúba: drawPreguicaTree)
+    for (const s of fauna.sloths) if (!s.inTree && seen(s.x, s.y - s.h - 30, 70)) list.push({ y: s.y, d: () => drawPreguica(s) });
+    for (const hp of fauna.harpies) if (!harpyAir(hp) && seen(hp.x, hp.y - hp.h - 30, 90)) list.push({ y: hp.y + 2, d: () => drawHarpia(hp) });      // (a harpia no poleiro ou no chão; em voo: drawFlyers, por cima das copas)      // (as penduradas e as subindo o tronco são desenhadas junto da embaúba: drawPreguicaTree)
     for (const d of fauna.decor) if (seen(d.x, d.y - 40, 90)) list.push({ y: d.y, d: () => drawBrejo(d) });
     for (const m of fauna.capivaras) if (seen(m.x, m.y - 30, 70)) list.push({ y: m.y, d: () => drawCapivara(m) });
     for (const j of fauna.jacares) if (seen(j.x, j.y - 30, 110)) list.push({ y: j.y, d: () => drawJacare(j) });
@@ -2494,7 +2521,8 @@
     const Z = Fauna.PREGUICA, f = Fauna.slothFrame(s), img = SLIMGS.frames && SLIMGS.frames[f.row] && SLIMGS.frames[f.row][f.frame]; if (!img) return;
     const sc = Z.h / Z.ref, w = Z.cell[0] * sc, h = Z.cell[1] * sc, moving = s.act === 'walk' || s.act === 'run', dead = s.act === 'dead';
     Art.shadow(g, s.x, s.y - 1, Z.foot[f.row] * sc * .5, 5, .3 * (1 - clamp(s.h / 140, 0, .75)));
-    g.save(); g.translate(s.x, s.y - s.h - (moving ? Math.abs(Math.sin(s.clk * Z.fps[s.act] * Math.PI)) * 1.2 : 0));
+    g.save(); if (dead) g.globalAlpha = clamp((Fauna.SL.carcass - s.deadT) / 10, 0, 1);                              // a carcaça desbota no fim (a harpia terminou de comer)
+    g.translate(s.x, s.y - s.h - (moving ? Math.abs(Math.sin(s.clk * Z.fps[s.act] * Math.PI)) * 1.2 : 0));
     if (s.act === 'sleep') g.scale(1, 1 + Math.sin(s.clk * 1.2) * .016);                       // respira
     else if (dead && s.h > 0) g.rotate(s.clk * 5 * (s.side === 'left' ? -1 : 1));              // despenca rodando
     g.drawImage(img, -w / 2, -h + Z.padBottom * sc, w, h); g.restore();
@@ -2516,9 +2544,21 @@
       }
     }
   }
+  const harpyAir = hp => hp.act === 'move' || hp.act === 'hunt' || hp.act === 'dive' || hp.act === 'grab' || (hp.act === 'descend' && hp.h > 30);
+  function drawHarpia(hp) {                           // a harpia: o quadro vem do fauna.js (ação + direção); aqui só se escala e ancora (pés, ou o centro do corpo no voo), com a sombra no chão
+    const Z = Fauna.HARPIA, f = Fauna.harpyFrame(hp), img = HAIMGS.frames && HAIMGS.frames[f.row] && HAIMGS.frames[f.row][f.frame]; if (!img) return;
+    const sc = Z.h / Z.ref, w = Z.cell[0] * sc, h = Z.cell[1] * sc, center = Z.centerRows.includes(f.row), air = harpyAir(hp), onPerch = hp.act === 'perch' || hp.act === 'sleep' || hp.act === 'call' || hp.act === 'landing' || (hp.act === 'takeoff' && hp.h > 40);
+    if (!onPerch) Art.shadow(g, hp.x, hp.y, Z.foot[f.row] * sc * .5, 5 + (air ? 2 : 0), .3 * (air ? clamp(1 - hp.h / 300, .25, 1) : 1));
+    const bob = air ? Math.sin(time * 3 + hp.id) * 1.5 : hp.act === 'sleep' ? Math.sin(hp.clk * 1.2) * .6 : 0;
+    g.save(); g.translate(hp.x, hp.y - hp.h + bob);
+    if (hp.act === 'dive') g.rotate((hp.side === 'left' ? -1 : 1) * .12);
+    if (center) g.drawImage(img, -w / 2, -h / 2, w, h); else g.drawImage(img, -w / 2, -h + Z.padBottom * sc, w, h);
+    g.restore();
+  }
   function drawFlyers(vx0, vy0, vx1, vy1) {             // pássaros da mata em voo: por cima de tudo (passam sobre as copas)
     if (!fauna) return;
     for (const b of fauna.birds) if (b.state === 'fly' && b.al > 0 && b.x > vx0 - 120 && b.x < vx1 + 120 && b.y - b.h > vy0 - 120 && b.y - b.h < vy1 + 120) Art.drawBird(g, Art.birds, b, time);
+    for (const hp of fauna.harpies) if (harpyAir(hp) && hp.x > vx0 - 150 && hp.x < vx1 + 150 && hp.y - hp.h > vy0 - 150 && hp.y - hp.h < vy1 + 150) drawHarpia(hp);
   }
 
   function drawSkyLife() {
@@ -3019,7 +3059,7 @@
       SaveManager.session.startNew(prev); save();
     }
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, SLIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, SLIMGS, HAIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {
@@ -3060,6 +3100,7 @@
       jobs.push(...Animals.load(load));
       jobs.push(load('assets/animais/queixada/sheet.png', QIMGS, 'sheet').then(sliceQueixada));
       jobs.push(load('assets/animais/preguica/sheet.png', SLIMGS, 'sheet').then(sliceSloth));
+      jobs.push(load('assets/animais/harpia/sheet.png', HAIMGS, 'sheet').then(sliceHarpy));
       jobs.push(load('assets/animais/pantera/sheet.png', PAIMGS, 'sheet').then(slicePantera));
       jobs.push(load('assets/animais/capivara/sheet.png', CAPIMGS, 'sheet').then(() => slicePoses(CAPIMGS, Fauna.CAPIVARA)));
       jobs.push(load('assets/animais/jacare/sheet.png', JACIMGS, 'sheet').then(() => slicePoses(JACIMGS, Fauna.JACARE)));

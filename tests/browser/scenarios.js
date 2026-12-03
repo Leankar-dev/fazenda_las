@@ -1202,6 +1202,7 @@
       const vazio = Z.rows.filter(r => !(SI.frames && SI.frames[r] && SI.frames[r].length === Z.frames[r] && SI.frames[r].every(c => c.width === Z.cell[0] && c.height === Z.cell[1] && opacos(c) > 600)));
       ok('preguiças: o sheet carregou e foi recortado em ' + Z.rows.length + ' linhas (de 2 a 6 quadros de ' + Z.cell.join(' × ') + '), todos com o bicho desenhado', vazio.length === 0 && SI.sheet.width === Z.cell[0] * Z.cols && SI.sheet.height === Z.cell[1] * Z.rows.length, vazio.join(','));
       G.Fauna.P.hideFrom = 0; G.Fauna.P.hideTo = 1e9;                                       // (as panteras ficam na toca: só estas verificações)
+      FA.harpies.length = 0;                                                                // (e a mata sem harpias: o cenário `harpia` cuida delas)
       ok('4 preguiças, 2 por mata, cada uma na SUA embaúba (sólida, em pé), penduradas no galho', FA.sloths.length === 4 && FA.sloths.filter(s => s.zone === 'norte').length === 2 && FA.sloths.every(s => s.act === 'hang' && s.inTree && G.trees.some(t => t.embauba && t.x === s.home.x && t.y === s.home.y) && G.blocked(s.home.x, s.home.y) && !G.blocked(Math.floor(s.home.base.x / 64), Math.floor(s.home.base.y / 64))), FA.sloths.map(s => s.act).join());
       const look = s => { const cv = $('game'), z = G.getZoom(), t = s.home; G.P.x = t.x * 64 + 32; G.P.y = (t.y + 1) * 64 + 170; G.cam.x = G.P.x - cv.clientWidth / 2 / z; G.cam.y = G.P.y - cv.clientHeight / 2 / z - 70; };
       const far = () => { G.P.x = 2 * 64; G.P.y = 30 * 64; };
@@ -1233,6 +1234,47 @@
       ok('killSloth: a preguiça cai do galho e fica deitada no chão (die_*), desenhada sem erro', k.act === 'dead' && k.h === 0 && !k.inTree && /^die_/.test(G.Fauna.slothFrame(k).row) && !window.__errs.length, k.act + '/' + k.h);
       far(); tick(G, Math.ceil((SL.carcass + SL.respawn + 10) * 10), .1); ok('a carcaça some e, passado o tempo, nasce outra na MESMA embaúba (pendurada)', FA.sloths.length === 4 && !FA.sloths.includes(k) && FA.sloths.some(q => q.home === home && q.inTree), FA.sloths.length);
       ok('o save não ganhou nada das preguiças (ambiente)', !JSON.stringify(S).includes('preguica') && !JSON.stringify(S).includes('sloth') && !('sloths' in S), '');
+      ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
+
+  /* AS HARPIAS (fauna.js: HARPIA/HP; assets/animais/harpia/sheet.png): o sheet carregou e foi recortado (33 linhas); uma por mata, no alto de uma embaúba; dormem de noite; caçam a preguiça (assobio, voo, mergulho,
+     pegada), comem a carcaça; o jogador a espanta. A lógica fina está em tests/fauna.test.js: aqui é o jogo de verdade (desenho, sons/eventos, avisos, save). */
+  S_['harpia'] = {
+    seed() { T.reset(); },
+    async run() {
+      await bootReady(); const G = await startNew(0), S = G.S, FA = G.fauna, Z = G.Fauna.HARPIA, HP = G.Fauna.HP, HI = G.HAIMGS;
+      const opacos = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n; };
+      const vazio = Z.rows.filter(r => !(HI.frames && HI.frames[r] && HI.frames[r].length === Z.frames[r] && HI.frames[r].every(c => c.width === Z.cell[0] && c.height === Z.cell[1] && opacos(c) > 500)));
+      ok('harpia: o sheet carregou e foi recortado em ' + Z.rows.length + ' linhas (de 1 a 7 quadros de ' + Z.cell.join(' × ') + '), todos com a ave desenhada', vazio.length === 0 && HI.sheet.width === Z.cell[0] * Z.cols && HI.sheet.height === Z.cell[1] * Z.rows.length, vazio.join(','));
+      G.Fauna.P.hideFrom = 0; G.Fauna.P.hideTo = 1e9;
+      const cv = $('game'), look = (x, y, dy = 0) => { const z = G.getZoom(); G.P.x = x; G.P.y = y + 220; G.cam.x = x - cv.clientWidth / 2 / z; G.cam.y = y - cv.clientHeight / 2 / z + dy; };
+      const far = () => { G.P.x = 2 * 64; G.P.y = 30 * 64; };
+      const hp = FA.harpies[0], hp2 = FA.harpies[1];
+      S.rain = false; S.energy = 100; S.min = 8 * 60; far(); tick(G, 30, .1); for (const h of FA.harpies) { look(h.x, h.y - h.h * .4, -20); steps(G, 3); }
+      ok('2 harpias, uma em cada mata, empoleiradas no alto de uma embaúba', FA.harpies.length === 2 && new Set(FA.harpies.map(h => h.zone)).size === 2 && FA.harpies.every(h => h.act === 'perch' && h.h > 160 && G.trees.some(t => t.embauba && Math.abs(t.x * 64 + 32 - h.x) < 40 && Math.abs((t.y + 1) * 64 + 4 - h.y) < 4)), FA.harpies.map(h => h.act + '/' + Math.round(h.h)).join());
+      ok('desenhou as harpias de sentinela sem erro JS', !window.__errs.length && FA.harpies.every(h => h.act === 'perch'), window.__errs.join('|'));
+      S.min = 21 * 60; tick(G, 400, .1); const dorme = FA.harpies.every(h => h.act === 'sleep'); look(hp.x, hp.y - hp.h * .4, -20); steps(G, 3);
+      ok('à noite dormem em bolinha no poleiro (e desenhou sem erro)', dorme && !window.__errs.length, FA.harpies.map(h => h.act).join());
+      // a caça (a mata do hp; a outra fica quieta): assobio → voo → mergulho → pegada → pouso → come
+      S.min = 8 * 60; tick(G, 100, .1); hp2.cd = 1e9; hp.hunger = 100; hp.cd = 0; far();
+      const seen = new Set(); let drawn = 0;
+      G.Fauna.HP.shy = 0; G.Fauna.HP.scare = 0; G.Fauna.HP.guard = 0; G.Fauna.HP.safeTarget = 0;          // (o jogador fica DENTRO do quadro para o desenho: aqui não espanta; o espanto é testado no fim)
+      for (let i = 0; i < 6000 && !(seen.has('eat') && hp.act === 'perch'); i++) {
+        tick(G, 1, .1); seen.add(hp.act);
+        if (['hunt', 'dive', 'grab', 'descend', 'eat', 'move', 'takeoff', 'call', 'landing'].includes(hp.act) && !(i % 25)) { look(hp.x, hp.y - hp.h, 0); steps(G, 2); drawn++; far(); }
+      }
+      for (const a of ['call', 'hunt', 'dive', 'grab', 'descend', 'eat', 'move', 'perch']) if (!seen.has(a)) ok('a harpia passou por ' + a, false, [...seen].join());
+      ok('caçou: assobiou, voou, mergulhou, derrubou a preguiça, pousou e comeu; voltou ao poleiro saciada', seen.has('dive') && seen.has('eat') && hp.act === 'perch' && hp.hunger < 60 && hp.cd > 100, [...seen].join('/'));
+      ok('a preguiça caçada saiu do galho (a carcaça, e depois uma nova nasce)', FA.sloths.filter(s => s.zone === hp.zone).length <= 2 && (FA.slothQueue.length > 0 || FA.sloths.some(s => s.act === 'dead') || FA.sloths.length === 4), FA.sloths.length + '/' + FA.slothQueue.length);
+      ok('desenhou a harpia em voo, mergulhando, pousando e comendo (' + drawn + ' quadros) sem erro JS', drawn > 4 && !window.__errs.length, window.__errs.join('|'));
+      // o jogador espanta a harpia caçando (valores de verdade)
+      Object.assign(G.Fauna.HP, { shy: 120, scare: 170, guard: 130, safeTarget: 300 });
+      S.min = 8 * 60; tick(G, 100, .1); hp.hunger = 100; hp.cd = 0; far(); for (let i = 0; i < 600 && hp.act !== 'hunt'; i++) tick(G, 1, .1);
+      const caught = hp.act === 'hunt'; G.P.x = hp.x + 60; G.P.y = hp.y; tick(G, 5, .1);
+      ok('o jogador a < 170 px da harpia caçando a espanta: ela desiste e vai para outro poleiro', caught && !['hunt', 'dive', 'grab'].includes(hp.act), hp.act);
+      steps(G, 3); far(); tick(G, 200, .1); steps(G, 3);
+      ok('o save não ganhou nada das harpias (ambiente)', !JSON.stringify(S).includes('harpia') && !('harpies' in S), '');
       ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
     },
   };

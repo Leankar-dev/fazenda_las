@@ -37,7 +37,7 @@ const SCENARIOS = [
   'rebanho-loja', 'rebanho-loja-carregar',                                             // Fase 6 (ovelhas): aba Rebanho, compra de estruturas, venda, cesto, oficina
   'ovelhas-coelhos', 'ovelhas-save',                                                   // Fase 5 (ovelhas): bichos vivos — IA, quadros, tosquia, produto do coelho, fuga, descanso, save
   'recintos',                                                                          // Fase 4 (ovelhas): curral ampliado, pasto, coelheira; cerca, portões, lotação, E, sheets
-  'floresta', 'floresta-save', 'preguica',                                                          // As matas (norte acima da casa e sul): trilhas, clareiras, acuris; mundo, machado, desenho e save
+  'floresta', 'floresta-save', 'preguica', 'harpia',                                                          // As matas (norte acima da casa e sul): trilhas, clareiras, acuris; mundo, machado, desenho e save
   'mapa-golden', 'mapa-save-antigo',                                                // Fase 3 (ovelhas): fazenda de 64 x 49 - o mundo antigo igual ao golden; save do mapa antigo migrado
   'lock-bloqueada', 'lock-silenciosa', 'lock-fecha-sozinha', 'lock-cede', 'lock-roubado', 'lock-sem-api',                                     // Fase 2c: Web Locks (2ª aba não inicia nem grava; Assumir aqui; roubo; sem API)
 ];
