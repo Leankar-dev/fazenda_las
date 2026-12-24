@@ -7,8 +7,9 @@ import { pisoEm } from './construcoes.js';
 import { FERRAMENTAS, copia, maosDe, mistura, novaPose, poseDe } from './ferramentas.js';
 
 const GIRO = [0, Math.PI, -Math.PI / 2, Math.PI / 2];      // P.dir: 0 baixo (+Z) · 1 cima · 2 esquerda · 3 direita
-const PASSO = 8 / (2 * Math.PI), FADE = .18, FADE_ACAO = .09, SELA = .5;      // ciclos por unidade de P.passo (WALK_FREQ do game.js); transições, em s; quanto o quadril sobe montado (até o cavalo da fase 6)
+const PASSO = 8 / (2 * Math.PI), FADE = .18, FADE_ACAO = .09;      // ciclos por unidade de P.passo (WALK_FREQ do game.js); transições, em s
 export const MODELOS = { fazendeiro: 'elias', fazendeira: 'karen', leandro: 'leandro' };      // CHARACTERS do game.js → manifesto
+const MONTADO = { pesca: null, jogador: { montado: true, acao: 'parado', ferramenta: '', detalhe: '', t: 0 } };      // na sela: sem ferramenta nem luvas
 const REF = 1.897, CIMA = new THREE.Vector3(0, 1, 0), LADOS = ['Left', 'Right'];
 const prende = (v, a, b) => Math.max(a, Math.min(b, v)), faixa = (a, b, v) => { const t = prende((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, frac = v => v - Math.floor(v);
 const giraAte = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -94,7 +95,7 @@ export async function criaPersonagem(modelos, ferramentas, quem, prepara = async
 
   const pos = new THREE.Vector3(), antes = new THREE.Vector3(), vel = new THREE.Vector3(), desl = new THREE.Vector3(), alvo = new THREE.Vector3(), polo = new THREE.Vector3(), eixo = new THREE.Vector3(), qc = new THREE.Quaternion(), joe = new THREE.Vector3();
   const p2 = LADOS.map(() => ({ modo: 'novo', p: new THREE.Vector3(), de: new THREE.Vector3(), para: new THREE.Vector3(), giro: 0, giroDe: 0, s0: 0, t: 0, incl: 0 }));      // os dois pés, em coordenadas do MUNDO
-  const pose = novaPose(), velha = novaPose(), agora = novaPose(); let fonte = '', tFonte = 1, giro = 0, dirAnt = -1, passoAnt = null, loco = 0, sobe = 0, chaoY = 0, ultimo = '';
+  const pose = novaPose(), velha = novaPose(), agora = novaPose(); let fonte = '', tFonte = 1, giro = 0, dirAnt = -1, passoAnt = null, loco = 0, sobe = 0, chaoY = 0;
   for (const p of [pose, velha, agora]) copia(p, FERRAMENTAS.forcado.leva);
   if (quem) { querendo = quem; veste(await carrega(quem)); }
 
@@ -166,10 +167,22 @@ export async function criaPersonagem(modelos, ferramentas, quem, prepara = async
     const peso = faixa(0, .25, j.t) * (1 - faixa(.8, 1, j.t)); [[eu.dir, m[0], -1], [eu.esq, m[1], 1]].forEach(([k, p, s]) => { k.mao.getWorldPosition(vc); ponto(p, desl); desl.lerpVectors(vc.clone(), desl, peso); polo.set(.6 * s, -.6, -.4).applyAxisAngle(CIMA, y); alcanca(k.braco, k.ante, k.mao, desl, polo); fecha(k, .6); });
   }
 
+  /* Na sela: o quadril senta no lombo, os pés vão aos estribos e as mãos às rédeas, tudo medido a partir do assento. O tronco é do clipe `ride`. */
+  const punho = [new THREE.Vector3(), new THREE.Vector3()]; let comRedeas = false;
+  function cavalga(sela) {
+    maos(MONTADO, MONTADO.jogador, 0, 0); eu.quadris.getWorldPosition(va); quadril(sela.p.y + .1 * eu.esc - va.y);
+    const y = sela.giro, e = eu.esc, S = sela.escala, no = (x, h, z, s) => s.set(x, h, z).applyAxisAngle(CIMA, y).add(sela.p);
+    eu.pernas.forEach((L, i) => { const s = i ? -1 : 1; no(.36 * S * s, -.74 * e, .1 * e, alvo); polo.set(.55 * s, .15, 1).applyAxisAngle(CIMA, y); alcanca(L.coxa, L.joelho, L.pe, alvo, polo); qm.setFromAxisAngle(CIMA, y).multiply(q1.setFromAxisAngle(vd.set(1, 0, 0), -.12)); poeMundo(L.pe, qc.copy(qm).multiply(L.qPe)); poeMundo(L.dedo, qc.copy(qm).multiply(L.qDedo)); });
+    [eu.esq, eu.dir].forEach((m, i) => { const s = i ? -1 : 1; no(.09 * s, .3 * e, .4 * e, desl); eixo.set(.25 * s, .95, .1).applyAxisAngle(CIMA, y).normalize(); polo.set(.5 * s, -.8, -.4).applyAxisAngle(CIMA, y); segura(m, desl, eixo, polo); fecha(m, 1); punho[i].copy(m.centro).applyMatrix4(m.mao.matrixWorld); });
+    comRedeas = true;
+  }
+
   return {
+    punhos: () => comRedeas ? punho : null,      // [esquerda, direita] segurando as rédeas neste quadro
     grupo: corpo, atual: () => querendo, get pessoa() { return eu; }, pes: p2, ferramenta: () => naMao, prontas,
-    atualiza(q, dt) {
-      const j = q.jogador; if (j.quem) troca(j.quem); if (!eu) return;
+    /* sela = { p, giro, escala } do cavalo montado (bichos.js), ou null */
+    atualiza(q, dt, sela = null) {
+      const j = q.jogador; comRedeas = false; if (j.quem) troca(j.quem); if (!eu) return;
       pos.set(j.x * M, 0, j.y * M); desl.subVectors(pos, antes); antes.copy(pos); const pulou = passoAnt === null || desl.length() > 1;      // dormiu, desmaiou, começou: sem passo gigante
       const dp = pulou ? 0 : j.passo - passoAnt; passoAnt = j.passo; if (pulou) { vel.set(0, 0, 0); for (const f of p2) f.modo = 'novo'; }
       const ritmo = dt > 0 && dp > 0 && !j.montado ? dp * PASSO / dt : 0; if (dt > 0 && !pulou) { desl.divideScalar(dt); if (ritmo > 0 || j.montado) vel.lerp(desl, Math.min(1, dt * 20)); else vel.set(0, 0, 0); }
@@ -177,10 +190,10 @@ export async function criaPersonagem(modelos, ferramentas, quem, prepara = async
       // o corpo olha para onde anda; nas ações, e quando o jogo vira o jogador parado, manda o P.dir
       if (pulou) { giro = GIRO[j.dir] || 0; corpo.rotation.y = giro; } else if (rapidez > .3 && !agindo) giro = Math.atan2(vel.x, vel.z); else if (agindo || j.dir !== dirAnt) giro = GIRO[j.dir] || 0; dirAnt = j.dir;
       corpo.rotation.y = giraAte(corpo.rotation.y, giro, 1 - Math.exp(-dt * (agindo ? 22 : 13)));
-      const piso = pisoEm(q.estruturas, j.x, j.y); chaoY = pulou ? piso : chaoY + (piso - chaoY) * (1 - Math.exp(-dt * 14)); const ar = j.alt * M + (j.montado ? SELA : 0); corpo.position.set(pos.x, chaoY + ar, pos.z); corpo.updateMatrixWorld(true);
+      const piso = pisoEm(q.estruturas, j.x, j.y); chaoY = pulou ? piso : chaoY + (piso - chaoY) * (1 - Math.exp(-dt * 14)); const ar = j.alt * M, monta = j.montado && sela; corpo.position.set(pos.x, chaoY + ar, pos.z); if (monta) { corpo.rotation.y = giro = sela.giro; corpo.position.copy(sela.p); corpo.position.y -= eu.quadrilY - .1 * eu.esc; } corpo.updateMatrixWorld(true);
       const ciclo = anima(q, j, dt, rapidez); eu.cena.updateMatrixWorld(true);
       if (j.montado || ar > .02) { for (const f of p2) f.modo = 'novo'; sobe = 0; } else pes(q, dt, ciclo, ritmo, rapidez);      // no pulo e na sela, as pernas são as do clipe
-      maos(q, j, dt, ciclo); ultimo = j.acao;
+      if (monta) cavalga(sela); else maos(q, j, dt, ciclo);
     },
     descarta() { fim = true; if (naMao) naMao.removeFromParent(); for (const p of prontas.values()) p.then(x => { x.mix.stopAllAction(); x.mix.uncacheRoot(x.cena); if (x.luva) x.luva.geometry.dispose(); x.cena.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); }, () => { }); matLuva.dispose(); branco.dispose(); sombra.dispose(); },
   };

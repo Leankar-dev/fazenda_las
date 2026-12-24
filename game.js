@@ -3058,7 +3058,7 @@
     if (!temWebGL2()) { sai3d('Este navegador não oferece o visual 3D (WebGL2).'); return; }
     r3dAbrindo = true;
     try {
-      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media', mapa: mapa3d(), quem: CHAR.id });
+      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media', mapa: mapa3d(), quem: CHAR.id, especies: montaQuadro().bichos.map(b => b.especie) });
       if (!quer3d()) { v.descarta(); return; }      // desligaram enquanto baixava
       r3d = v; mostra3d(true); r3d.redimensiona();
     } catch (e) { console.error(e); sai3d('Não foi possível abrir o visual 3D.'); }
