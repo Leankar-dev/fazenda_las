@@ -17,7 +17,7 @@ export function corpoDe(malhas, baixo = .05, alto = 1.3) {
   }
   return b;
 }
-export const malhasDe = cena => { const l = []; cena.updateMatrixWorld(true); cena.traverse(o => { if (o.isMesh) l.push({ geo: o.geometry, mat: o.material, m4: o.matrixWorld.clone() }); }); return l; };
+export const malhasDe = cena => { const l = []; cena.updateMatrixWorld(true); cena.traverse(o => { if (o.isMesh) { let no = o; while (no.parent && no.parent !== cena) no = no.parent; l.push({ geo: o.geometry, mat: o.material, m4: o.matrixWorld.clone(), no: no.name }); } }); return l; };      // no = o nó do GLB (`frutos`, `estagio_2`...)
 
 export async function criaModelos(pasta) {
   const r = await fetch(pasta + 'manifesto.json'); if (!r.ok) throw new Error('assets3d/manifesto.json: ' + r.status);

@@ -133,7 +133,7 @@ export async function criaConstrucoes(modelos) {
       if (q.noite !== noite) { noite = q.noite; for (const m of luzes) { m.emissive.set(0xffb45a); m.emissiveIntensity = noite * 1.6; } }
       if (portao) { const j = q.jogador, perto = Math.hypot(j.x - portao.x, j.y - portao.y) < 150; portao.folha.rotation.y += ((perto ? 1.45 : 0) - portao.folha.rotation.y) * (1 - Math.exp(-dt * 5)); }
     },
-    /* O raio do clique bate numa construção antes do chão? Devolve o ponto em px, trazido para dentro dos tiles dela: clicar no telhado do poço é clicar no poço, não no chão atrás dele.
+    /* O raio do clique bate numa construção antes do chão? Devolve o ponto em px (e a distância `d`, em m), trazido para dentro dos tiles dela: clicar no telhado do poço é clicar no poço, não no chão atrás dele.
        Peça esmaecida não conta: quem a atravessa com o olhar quer o que está atrás. */
     acerta(ray) {
       let melhor = null; raio.ray.copy(ray);
@@ -141,9 +141,9 @@ export async function criaConstrucoes(modelos) {
         if (!p.cobre || p.alfa < .9 || !ray.intersectBox(p.caixa, toque)) continue;
         const h = raio.intersectObject(p.grupo, true)[0]; if (h && h.point.y > 0 && (!melhor || h.distance < melhor.d)) melhor = { d: h.distance, p, x: h.point.x / M, y: h.point.z / M };
       }
-      if (!melhor) return null; const { e } = melhor.p; if ((melhor.y - e.y) * M >= FRENTE[e.tipo]) melhor.y = Infinity;
+      if (!melhor) return null; const d = melhor.d; const { e } = melhor.p; if ((melhor.y - e.y) * M >= FRENTE[e.tipo]) melhor.y = Infinity;
       const fx = e.w * 32 - 1, fy = e.h * 32 - 1;
-      return { x: Math.max(e.x - fx, Math.min(e.x + fx, melhor.x)), y: Math.max(e.y - fy, Math.min(e.y + fy, melhor.y)) };
+      return { x: Math.max(e.x - fx, Math.min(e.x + fx, melhor.x)), y: Math.max(e.y - fy, Math.min(e.y + fy, melhor.y)), d };
     },
     async espera(q) { for (const e of q.estruturas) { const p = pecas.get(e.id); if (p) await p.pronta; } },
     descarta() { fechado = true; for (const p of [...pecas.values()]) tira(p); for (const x of lixo) x.dispose(); },

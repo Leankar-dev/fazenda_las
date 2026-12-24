@@ -42,8 +42,8 @@ function malha({ largura: W, y0, y1, lago }) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ind); g.computeVertexNormals(); return g;
 }
 
-function materialChao(mapa, tx) {
-  const { largura: W, y0, y1 } = mapa, m = new THREE.CanvasTexture(mascara(mapa)); m.flipY = false;      // com flipY (o padrão) o mapa sairia espelhado no eixo Z
+function materialChao(mapa, tx, cv) {
+  const { largura: W, y0, y1 } = mapa, m = new THREE.CanvasTexture(cv); m.flipY = false;      // com flipY (o padrão) o mapa sairia espelhado no eixo Z
   m.generateMipmaps = false; m.minFilter = THREE.LinearFilter;
   const mt = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .6 });
   mt.onBeforeCompile = h => {
@@ -76,7 +76,7 @@ function geometriaRasa({ x, y, w, h, kind }) {      // retângulo de cantos redo
 export async function criaTerreno(mapa, pasta, anisotropia) {
   const tl = new THREE.TextureLoader(), nomes = ['grama', 'caminho', 'terra', 'mata'], tx = {};
   await Promise.all(nomes.map(async n => { const t = await tl.loadAsync(pasta + 'terreno/' + n + '_cor.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropia; t.colorSpace = THREE.SRGBColorSpace; tx[n] = t; }));
-  const grupo = new THREE.Group(), { mt, m } = materialChao(mapa, tx), chao = new THREE.Mesh(malha(mapa), mt); chao.receiveShadow = true; grupo.add(chao);
+  const grupo = new THREE.Group(), cv = mascara(mapa), { mt, m } = materialChao(mapa, tx, cv), chao = new THREE.Mesh(malha(mapa), mt); chao.receiveShadow = true; grupo.add(chao);
   const { lago } = mapa, on = ondas(), onR = on.clone(); onR.needsUpdate = true; on.repeat.set(5, 4); onR.repeat.set(.35, .35);
   const agua = new THREE.MeshPhysicalMaterial({ color: 0x24484c, roughness: .06, transparent: true, opacity: .88, envMapIntensity: 1.7, normalMap: on, normalScale: new THREE.Vector2(.35, .35) });
   const l = new THREE.Mesh(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), agua); l.scale.set(lago.rx * T * 1.02, 1, lago.ry * T * 1.02); l.position.set(lago.cx * T, NIVEL, lago.cy * T); l.receiveShadow = true; grupo.add(l);
@@ -84,7 +84,14 @@ export async function criaTerreno(mapa, pasta, anisotropia) {
   const rasa = agua.clone(); rasa.normalMap = onR; rasa.opacity = .7; rasa.color.set(0x2f5a58); rasa.polygonOffset = true; rasa.polygonOffsetFactor = -2; rasa.polygonOffsetUnits = -2;
   Object.assign(rasa, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });      // onde o córrego cruza a poça, só a primeira lâmina pinta: somadas, apareceria a emenda
   mapa.aguas.forEach((a, i) => { const w = new THREE.Mesh(geometriaRasa(a), rasa); w.position.y = .012 + i * .002; w.receiveShadow = true; grupo.add(w); });
+  // que chão há neste ponto (em tiles)? Lê a mesma máscara que pinta: 'grama', 'mata' ou '' (caminho, canteiro, água, fora do mapa)
+  const px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, molha = (a, x, y) => x > a.x - .2 && x < a.x + a.w + .2 && y > a.y - .2 && y < a.y + a.h + .2;
+  const chaoEm = (x, y) => {
+    if (x < 0 || y < mapa.y0 || x >= mapa.largura || y >= mapa.y1) return ''; const i = (Math.floor((y - mapa.y0) * K) * cv.width + Math.floor(x * K)) * 4;
+    if (px[i] > 50 || px[i + 1] > 50) return ''; if (px[i + 2] < 50) return 'grama'; return px[i + 2] < 200 || mapa.aguas.some(a => molha(a, x, y)) || Math.hypot((x - lago.cx) / lago.rx, (y - lago.cy) / lago.ry) < 1.12 ? '' : 'mata';
+  };
   return {
+    chaoEm,
     grupo, atualiza(tempo) { on.offset.set(tempo * .012 % 1, tempo * .02 % 1); onR.offset.set(tempo * .015 % 1, -tempo * .05 % 1); },
     descarta() { grupo.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); for (const x of [mt, agua, rasa, m, on, onR, ...Object.values(tx)]) x.dispose(); },
   };
