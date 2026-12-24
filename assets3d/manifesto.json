@@ -1,0 +1,2383 @@
+{
+ "versao": 1,
+ "escala": "1 tile = 1,1 m; frente = +Z; cima = +Y; origem = chão no centro da base",
+ "modelos": {
+  "cachorro": {
+   "categoria": "bichos",
+   "arquivo": "bichos/cachorro.glb",
+   "kb": 388,
+   "tris": 8504,
+   "dim_m": [
+    0.22,
+    0.82,
+    1.11
+   ],
+   "nos": [
+    "cachorro"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.62,
+    "run": 0.36,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 0.814,
+   "altura_jogo_px": 46,
+   "vel_mps": {
+    "walk": 0.58,
+    "run": 2.64
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.041,
+    0.498,
+    0.692
+   ]
+  },
+  "capivara": {
+   "categoria": "bichos",
+   "arquivo": "bichos/capivara.glb",
+   "kb": 331,
+   "tris": 7502,
+   "dim_m": [
+    0.39,
+    0.76,
+    1.51
+   ],
+   "nos": [
+    "capivara"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.85,
+    "run": 0.42,
+    "eat": 3,
+    "sleep": 4,
+    "swim": 1.1
+   },
+   "altura_m": 0.758,
+   "altura_jogo_px": 56,
+   "vel_mps": {
+    "walk": 0.35,
+    "run": 1.79
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.083,
+    0.625,
+    0.668
+   ]
+  },
+  "cavalo": {
+   "categoria": "bichos",
+   "arquivo": "bichos/cavalo.glb",
+   "kb": 396,
+   "tris": 12504,
+   "dim_m": [
+    0.58,
+    2.12,
+    2.79
+   ],
+   "nos": [
+    "cavalo"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 1.15,
+    "run": 0.55,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 2.1,
+   "altura_jogo_px": 104,
+   "vel_mps": {
+    "walk": 0.7,
+    "run": 4
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.092,
+    1.285,
+    1.8
+   ]
+  },
+  "coelho": {
+   "categoria": "bichos",
+   "arquivo": "bichos/coelho.glb",
+   "kb": 223,
+   "tris": 5504,
+   "dim_m": [
+    0.15,
+    0.41,
+    0.43
+   ],
+   "nos": [
+    "coelho"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.45,
+    "run": 0.32,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 0.406,
+   "altura_jogo_px": 30,
+   "vel_mps": {
+    "walk": 0.49,
+    "run": 1.56
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.031,
+    0.165,
+    0.235
+   ]
+  },
+  "collie": {
+   "categoria": "bichos",
+   "arquivo": "bichos/collie.glb",
+   "kb": 373,
+   "tris": 9004,
+   "dim_m": [
+    0.31,
+    0.77,
+    1.42
+   ],
+   "nos": [
+    "collie"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.6,
+    "run": 0.35,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 0.761,
+   "altura_jogo_px": 54,
+   "vel_mps": {
+    "walk": 0.57,
+    "run": 2.71
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.041,
+    0.5,
+    0.65
+   ]
+  },
+  "jacare": {
+   "categoria": "bichos",
+   "arquivo": "bichos/jacare.glb",
+   "kb": 475,
+   "tris": 11504,
+   "dim_m": [
+    0.65,
+    0.36,
+    2.96
+   ],
+   "nos": [
+    "jacare"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 1.3,
+    "run": 0.6,
+    "eat": 3,
+    "sleep": 4,
+    "swim": 1.8
+   },
+   "altura_m": 0.364,
+   "altura_jogo_px": 34,
+   "vel_mps": {
+    "walk": 0.23,
+    "run": 0.75
+   },
+   "brilho_olhos": true,
+   "olho": [
+    0.074,
+    0.635,
+    0.305
+   ]
+  },
+  "ovelha": {
+   "categoria": "bichos",
+   "arquivo": "bichos/ovelha.glb",
+   "kb": 376,
+   "tris": 9504,
+   "dim_m": [
+    0.5,
+    0.97,
+    1.41
+   ],
+   "nos": [
+    "ovelha"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.95,
+    "run": 0.5,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 0.965,
+   "altura_jogo_px": 54,
+   "vel_mps": {
+    "walk": 0.36,
+    "run": 1.4
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.062,
+    0.575,
+    0.825
+   ]
+  },
+  "ovelha_tosquiada": {
+   "categoria": "bichos",
+   "arquivo": "bichos/ovelha_tosquiada.glb",
+   "kb": 282,
+   "tris": 9504,
+   "dim_m": [
+    0.39,
+    0.96,
+    1.37
+   ],
+   "nos": [
+    "ovelha_tosquiada"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.95,
+    "run": 0.5,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 0.953,
+   "altura_jogo_px": 54,
+   "vel_mps": {
+    "walk": 0.36,
+    "run": 1.4
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.062,
+    0.575,
+    0.825
+   ]
+  },
+  "pantera": {
+   "categoria": "bichos",
+   "arquivo": "bichos/pantera.glb",
+   "kb": 271,
+   "tris": 10004,
+   "dim_m": [
+    0.3,
+    0.89,
+    2.18
+   ],
+   "nos": [
+    "pantera"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 1.05,
+    "run": 0.5,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 0.886,
+   "altura_jogo_px": 66,
+   "vel_mps": {
+    "walk": 0.59,
+    "run": 3.8
+   },
+   "brilho_olhos": true,
+   "olho": [
+    0.052,
+    0.765,
+    0.772
+   ]
+  },
+  "porco": {
+   "categoria": "bichos",
+   "arquivo": "bichos/porco.glb",
+   "kb": 275,
+   "tris": 8502,
+   "dim_m": [
+    0.47,
+    0.88,
+    1.65
+   ],
+   "nos": [
+    "porco"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 1,
+    "run": 0.5,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 0.861,
+   "altura_jogo_px": 44,
+   "vel_mps": {
+    "walk": 0.34,
+    "run": 1.3
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.108,
+    0.735,
+    0.645
+   ]
+  },
+  "preguica": {
+   "categoria": "bichos",
+   "arquivo": "bichos/preguica.glb",
+   "kb": 403,
+   "tris": 8504,
+   "dim_m": [
+    0.38,
+    0.5,
+    0.76
+   ],
+   "nos": [
+    "preguica"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 2.2,
+    "run": 1.1,
+    "eat": 3,
+    "sleep": 4,
+    "hang": 5
+   },
+   "altura_m": 0.504,
+   "altura_jogo_px": 44,
+   "vel_mps": {
+    "walk": 0.08,
+    "run": 0.2
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.033,
+    0.404,
+    0.405
+   ]
+  },
+  "queixada": {
+   "categoria": "bichos",
+   "arquivo": "bichos/queixada.glb",
+   "kb": 272,
+   "tris": 8002,
+   "dim_m": [
+    0.28,
+    0.66,
+    1.25
+   ],
+   "nos": [
+    "queixada"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "run": 0.38,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 0.652,
+   "altura_jogo_px": 50,
+   "vel_mps": {
+    "walk": 0.4,
+    "run": 1.97
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.068,
+    0.53,
+    0.487
+   ]
+  },
+  "vaca": {
+   "categoria": "bichos",
+   "arquivo": "bichos/vaca.glb",
+   "kb": 412,
+   "tris": 11504,
+   "dim_m": [
+    0.72,
+    1.67,
+    2.46
+   ],
+   "nos": [
+    "vaca"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 1.5,
+    "run": 0.75,
+    "eat": 3,
+    "sleep": 4
+   },
+   "altura_m": 1.638,
+   "altura_jogo_px": 72,
+   "vel_mps": {
+    "walk": 0.37,
+    "run": 1.47
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.103,
+    1.165,
+    1.345
+   ]
+  },
+  "elias": {
+   "categoria": "pessoas",
+   "arquivo": "pessoas/elias.glb",
+   "kb": 878,
+   "tris": 17242,
+   "dim_m": [
+    1.23,
+    1.95,
+    0.59
+   ],
+   "nos": [
+    "chapeu",
+    "Human",
+    "Human.eyebrow001",
+    "Human.eyelashes01",
+    "Human.low-poly",
+    "Human.male_casualsuit03",
+    "Human.shoes01",
+    "Human.short02"
+   ],
+   "clipes": {
+    "walk": 1.05,
+    "run": 0.68,
+    "idle": 4,
+    "use": 0.6,
+    "water": 0.7,
+    "pick": 0.6,
+    "fish": 2.4,
+    "ride": 0.55
+   },
+   "altura_m": 1.897,
+   "altura_jogo_px": 104,
+   "vel_mps": {
+    "walk": 1.35,
+    "run": 3.2
+   },
+   "mao_direita": "mixamorig:RightHand",
+   "mao_esquerda": "mixamorig:LeftHand"
+  },
+  "karen": {
+   "categoria": "pessoas",
+   "arquivo": "pessoas/karen.glb",
+   "kb": 906,
+   "tris": 16679,
+   "dim_m": [
+    1.01,
+    1.71,
+    0.48
+   ],
+   "nos": [
+    "chapeu",
+    "Human",
+    "Human.eyebrow007",
+    "Human.eyelashes01",
+    "Human.female_casualsuit01",
+    "Human.low-poly",
+    "Human.ponytail01",
+    "Human.shoes01"
+   ],
+   "clipes": {
+    "walk": 1.05,
+    "run": 0.68,
+    "idle": 4,
+    "use": 0.6,
+    "water": 0.7,
+    "pick": 0.6,
+    "fish": 2.4,
+    "ride": 0.55
+   },
+   "altura_m": 1.657,
+   "altura_jogo_px": 104,
+   "vel_mps": {
+    "walk": 1.35,
+    "run": 3.2
+   },
+   "mao_direita": "mixamorig:RightHand",
+   "mao_esquerda": "mixamorig:LeftHand"
+  },
+  "leandro": {
+   "categoria": "pessoas",
+   "arquivo": "pessoas/leandro.glb",
+   "kb": 783,
+   "tris": 15144,
+   "dim_m": [
+    1.14,
+    1.8,
+    0.51
+   ],
+   "nos": [
+    "Human",
+    "Human.eyebrow001",
+    "Human.eyelashes01",
+    "Human.low-poly",
+    "Human.male_casualsuit05",
+    "Human.shoes05",
+    "Human.short04",
+    "oculos"
+   ],
+   "clipes": {
+    "walk": 1.05,
+    "run": 0.68,
+    "idle": 4,
+    "use": 0.6,
+    "water": 0.7,
+    "pick": 0.6,
+    "fish": 2.4,
+    "ride": 0.55
+   },
+   "altura_m": 1.78,
+   "altura_jogo_px": 104,
+   "vel_mps": {
+    "walk": 1.35,
+    "run": 3.2
+   },
+   "mao_direita": "mixamorig:RightHand",
+   "mao_esquerda": "mixamorig:LeftHand"
+  },
+  "caixa_vendas": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/caixa_vendas.glb",
+   "kb": 73,
+   "tris": 1536,
+   "dim_m": [
+    2.01,
+    1.48,
+    1.26
+   ],
+   "nos": [
+    "caixa_vendas"
+   ],
+   "clipes": []
+  },
+  "casa": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/casa.glb",
+   "kb": 1486,
+   "tris": 2596,
+   "dim_m": [
+    7.82,
+    5.63,
+    5.91
+   ],
+   "nos": [
+    "casa"
+   ],
+   "clipes": []
+  },
+  "cerca_arame": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/cerca_arame.glb",
+   "kb": 227,
+   "tris": 412,
+   "dim_m": [
+    1.15,
+    1.12,
+    0.12
+   ],
+   "nos": [
+    "cerca_arame"
+   ],
+   "clipes": []
+  },
+  "cerca_estacas": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/cerca_estacas.glb",
+   "kb": 139,
+   "tris": 156,
+   "dim_m": [
+    1.15,
+    0.95,
+    0.1
+   ],
+   "nos": [
+    "cerca_estacas"
+   ],
+   "clipes": []
+  },
+  "cerca_madeira": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/cerca_madeira.glb",
+   "kb": 55,
+   "tris": 48,
+   "dim_m": [
+    1.18,
+    1.18,
+    0.16
+   ],
+   "nos": [
+    "cerca_madeira"
+   ],
+   "clipes": []
+  },
+  "coelheira": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/coelheira.glb",
+   "kb": 227,
+   "tris": 340,
+   "dim_m": [
+    2.04,
+    1.34,
+    1.16
+   ],
+   "nos": [
+    "coelheira"
+   ],
+   "clipes": []
+  },
+  "doca": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/doca.glb",
+   "kb": 375,
+   "tris": 1464,
+   "dim_m": [
+    4.41,
+    1.72,
+    1.31
+   ],
+   "nos": [
+    "doca"
+   ],
+   "clipes": []
+  },
+  "emporio": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/emporio.glb",
+   "kb": 430,
+   "tris": 9496,
+   "dim_m": [
+    3.6,
+    2.92,
+    2.46
+   ],
+   "nos": [
+    "emporio"
+   ],
+   "clipes": []
+  },
+  "galinheiro": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/galinheiro.glb",
+   "kb": 282,
+   "tris": 388,
+   "dim_m": [
+    2.42,
+    2.25,
+    2.59
+   ],
+   "nos": [
+    "galinheiro"
+   ],
+   "clipes": []
+  },
+  "oficina": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/oficina.glb",
+   "kb": 78,
+   "tris": 2240,
+   "dim_m": [
+    3.55,
+    1.62,
+    1.17
+   ],
+   "nos": [
+    "oficina"
+   ],
+   "clipes": []
+  },
+  "placa": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/placa.glb",
+   "kb": 129,
+   "tris": 556,
+   "dim_m": [
+    3.11,
+    1.56,
+    0.22
+   ],
+   "nos": [
+    "placa"
+   ],
+   "clipes": []
+  },
+  "poco": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/poco.glb",
+   "kb": 370,
+   "tris": 696,
+   "dim_m": [
+    2.3,
+    2.62,
+    1.74
+   ],
+   "nos": [
+    "poco"
+   ],
+   "clipes": []
+  },
+  "ponte_vau": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/ponte_vau.glb",
+   "kb": 176,
+   "tris": 600,
+   "dim_m": [
+    0.71,
+    0.14,
+    2.18
+   ],
+   "nos": [
+    "ponte_vau"
+   ],
+   "clipes": []
+  },
+  "portao": {
+   "categoria": "construcoes",
+   "arquivo": "construcoes/portao.glb",
+   "kb": 139,
+   "tris": 144,
+   "dim_m": [
+    2.35,
+    1.35,
+    0.18
+   ],
+   "nos": [
+    "portao"
+   ],
+   "clipes": []
+  },
+  "arara_azul": {
+   "categoria": "aves",
+   "arquivo": "aves/arara_azul.glb",
+   "kb": 258,
+   "tris": 7800,
+   "dim_m": [
+    0.65,
+    0.37,
+    0.29
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 0.8,
+    "glide": 2,
+    "sleep": 4
+   },
+   "altura_m": 0.5,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "arara_vermelha": {
+   "categoria": "aves",
+   "arquivo": "aves/arara_vermelha.glb",
+   "kb": 271,
+   "tris": 7800,
+   "dim_m": [
+    0.65,
+    0.37,
+    0.29
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 0.8,
+    "glide": 2,
+    "sleep": 4
+   },
+   "altura_m": 0.5,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "bem_te_vi": {
+   "categoria": "aves",
+   "arquivo": "aves/bem_te_vi.glb",
+   "kb": 254,
+   "tris": 6920,
+   "dim_m": [
+    0.09,
+    0.04,
+    0.05
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 0.55,
+    "glide": 2,
+    "sleep": 4
+   },
+   "altura_m": 0.21,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "galinha": {
+   "categoria": "aves",
+   "arquivo": "aves/galinha.glb",
+   "kb": 344,
+   "tris": 8160,
+   "dim_m": [
+    0.36,
+    0.18,
+    0.18
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 0.8,
+    "glide": 2,
+    "sleep": 4
+   },
+   "altura_m": 0.42,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "harpia": {
+   "categoria": "aves",
+   "arquivo": "aves/harpia.glb",
+   "kb": 338,
+   "tris": 9192,
+   "dim_m": [
+    2.87,
+    1.01,
+    0.76
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 1,
+    "glide": 2,
+    "sleep": 4,
+    "strike": 0.8
+   },
+   "altura_m": 0.95,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "martim_pescador": {
+   "categoria": "aves",
+   "arquivo": "aves/martim_pescador.glb",
+   "kb": 263,
+   "tris": 7112,
+   "dim_m": [
+    0.24,
+    0.12,
+    0.14
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 0.8,
+    "glide": 2,
+    "sleep": 4
+   },
+   "altura_m": 0.34,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "sabia": {
+   "categoria": "aves",
+   "arquivo": "aves/sabia.glb",
+   "kb": 251,
+   "tris": 6920,
+   "dim_m": [
+    0.11,
+    0.05,
+    0.05
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 0.55,
+    "glide": 2,
+    "sleep": 4
+   },
+   "altura_m": 0.23,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "sanhaco": {
+   "categoria": "aves",
+   "arquivo": "aves/sanhaco.glb",
+   "kb": 262,
+   "tris": 6920,
+   "dim_m": [
+    0.06,
+    0.03,
+    0.03
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 0.55,
+    "glide": 2,
+    "sleep": 4
+   },
+   "altura_m": 0.17,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "tie": {
+   "categoria": "aves",
+   "arquivo": "aves/tie.glb",
+   "kb": 232,
+   "tris": 6920,
+   "dim_m": [
+    0.07,
+    0.03,
+    0.03
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 0.55,
+    "glide": 2,
+    "sleep": 4
+   },
+   "altura_m": 0.18,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "tucano": {
+   "categoria": "aves",
+   "arquivo": "aves/tucano.glb",
+   "kb": 234,
+   "tris": 7780,
+   "dim_m": [
+    0.38,
+    0.18,
+    0.23
+   ],
+   "nos": [
+    "asa_aberta",
+    "asa_fechada",
+    "corpo",
+    "penas"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "eat": 1.6,
+    "fly": 0.8,
+    "glide": 2,
+    "sleep": 4
+   },
+   "altura_m": 0.42,
+   "asas_abertas": [
+    "fly",
+    "glide",
+    "strike"
+   ]
+  },
+  "acuri": {
+   "categoria": "natureza",
+   "arquivo": "natureza/acuri.glb",
+   "kb": 183,
+   "tris": 3920,
+   "dim_m": [
+    4.53,
+    3.4,
+    4.86
+   ],
+   "nos": [
+    "acuri",
+    "frutos"
+   ],
+   "clipes": []
+  },
+  "acuri_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/acuri_lod1.glb",
+   "kb": 44,
+   "tris": 192,
+   "dim_m": [
+    4.47,
+    3.57,
+    4.9
+   ],
+   "nos": [
+    "acuri_lod1"
+   ],
+   "clipes": []
+  },
+  "aguape": {
+   "categoria": "natureza",
+   "arquivo": "natureza/aguape.glb",
+   "kb": 12,
+   "tris": 724,
+   "dim_m": [
+    0.79,
+    0.29,
+    0.73
+   ],
+   "nos": [
+    "aguape"
+   ],
+   "clipes": []
+  },
+  "arvore_1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/arvore_1.glb",
+   "kb": 353,
+   "tris": 3228,
+   "dim_m": [
+    4.26,
+    5.51,
+    4.28
+   ],
+   "nos": [
+    "arvore_1"
+   ],
+   "clipes": []
+  },
+  "arvore_1_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/arvore_1_lod1.glb",
+   "kb": 109,
+   "tris": 780,
+   "dim_m": [
+    5.67,
+    6.06,
+    5.65
+   ],
+   "nos": [
+    "arvore_1_lod1"
+   ],
+   "clipes": []
+  },
+  "arvore_2": {
+   "categoria": "natureza",
+   "arquivo": "natureza/arvore_2.glb",
+   "kb": 358,
+   "tris": 4940,
+   "dim_m": [
+    3.66,
+    4.35,
+    3.89
+   ],
+   "nos": [
+    "arvore_2",
+    "frutos"
+   ],
+   "clipes": []
+  },
+  "arvore_2_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/arvore_2_lod1.glb",
+   "kb": 102,
+   "tris": 676,
+   "dim_m": [
+    4.78,
+    4.87,
+    4.86
+   ],
+   "nos": [
+    "arvore_2_lod1"
+   ],
+   "clipes": []
+  },
+  "capim": {
+   "categoria": "natureza",
+   "arquivo": "natureza/capim.glb",
+   "kb": 7,
+   "tris": 228,
+   "dim_m": [
+    0.53,
+    0.36,
+    0.52
+   ],
+   "nos": [
+    "capim_0",
+    "capim_1",
+    "capim_2"
+   ],
+   "clipes": []
+  },
+  "dente_de_leao": {
+   "categoria": "natureza",
+   "arquivo": "natureza/dente_de_leao.glb",
+   "kb": 173,
+   "tris": 1500,
+   "dim_m": [
+    0.4,
+    0.3,
+    0.47
+   ],
+   "nos": [
+    "dente_de_leao"
+   ],
+   "clipes": []
+  },
+  "embauba": {
+   "categoria": "natureza",
+   "arquivo": "natureza/embauba.glb",
+   "kb": 242,
+   "tris": 3134,
+   "dim_m": [
+    3.88,
+    7.24,
+    3.87
+   ],
+   "nos": [
+    "embauba",
+    "frutos"
+   ],
+   "clipes": []
+  },
+  "embauba_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/embauba_lod1.glb",
+   "kb": 72,
+   "tris": 754,
+   "dim_m": [
+    4.19,
+    7.3,
+    4.14
+   ],
+   "nos": [
+    "embauba_lod1"
+   ],
+   "clipes": []
+  },
+  "flor": {
+   "categoria": "natureza",
+   "arquivo": "natureza/flor.glb",
+   "kb": 124,
+   "tris": 1500,
+   "dim_m": [
+    0.23,
+    0.42,
+    0.29
+   ],
+   "nos": [
+    "flor"
+   ],
+   "clipes": []
+  },
+  "laranja": {
+   "categoria": "natureza",
+   "arquivo": "natureza/laranja.glb",
+   "kb": 360,
+   "tris": 5356,
+   "dim_m": [
+    2.77,
+    3.36,
+    2.92
+   ],
+   "nos": [
+    "frutos",
+    "laranja"
+   ],
+   "clipes": []
+  },
+  "laranja_jovem": {
+   "categoria": "natureza",
+   "arquivo": "natureza/laranja_jovem.glb",
+   "kb": 277,
+   "tris": 2076,
+   "dim_m": [
+    1.9,
+    2.15,
+    1.91
+   ],
+   "nos": [
+    "laranja_jovem"
+   ],
+   "clipes": []
+  },
+  "laranja_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/laranja_lod1.glb",
+   "kb": 101,
+   "tris": 636,
+   "dim_m": [
+    3.53,
+    3.46,
+    3.77
+   ],
+   "nos": [
+    "laranja_lod1"
+   ],
+   "clipes": []
+  },
+  "laranja_muda": {
+   "categoria": "natureza",
+   "arquivo": "natureza/laranja_muda.glb",
+   "kb": 265,
+   "tris": 1516,
+   "dim_m": [
+    0.98,
+    1.12,
+    1.1
+   ],
+   "nos": [
+    "laranja_muda"
+   ],
+   "clipes": []
+  },
+  "limao": {
+   "categoria": "natureza",
+   "arquivo": "natureza/limao.glb",
+   "kb": 365,
+   "tris": 5244,
+   "dim_m": [
+    2.9,
+    3.24,
+    2.64
+   ],
+   "nos": [
+    "frutos",
+    "limao"
+   ],
+   "clipes": []
+  },
+  "limao_jovem": {
+   "categoria": "natureza",
+   "arquivo": "natureza/limao_jovem.glb",
+   "kb": 279,
+   "tris": 1996,
+   "dim_m": [
+    1.85,
+    2.06,
+    1.8
+   ],
+   "nos": [
+    "limao_jovem"
+   ],
+   "clipes": []
+  },
+  "limao_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/limao_lod1.glb",
+   "kb": 104,
+   "tris": 612,
+   "dim_m": [
+    3.24,
+    3.37,
+    3.08
+   ],
+   "nos": [
+    "limao_lod1"
+   ],
+   "clipes": []
+  },
+  "limao_muda": {
+   "categoria": "natureza",
+   "arquivo": "natureza/limao_muda.glb",
+   "kb": 268,
+   "tris": 1484,
+   "dim_m": [
+    0.91,
+    1.04,
+    0.98
+   ],
+   "nos": [
+    "limao_muda"
+   ],
+   "clipes": []
+  },
+  "maca": {
+   "categoria": "natureza",
+   "arquivo": "natureza/maca.glb",
+   "kb": 352,
+   "tris": 5004,
+   "dim_m": [
+    2.93,
+    3.46,
+    2.94
+   ],
+   "nos": [
+    "frutos",
+    "maca"
+   ],
+   "clipes": []
+  },
+  "maca_jovem": {
+   "categoria": "natureza",
+   "arquivo": "natureza/maca_jovem.glb",
+   "kb": 274,
+   "tris": 1964,
+   "dim_m": [
+    1.99,
+    2.22,
+    1.99
+   ],
+   "nos": [
+    "maca_jovem"
+   ],
+   "clipes": []
+  },
+  "maca_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/maca_lod1.glb",
+   "kb": 100,
+   "tris": 604,
+   "dim_m": [
+    3.82,
+    3.71,
+    3.63
+   ],
+   "nos": [
+    "maca_lod1"
+   ],
+   "clipes": []
+  },
+  "maca_muda": {
+   "categoria": "natureza",
+   "arquivo": "natureza/maca_muda.glb",
+   "kb": 263,
+   "tris": 1468,
+   "dim_m": [
+    0.99,
+    1.16,
+    1.07
+   ],
+   "nos": [
+    "maca_muda"
+   ],
+   "clipes": []
+  },
+  "mato_1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/mato_1.glb",
+   "kb": 142,
+   "tris": 2600,
+   "dim_m": [
+    2.24,
+    0.85,
+    0.56
+   ],
+   "nos": [
+    "mato_1"
+   ],
+   "clipes": []
+  },
+  "mato_2": {
+   "categoria": "natureza",
+   "arquivo": "natureza/mato_2.glb",
+   "kb": 152,
+   "tris": 1600,
+   "dim_m": [
+    1.51,
+    0.5,
+    2.01
+   ],
+   "nos": [
+    "mato_2"
+   ],
+   "clipes": []
+  },
+  "mato_3": {
+   "categoria": "natureza",
+   "arquivo": "natureza/mato_3.glb",
+   "kb": 170,
+   "tris": 2600,
+   "dim_m": [
+    0.47,
+    0.8,
+    0.54
+   ],
+   "nos": [
+    "mato_3"
+   ],
+   "clipes": []
+  },
+  "mato_4": {
+   "categoria": "natureza",
+   "arquivo": "natureza/mato_4.glb",
+   "kb": 134,
+   "tris": 1998,
+   "dim_m": [
+    1.58,
+    0.6,
+    0.4
+   ],
+   "nos": [
+    "mato_4"
+   ],
+   "clipes": []
+  },
+  "ninho_jacare": {
+   "categoria": "natureza",
+   "arquivo": "natureza/ninho_jacare.glb",
+   "kb": 100,
+   "tris": 1120,
+   "dim_m": [
+    1.16,
+    0.3,
+    1.16
+   ],
+   "nos": [
+    "ninho_jacare"
+   ],
+   "clipes": []
+  },
+  "pedra_1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/pedra_1.glb",
+   "kb": 172,
+   "tris": 898,
+   "dim_m": [
+    0.84,
+    0.55,
+    1.26
+   ],
+   "nos": [
+    "pedra_1"
+   ],
+   "clipes": []
+  },
+  "pedra_2": {
+   "categoria": "natureza",
+   "arquivo": "natureza/pedra_2.glb",
+   "kb": 172,
+   "tris": 899,
+   "dim_m": [
+    0.96,
+    0.5,
+    0.95
+   ],
+   "nos": [
+    "pedra_2"
+   ],
+   "clipes": []
+  },
+  "pedra_3": {
+   "categoria": "natureza",
+   "arquivo": "natureza/pedra_3.glb",
+   "kb": 170,
+   "tris": 900,
+   "dim_m": [
+    0.62,
+    0.42,
+    1.03
+   ],
+   "nos": [
+    "pedra_3"
+   ],
+   "clipes": []
+  },
+  "pessego": {
+   "categoria": "natureza",
+   "arquivo": "natureza/pessego.glb",
+   "kb": 353,
+   "tris": 4732,
+   "dim_m": [
+    3.04,
+    3.25,
+    3.16
+   ],
+   "nos": [
+    "frutos",
+    "pessego"
+   ],
+   "clipes": []
+  },
+  "pessego_jovem": {
+   "categoria": "natureza",
+   "arquivo": "natureza/pessego_jovem.glb",
+   "kb": 275,
+   "tris": 1916,
+   "dim_m": [
+    2.03,
+    2.09,
+    2.06
+   ],
+   "nos": [
+    "pessego_jovem"
+   ],
+   "clipes": []
+  },
+  "pessego_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/pessego_lod1.glb",
+   "kb": 101,
+   "tris": 580,
+   "dim_m": [
+    3.87,
+    3.37,
+    4.09
+   ],
+   "nos": [
+    "pessego_lod1"
+   ],
+   "clipes": []
+  },
+  "pessego_muda": {
+   "categoria": "natureza",
+   "arquivo": "natureza/pessego_muda.glb",
+   "kb": 264,
+   "tris": 1436,
+   "dim_m": [
+    1.08,
+    1.09,
+    1.19
+   ],
+   "nos": [
+    "pessego_muda"
+   ],
+   "clipes": []
+  },
+  "pinheiro": {
+   "categoria": "natureza",
+   "arquivo": "natureza/pinheiro.glb",
+   "kb": 277,
+   "tris": 2174,
+   "dim_m": [
+    4.9,
+    7.29,
+    4.86
+   ],
+   "nos": [
+    "pinheiro"
+   ],
+   "clipes": []
+  },
+  "pinheiro_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/pinheiro_lod1.glb",
+   "kb": 80,
+   "tris": 392,
+   "dim_m": [
+    4.93,
+    6.92,
+    4.94
+   ],
+   "nos": [
+    "pinheiro_lod1"
+   ],
+   "clipes": []
+  },
+  "samambaia": {
+   "categoria": "natureza",
+   "arquivo": "natureza/samambaia.glb",
+   "kb": 83,
+   "tris": 784,
+   "dim_m": [
+    0.96,
+    0.5,
+    1.07
+   ],
+   "nos": [
+    "samambaia"
+   ],
+   "clipes": []
+  },
+  "taboa": {
+   "categoria": "natureza",
+   "arquivo": "natureza/taboa.glb",
+   "kb": 11,
+   "tris": 756,
+   "dim_m": [
+    1.35,
+    2.1,
+    1.3
+   ],
+   "nos": [
+    "taboa"
+   ],
+   "clipes": []
+  },
+  "toca_coelho": {
+   "categoria": "natureza",
+   "arquivo": "natureza/toca_coelho.glb",
+   "kb": 186,
+   "tris": 3392,
+   "dim_m": [
+    1.37,
+    0.43,
+    1.4
+   ],
+   "nos": [
+    "toca_coelho"
+   ],
+   "clipes": []
+  },
+  "toco": {
+   "categoria": "natureza",
+   "arquivo": "natureza/toco.glb",
+   "kb": 428,
+   "tris": 2200,
+   "dim_m": [
+    1.25,
+    0.5,
+    1.39
+   ],
+   "nos": [
+    "toco"
+   ],
+   "clipes": []
+  },
+  "trevo": {
+   "categoria": "natureza",
+   "arquivo": "natureza/trevo.glb",
+   "kb": 80,
+   "tris": 414,
+   "dim_m": [
+    0.37,
+    0.25,
+    0.3
+   ],
+   "nos": [
+    "trevo"
+   ],
+   "clipes": []
+  },
+  "balde": {
+   "categoria": "objetos",
+   "arquivo": "objetos/balde.glb",
+   "kb": 134,
+   "tris": 2599,
+   "dim_m": [
+    0.28,
+    0.42,
+    0.26
+   ],
+   "nos": [
+    "balde"
+   ],
+   "clipes": []
+  },
+  "balde_leite": {
+   "categoria": "objetos",
+   "arquivo": "objetos/balde_leite.glb",
+   "kb": 9,
+   "tris": 456,
+   "dim_m": [
+    0.3,
+    0.43,
+    0.3
+   ],
+   "nos": [
+    "balde_leite"
+   ],
+   "clipes": []
+  },
+  "barril": {
+   "categoria": "objetos",
+   "arquivo": "objetos/barril.glb",
+   "kb": 142,
+   "tris": 2400,
+   "dim_m": [
+    0.74,
+    0.85,
+    0.74
+   ],
+   "nos": [
+    "barril"
+   ],
+   "clipes": []
+  },
+  "bebedouro": {
+   "categoria": "objetos",
+   "arquivo": "objetos/bebedouro.glb",
+   "kb": 54,
+   "tris": 308,
+   "dim_m": [
+    0.2,
+    0.7,
+    0.24
+   ],
+   "nos": [
+    "bebedouro"
+   ],
+   "clipes": []
+  },
+  "boia": {
+   "categoria": "objetos",
+   "arquivo": "objetos/boia.glb",
+   "kb": 6,
+   "tris": 420,
+   "dim_m": [
+    0.06,
+    0.11,
+    0.06
+   ],
+   "nos": [
+    "boia"
+   ],
+   "clipes": []
+  },
+  "canteiro_alface": {
+   "categoria": "objetos",
+   "arquivo": "objetos/canteiro_alface.glb",
+   "kb": 73,
+   "tris": 2108,
+   "dim_m": [
+    2.01,
+    0.31,
+    0.95
+   ],
+   "nos": [
+    "canteiro_alface"
+   ],
+   "clipes": []
+  },
+  "cesto": {
+   "categoria": "objetos",
+   "arquivo": "objetos/cesto.glb",
+   "kb": 165,
+   "tris": 3000,
+   "dim_m": [
+    0.78,
+    0.24,
+    0.59
+   ],
+   "nos": [
+    "cesto"
+   ],
+   "clipes": []
+  },
+  "cocho_agua": {
+   "categoria": "objetos",
+   "arquivo": "objetos/cocho_agua.glb",
+   "kb": 52,
+   "tris": 96,
+   "dim_m": [
+    1.94,
+    0.54,
+    0.68
+   ],
+   "nos": [
+    "cocho_agua"
+   ],
+   "clipes": []
+  },
+  "cocho_racao": {
+   "categoria": "objetos",
+   "arquivo": "objetos/cocho_racao.glb",
+   "kb": 51,
+   "tris": 96,
+   "dim_m": [
+    1.94,
+    0.54,
+    0.68
+   ],
+   "nos": [
+    "cocho_racao"
+   ],
+   "clipes": []
+  },
+  "comedouro_porco": {
+   "categoria": "objetos",
+   "arquivo": "objetos/comedouro_porco.glb",
+   "kb": 6,
+   "tris": 308,
+   "dim_m": [
+    0.7,
+    0.54,
+    0.69
+   ],
+   "nos": [
+    "comedouro_porco"
+   ],
+   "clipes": []
+  },
+  "fardo_feno": {
+   "categoria": "objetos",
+   "arquivo": "objetos/fardo_feno.glb",
+   "kb": 95,
+   "tris": 204,
+   "dim_m": [
+    1.21,
+    0.43,
+    0.76
+   ],
+   "nos": [
+    "fardo_feno"
+   ],
+   "clipes": []
+  },
+  "forcado": {
+   "categoria": "objetos",
+   "arquivo": "objetos/forcado.glb",
+   "kb": 6,
+   "tris": 268,
+   "dim_m": [
+    0.18,
+    1.47,
+    0.07
+   ],
+   "nos": [
+    "forcado"
+   ],
+   "clipes": []
+  },
+  "fruta_limao": {
+   "categoria": "objetos",
+   "arquivo": "objetos/fruta_limao.glb",
+   "kb": 97,
+   "tris": 700,
+   "dim_m": [
+    0.05,
+    0.08,
+    0.05
+   ],
+   "nos": [
+    "fruta_limao"
+   ],
+   "clipes": []
+  },
+  "fruta_maca": {
+   "categoria": "objetos",
+   "arquivo": "objetos/fruta_maca.glb",
+   "kb": 68,
+   "tris": 700,
+   "dim_m": [
+    0.09,
+    0.08,
+    0.09
+   ],
+   "nos": [
+    "fruta_maca"
+   ],
+   "clipes": []
+  },
+  "la_bruta": {
+   "categoria": "objetos",
+   "arquivo": "objetos/la_bruta.glb",
+   "kb": 80,
+   "tris": 8008,
+   "dim_m": [
+    0.78,
+    0.52,
+    0.82
+   ],
+   "nos": [
+    "la_bruta"
+   ],
+   "clipes": []
+  },
+  "machado": {
+   "categoria": "objetos",
+   "arquivo": "objetos/machado.glb",
+   "kb": 122,
+   "tris": 1800,
+   "dim_m": [
+    0.07,
+    0.85,
+    0.21
+   ],
+   "nos": [
+    "machado"
+   ],
+   "clipes": []
+  },
+  "ninho_galinha": {
+   "categoria": "objetos",
+   "arquivo": "objetos/ninho_galinha.glb",
+   "kb": 143,
+   "tris": 684,
+   "dim_m": [
+    0.55,
+    0.17,
+    0.46
+   ],
+   "nos": [
+    "ninho_galinha"
+   ],
+   "clipes": []
+  },
+  "picareta": {
+   "categoria": "objetos",
+   "arquivo": "objetos/picareta.glb",
+   "kb": 5,
+   "tris": 160,
+   "dim_m": [
+    0.61,
+    0.93,
+    0.05
+   ],
+   "nos": [
+    "picareta"
+   ],
+   "clipes": []
+  },
+  "regador": {
+   "categoria": "objetos",
+   "arquivo": "objetos/regador.glb",
+   "kb": 164,
+   "tris": 2600,
+   "dim_m": [
+    0.35,
+    0.36,
+    0.83
+   ],
+   "nos": [
+    "regador"
+   ],
+   "clipes": []
+  },
+  "rolo_feno": {
+   "categoria": "objetos",
+   "arquivo": "objetos/rolo_feno.glb",
+   "kb": 98,
+   "tris": 728,
+   "dim_m": [
+    1.12,
+    1.24,
+    1.24
+   ],
+   "nos": [
+    "rolo_feno"
+   ],
+   "clipes": []
+  },
+  "saco_sementes": {
+   "categoria": "objetos",
+   "arquivo": "objetos/saco_sementes.glb",
+   "kb": 7,
+   "tris": 572,
+   "dim_m": [
+    0.26,
+    0.38,
+    0.15
+   ],
+   "nos": [
+    "saco_sementes"
+   ],
+   "clipes": []
+  },
+  "sal": {
+   "categoria": "objetos",
+   "arquivo": "objetos/sal.glb",
+   "kb": 50,
+   "tris": 36,
+   "dim_m": [
+    0.5,
+    0.38,
+    0.5
+   ],
+   "nos": [
+    "sal"
+   ],
+   "clipes": []
+  },
+  "tigela": {
+   "categoria": "objetos",
+   "arquivo": "objetos/tigela.glb",
+   "kb": 6,
+   "tris": 308,
+   "dim_m": [
+    0.34,
+    0.12,
+    0.34
+   ],
+   "nos": [
+    "tigela"
+   ],
+   "clipes": []
+  },
+  "tosquia": {
+   "categoria": "objetos",
+   "arquivo": "objetos/tosquia.glb",
+   "kb": 54,
+   "tris": 204,
+   "dim_m": [
+    2.18,
+    0.2,
+    1.5
+   ],
+   "nos": [
+    "tosquia"
+   ],
+   "clipes": []
+  },
+  "vara_fly": {
+   "categoria": "objetos",
+   "arquivo": "objetos/vara_fly.glb",
+   "kb": 10,
+   "tris": 528,
+   "dim_m": [
+    0.09,
+    2.2,
+    0.1
+   ],
+   "nos": [
+    "vara_fly"
+   ],
+   "clipes": []
+  },
+  "vara_spinning": {
+   "categoria": "objetos",
+   "arquivo": "objetos/vara_spinning.glb",
+   "kb": 9,
+   "tris": 528,
+   "dim_m": [
+    0.09,
+    2.2,
+    0.1
+   ],
+   "nos": [
+    "vara_spinning"
+   ],
+   "clipes": []
+  },
+  "achiga": {
+   "categoria": "peixes",
+   "arquivo": "peixes/achiga.glb",
+   "kb": 89,
+   "tris": 2094,
+   "dim_m": [
+    0.05,
+    0.09,
+    0.19
+   ],
+   "nos": [
+    "achiga"
+   ],
+   "clipes": {
+    "swim": 0.9,
+    "flop": 0.5
+   },
+   "comprimento_m": 0.42
+  },
+  "bagre": {
+   "categoria": "peixes",
+   "arquivo": "peixes/bagre.glb",
+   "kb": 63,
+   "tris": 2166,
+   "dim_m": [
+    0.08,
+    0.1,
+    0.21
+   ],
+   "nos": [
+    "bagre"
+   ],
+   "clipes": {
+    "swim": 0.9,
+    "flop": 0.5
+   },
+   "comprimento_m": 0.45
+  },
+  "crappie": {
+   "categoria": "peixes",
+   "arquivo": "peixes/crappie.glb",
+   "kb": 83,
+   "tris": 2094,
+   "dim_m": [
+    0.02,
+    0.04,
+    0.07
+   ],
+   "nos": [
+    "crappie"
+   ],
+   "clipes": {
+    "swim": 0.9,
+    "flop": 0.5
+   },
+   "comprimento_m": 0.26
+  },
+  "perca": {
+   "categoria": "peixes",
+   "arquivo": "peixes/perca.glb",
+   "kb": 104,
+   "tris": 2094,
+   "dim_m": [
+    0.01,
+    0.03,
+    0.04
+   ],
+   "nos": [
+    "perca"
+   ],
+   "clipes": {
+    "swim": 0.9,
+    "flop": 0.5
+   },
+   "comprimento_m": 0.2
+  },
+  "abobora": {
+   "categoria": "plantacoes",
+   "arquivo": "plantacoes/abobora.glb",
+   "kb": 65,
+   "tris": 4672,
+   "dim_m": [
+    1.23,
+    0.36,
+    1.17
+   ],
+   "nos": [
+    "estagio_0",
+    "estagio_1",
+    "estagio_2",
+    "estagio_3",
+    "estagio_4"
+   ],
+   "clipes": []
+  },
+  "cenoura": {
+   "categoria": "plantacoes",
+   "arquivo": "plantacoes/cenoura.glb",
+   "kb": 73,
+   "tris": 2784,
+   "dim_m": [
+    1.08,
+    0.45,
+    0.93
+   ],
+   "nos": [
+    "estagio_0",
+    "estagio_1",
+    "estagio_2",
+    "estagio_3",
+    "estagio_4"
+   ],
+   "clipes": []
+  },
+  "milho": {
+   "categoria": "plantacoes",
+   "arquivo": "plantacoes/milho.glb",
+   "kb": 67,
+   "tris": 5112,
+   "dim_m": [
+    1.53,
+    2.03,
+    1.48
+   ],
+   "nos": [
+    "estagio_0",
+    "estagio_1",
+    "estagio_2",
+    "estagio_3",
+    "estagio_4"
+   ],
+   "clipes": []
+  },
+  "tomate": {
+   "categoria": "plantacoes",
+   "arquivo": "plantacoes/tomate.glb",
+   "kb": 102,
+   "tris": 6328,
+   "dim_m": [
+    1.24,
+    1.13,
+    0.9
+   ],
+   "nos": [
+    "estagio_0",
+    "estagio_1",
+    "estagio_2",
+    "estagio_3",
+    "estagio_4"
+   ],
+   "clipes": []
+  },
+  "borboleta_amarela": {
+   "categoria": "insetos",
+   "arquivo": "insetos/borboleta_amarela.glb",
+   "kb": 17,
+   "tris": 114,
+   "dim_m": [
+    1.24,
+    0.08,
+    1
+   ],
+   "nos": [
+    "asa_d",
+    "asa_e",
+    "corpo"
+   ],
+   "clipes": []
+  },
+  "borboleta_azul": {
+   "categoria": "insetos",
+   "arquivo": "insetos/borboleta_azul.glb",
+   "kb": 15,
+   "tris": 114,
+   "dim_m": [
+    1.24,
+    0.08,
+    1
+   ],
+   "nos": [
+    "asa_d",
+    "asa_e",
+    "corpo"
+   ],
+   "clipes": []
+  },
+  "borboleta_laranja": {
+   "categoria": "insetos",
+   "arquivo": "insetos/borboleta_laranja.glb",
+   "kb": 17,
+   "tris": 114,
+   "dim_m": [
+    1.24,
+    0.08,
+    1
+   ],
+   "nos": [
+    "asa_d",
+    "asa_e",
+    "corpo"
+   ],
+   "clipes": []
+  },
+  "esmeralda": {
+   "categoria": "insetos",
+   "arquivo": "insetos/esmeralda.glb",
+   "kb": 11,
+   "tris": 824,
+   "dim_m": [
+    1.05,
+    0.4,
+    0.96
+   ],
+   "nos": [
+    "esmeralda"
+   ],
+   "clipes": []
+  },
+  "joaninha": {
+   "categoria": "insetos",
+   "arquivo": "insetos/joaninha.glb",
+   "kb": 17,
+   "tris": 1400,
+   "dim_m": [
+    1.05,
+    0.52,
+    0.96
+   ],
+   "nos": [
+    "joaninha"
+   ],
+   "clipes": []
+  },
+  "rinoceronte": {
+   "categoria": "insetos",
+   "arquivo": "insetos/rinoceronte.glb",
+   "kb": 12,
+   "tris": 872,
+   "dim_m": [
+    1.05,
+    0.47,
+    1.17
+   ],
+   "nos": [
+    "rinoceronte"
+   ],
+   "clipes": []
+  },
+  "rola_bosta": {
+   "categoria": "insetos",
+   "arquivo": "insetos/rola_bosta.glb",
+   "kb": 13,
+   "tris": 1144,
+   "dim_m": [
+    1.05,
+    0.6,
+    1.56
+   ],
+   "nos": [
+    "rola_bosta"
+   ],
+   "clipes": []
+  }
+ }
+}
