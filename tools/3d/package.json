@@ -5,6 +5,7 @@
   "description": "Só para gerar os assets 3D. O jogo não depende disto.",
   "scripts": {
     "otimiza": "node otimiza.mjs",
+    "sprites": "node sprites.mjs",
     "vitrine": "node servidor.mjs"
   },
   "dependencies": {
@@ -12,6 +13,7 @@
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
     "meshoptimizer": "^1.0.0",
+    "puppeteer-core": "^26.3.0",
     "sharp": "^0.35.6",
     "three": "^0.188.0"
   }

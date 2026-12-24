@@ -88,7 +88,7 @@ test('pesca: a linha aparece com o lançamento, segue a fase e some no fim', () 
 });
 
 /* ---------------- fauna.js ---------------- */
-const mata = () => { const L = Floresta.layout(), occ = new Set([...L.trees, ...L.acuris, ...L.embaubas].map(t => t[0] + ',' + t[1])); return { w: Fauna.create(L, Floresta), blocked: (x, y) => occ.has(x + ',' + y) }; };
+const mata = () => { const L = Floresta.layout(), occ = new Set([...L.trees, ...L.acuris, ...L.embaubas, ...L.jerivas, ...L.ingas].map(t => t[0] + ',' + t[1])); return { w: Fauna.create(L, Floresta), blocked: (x, y) => occ.has(x + ',' + y) }; };
 test('fauna: retratos completos e com clipes que os modelos têm ao longo de um dia inteiro, com bicho morrendo e nascendo', () => {
   const { w, blocked } = mata(), out = [], vistos = new Set(), dono = new Map();
   for (let i = 0; i < 24000; i++) {
@@ -98,7 +98,7 @@ test('fauna: retratos completos e com clipes que os modelos têm ao longo de um 
     out.length = 0; Fauna.retrato(out, w); confere(out);
     for (const f of out) { vistos.add(f.especie + ':' + f.anim); if (dono.has(f.id)) assert.strictEqual(dono.get(f.id), f.especie, 'o id mudou de dono: ' + f.id); dono.set(f.id, f.especie); }
   }
-  for (const v of ['tucano:fly', 'queixada:walk', 'queixada:sleep', 'pantera:walk', 'capivara:eat', 'jacare:swim', 'preguica:hang', 'harpia:fly', 'rola_bosta:walk']) assert.ok(vistos.has(v), 'nunca apareceu: ' + v + ' (' + [...vistos].join(' ') + ')');
+  for (const v of ['tucano:fly', 'queixada:walk', 'queixada:sleep', 'pantera:walk', 'capivara:eat', 'jacare:swim', 'preguica:hang', 'esquilo:run', 'esquilo:eat', 'macaco:sit', 'macaco:crack', 'harpia:fly', 'rola_bosta:walk']) assert.ok(vistos.has(v), 'nunca apareceu: ' + v + ' (' + [...vistos].join(' ') + ')');
 });
 test('fauna: quem está invisível não entra (a pantera na toca), a altura é a do bicho e o objeto é reaproveitado', () => {
   const { w } = mata(), a = Fauna.retrato([], w), b = Fauna.retrato([], w); a.forEach((f, i) => assert.strictEqual(f, b[i]));

@@ -168,6 +168,40 @@
     0.65
    ]
   },
+  "esquilo": {
+   "categoria": "bichos",
+   "arquivo": "bichos/esquilo.glb",
+   "kb": 256,
+   "tris": 5504,
+   "dim_m": [
+    0.12,
+    0.35,
+    0.41
+   ],
+   "nos": [
+    "esquilo"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.4,
+    "run": 0.3,
+    "eat": 3,
+    "sleep": 4,
+    "sit": 2.4
+   },
+   "altura_m": 0.35,
+   "altura_jogo_px": 30,
+   "vel_mps": {
+    "walk": 0.45,
+    "run": 1.67
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.0235,
+    0.122,
+    0.173
+   ]
+  },
   "jacare": {
    "categoria": "bichos",
    "arquivo": "bichos/jacare.glb",
@@ -200,6 +234,41 @@
     0.074,
     0.635,
     0.305
+   ]
+  },
+  "macaco": {
+   "categoria": "bichos",
+   "arquivo": "bichos/macaco.glb",
+   "kb": 352,
+   "tris": 8504,
+   "dim_m": [
+    0.19,
+    0.72,
+    0.86
+   ],
+   "nos": [
+    "macaco"
+   ],
+   "clipes": {
+    "idle": 4,
+    "walk": 0.7,
+    "run": 0.42,
+    "eat": 3,
+    "sleep": 4,
+    "sit": 2.4,
+    "crack": 0.9
+   },
+   "altura_m": 0.719,
+   "altura_jogo_px": 44,
+   "vel_mps": {
+    "walk": 0.46,
+    "run": 2.14
+   },
+   "brilho_olhos": false,
+   "olho": [
+    0.019,
+    0.3375,
+    0.4215
    ]
   },
   "ovelha": {
@@ -1254,6 +1323,68 @@
    ],
    "nos": [
     "flor"
+   ],
+   "clipes": []
+  },
+  "inga": {
+   "categoria": "natureza",
+   "arquivo": "natureza/inga.glb",
+   "kb": 321,
+   "tris": 4588,
+   "dim_m": [
+    4.82,
+    5.03,
+    4.73
+   ],
+   "nos": [
+    "frutos",
+    "inga"
+   ],
+   "clipes": []
+  },
+  "inga_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/inga_lod1.glb",
+   "kb": 97,
+   "tris": 780,
+   "dim_m": [
+    5.61,
+    5.42,
+    5.58
+   ],
+   "nos": [
+    "inga_lod1"
+   ],
+   "clipes": []
+  },
+  "jeriva": {
+   "categoria": "natureza",
+   "arquivo": "natureza/jeriva.glb",
+   "kb": 192,
+   "tris": 4828,
+   "dim_m": [
+    3.78,
+    5.57,
+    3.58
+   ],
+   "nos": [
+    "frutos",
+    "jeriva"
+   ],
+   "clipes": []
+  },
+  "jeriva_lod1": {
+   "categoria": "natureza",
+   "arquivo": "natureza/jeriva_lod1.glb",
+   "kb": 44,
+   "tris": 192,
+   "dim_m": [
+    3.61,
+    5.68,
+    3.61
+   ],
+   "nos": [
+    "jeriva_lod1"
    ],
    "clipes": []
   },

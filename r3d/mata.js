@@ -8,6 +8,7 @@ const ave = (escala, extra) => ({ ave: true, escala, alcance: 42, ...extra }), m
 /* `afunda` = quanto o corpo desce ao nadar (a água da mata é uma lâmina no chão: o que fica abaixo dela o chão tapa); `alcance` = de quão longe se desenha, em m. As aves miúdas são um pouco maiores que as de verdade: com 20 cm, seriam um ponto na tela. */
 export const ESPECIES_MATA = {
   queixada: { escala: 1, alcance: 55 }, pantera: { escala: 1, alcance: 55, olhos: 0xd8ff7a }, capivara: { escala: .95, alcance: 55, afunda: .4 }, jacare: { escala: .95, alcance: 55, afunda: .19, olhos: 0xffb060 }, preguica: { escala: 1.15, alcance: 50 },
+  esquilo: { escala: 1.4, alcance: 26 }, macaco: { escala: 1.15, alcance: 40 },
   harpia: ave(1.05, { alcance: 60, clipe: f => VOO[f.estado] || 'idle' }), tucano: ave(1.3), arara_azul: ave(1.2), arara_vermelha: ave(1.2), bem_te_vi: miuda(), sabia: miuda(), sanhaco: miuda(), tie: miuda(), martim_pescador: miuda({ escala: 1.25 }),
   passaro: miuda({ modelo: 'sabia', sobe: 4.7 }),      // os que só passam: por cima das copas, não através da casa
 };
@@ -65,6 +66,29 @@ export function criaMata(modelos, vegetacao, poleiros = []) {
     const antes = b.pos.y, k = 1 - Math.exp(-dt * (f.estado === 'dead' ? 14 : 4)); b.pos.lerp(alvo, k); if (f.estado === 'dead') b.pos.y = alvo.y; raiz.position.copy(b.pos); raiz.quaternion.slerp(q, k);
     if (sobe && !pende && dt > 0) { const d = Math.abs(b.pos.y - antes); b.andou += d; b.rapidez = Math.max(.05, d / dt); }      // a escalada move as patas
   }
+  /* Esquilo e macaco-prego. No jogo a altura é a da copa desenhada; aqui é a da copa do modelo (`copa`), e no tronco vale a mesma fração do caminho. O pulo vai de onde o corpo ESTÁ até a copa de destino. */
+  function poeArboreo(b, f, dt, raiz, E) {
+    const P = f.pouso, c = P && copa(P), tronco = f.estado === 'climb' || f.estado === 'descend', pula = f.estado === 'jump'; let livre = true;
+    if (!b.pos) { b.pos = new THREE.Vector3(); b.de = new THREE.Vector3(); b.pr = 0; b.d0 = 0; b.alvoP = null; b.novo = true; }
+    EU.set(0, b.giro, 0);
+    if (P && c && !tronco) {
+      const falta = Math.hypot(P.x - f.x, P.y - f.y); if (pula && b.alvoP !== P) { b.alvoP = P; b.de.copy(b.novo ? c : b.pos); b.d0 = falta; } else if (!pula) b.alvoP = null;
+      alvo.set(c.x, c.y, c.z); if (pula) { const k = b.d0 > 4 ? prende(1 - falta / b.d0, 0, 1) : 1; alvo.lerpVectors(b.de, c, k); alvo.y += Math.sin(Math.PI * k) * .55; EU.x = (k - .5) * .9; livre = false; }
+    } else if (P && tronco) { const t = vegetacao.arvoreEm(P.tx, P.ty), k = prende(f.alt / P.h, 0, 1), topo = c ? c.y : 2; alvo.set(t ? t.x : b.x, .12 + k * topo, (t ? t.z : b.z) + TRONCO); EU.set(f.estado === 'climb' ? -Math.PI / 2 : Math.PI / 2, f.estado === 'climb' ? Math.PI : 0, 0); }
+    else alvo.set(b.x, 0, b.z);
+    q.setFromEuler(EU); if (b.novo) { b.pos.copy(alvo); raiz.quaternion.copy(q); b.novo = false; } const y0 = b.pos.y;
+    if (livre) b.pos.lerp(alvo, 1 - Math.exp(-dt * 10)); else b.pos.copy(alvo); raiz.position.copy(b.pos); raiz.quaternion.slerp(q, 1 - Math.exp(-dt * 9));
+    if (tronco && dt > 0) { const d = Math.abs(b.pos.y - y0); b.andou += d; b.rapidez = Math.max(.05, d / dt); }      // a subida move as patas
+    for (const o of b.corpo.malhas) if (o.material.name !== 'olho') o.castShadow = !P;      // no alto a sombra se perde na da copa: só quem está no chão a tem
+    mao(b.corpo, f, raiz);
+  }
+  // o que ele tem nas mãos: o coquinho que come, ou a pedra (com o coco no chão, à frente)
+  const pecas = { fruto: [new THREE.SphereGeometry(.024, 8, 6), new THREE.MeshStandardMaterial({ color: 0xe58a1e, roughness: .6 })], pedra: [new THREE.IcosahedronGeometry(.05, 1).scale(1, .75, .9), new THREE.MeshStandardMaterial({ color: 0x8d8b86, roughness: .95 })], coco: [new THREE.SphereGeometry(.045, 9, 7).scale(1, .8, 1), new THREE.MeshStandardMaterial({ color: 0xa8662a, roughness: .8 })] }; for (const k in pecas) lixo.push(...pecas[k]);
+  function mao(corpo, f, raiz) {
+    const quebra = f.estado === 'crack', tem = quebra || f.estado === 'sit'; if (!corpo.mao) { if (!tem) return; corpo.mao = { d: raiz.getObjectByName('DD_pe'), e: raiz.getObjectByName('DE_pe') }; for (const k in pecas) { const o = new THREE.Mesh(...pecas[k]); o.name = 'na_mao'; raiz.add(o); corpo.mao[k] = o; } corpo.mao.coco.position.set(0, .035, .27); }
+    const m = corpo.mao; m.fruto.visible = !quebra && tem; m.pedra.visible = m.coco.visible = quebra; if (!tem) return;
+    raiz.updateMatrixWorld(true); m.d.getWorldPosition(p); m.e.getWorldPosition(e); p.add(e).multiplyScalar(.5); (quebra ? m.pedra : m.fruto).position.copy(raiz.worldToLocal(p));
+  }
   function poeBicho(b, f, dt, raiz, E) {
     const nada = f.anim === 'swim' ? E.afunda || 0 : 0, tomba = f.estado === 'dead' ? 1.4 : 0, k = 1 - Math.exp(-dt * 5); b.fundo = b.fundo === undefined ? nada : b.fundo + (nada - b.fundo) * k; b.tomba = b.tomba === undefined ? tomba : b.tomba + (tomba - b.tomba) * k;
     raiz.position.set(b.x, f.alt * M - b.fundo + b.tomba * .1, b.z); EU.set(0, b.giro, b.tomba); raiz.quaternion.setFromEuler(EU);
@@ -95,7 +119,7 @@ export function criaMata(modelos, vegetacao, poleiros = []) {
   return {
     grupo, especies: ESPECIES_MATA, baixaPatas, copa, galho, lotes, formigas, vagalumes, poeOlhos,
     // posição e giro do corpo neste quadro (bichos.js já calculou b.x, b.z, b.giro e b.rapidez)
-    poe(b, f, dt, raiz, E) { (E.ave ? poeAve : f.especie === 'preguica' ? poePreguica : poeBicho)(b, f, dt, raiz, E); },
+    poe(b, f, dt, raiz, E) { (E.ave ? poeAve : f.especie === 'preguica' ? poePreguica : f.especie === 'esquilo' || f.especie === 'macaco' ? poeArboreo : poeBicho)(b, f, dt, raiz, E); },
     atualiza(Q, dt) {
       if (Q.noite !== noite) { noite = Q.noite; for (const o of olhos) { o.m.opacity = Math.min(1, noite * 1.3); o.m.visible = noite > .05; } vm.opacity = 1; }
       const jx = Q.jogador.x, jy = Q.jogador.y; for (const l of lotes.values()) l.n = 0; let v = 0;

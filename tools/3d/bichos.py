@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Bichos quadrúpedes em 3D (GLB com esqueleto e clipes).   uso: python tools/3d/bichos.py [vaca porco ...] [--rascunho]
 Cada espécie é uma TABELA de anatomia (metros; f = frente, z = alto): estações do corpo, pescoço, cabeça e articulações das pernas. O mesmo código faz a malha (SDF -> marching cubes -> decimação),
-pinta a textura no espaço 3D (sem costura), calcula oclusão pelo próprio SDF, monta o esqueleto, resolve as pernas por IK e grava os clipes: idle, walk, run, eat, sleep (+ hang na preguiça, swim no jacaré e na capivara)."""
+pinta a textura no espaço 3D (sem costura), calcula oclusão pelo próprio SDF, monta o esqueleto, resolve as pernas por IK e grava os clipes: idle, walk, run, eat, sleep (+ hang na preguiça, swim no jacaré e na capivara, sit no esquilo e no macaco, crack no macaco)."""
 import sys, os, json, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -63,6 +63,15 @@ def c_preguica(t):
     c = mix(rgb('#6e5238'), rgb('#94765a'), fbm(t.p, 12)); c = c * (.5 + 1.0 * t.fio(170, 14))[..., None]; c = mix(c, rgb('#6d7446'), .3 * ss(.5, .7, fbm(t.p, 5, 3, 7)) * ss(0, .8, t.n[..., 2])); cara = t.perto('cara', -.004, .010); c = mix(c, rgb('#dcc7a2'), cara); c = mix(c, rgb('#38281c'), t.perto('mascara', -.004, .008) * cara)
     c = mix(c, rgb('#1c1512'), t.perto('nariz', -.003, .004)); return mix(c, rgb('#cbb68b'), t.perto('garra', .0, .003)), .9
 
+def c_esquilo(t):
+    c = mix(rgb('#5a4128'), rgb('#7d5c34'), fbm(t.p, 34)); c = c * (.55 + .9 * t.fio(800, 90))[..., None]; b = ss(-.05, -.65, t.n[..., 2]) * (1 - t.perto('cauda', -.004, .008)) * ss(-.12, -.06, t.f); c = mix(c, rgb('#d58a45'), .9 * b)
+    c = mix(c, rgb('#b9763a') * (.5 + 1.0 * t.fio(600, 60, 7))[..., None], .75 * t.perto('cauda', -.004, .008)); return mix(mix(c, rgb('#e2c08c'), .75 * t.perto('palpebra', .0, .003)), rgb('#1d1310'), t.perto('nariz', -.002, .002)), .9
+def c_macaco(t):
+    c = mix(rgb('#5d3f25'), rgb('#84592f'), fbm(t.p, 16)); c = c * (.55 + .9 * t.fio(420, 40))[..., None]; ombro = ss(.02, .09, t.f) * ss(.27, .33, t.z) * (1 - t.perto('cabeca', -.01, .01)); c = mix(c, rgb('#c39a5e') * (.7 + .6 * t.fio(420, 40))[..., None], .8 * ombro)
+    esc = np.maximum(ss(.24, .13, t.z), t.perto('cauda', -.004, .01) * ss(-.22, -.34, t.f)); c = mix(c, rgb('#1f1713') * (.7 + .6 * t.fio(420, 40))[..., None], .92 * esc)
+    cab = t.perto('cabeca', -.002, .012); c = mix(c, rgb('#b98f62') * (.75 + .5 * t.fio(500, 50))[..., None], .8 * cab); cara = t.perto('cara', -.002, .006); c = mix(c, rgb('#d3a184'), cara); topo = np.maximum(ss(.440, .452, t.z), ss(.268, .250, t.f) * ss(.395, .415, t.z)) * cab
+    c = mix(c, rgb('#17110e') * (.7 + .6 * t.fio(500, 50))[..., None], topo); costeleta = ss(.036, .046, np.abs(t.x)) * ss(.44, .42, t.z) * ss(.25, .275, t.f) * cab; c = mix(c, rgb('#1c1411'), .85 * costeleta); return mix(c, rgb('#4b3027'), t.perto('nariz', -.002, .003)), .85
+
 # ================================================================ altura do pelo / da pele para o mapa normal
 def h_pelo(k=1.): return lambda t: t.fio() * k
 def h_la(t): a, _, _ = celulas(t.p, 42, 3); la = t.perto('la', .0, .03); return mix1(t.fio() * .8, 2.6 * (1 - a) + fbm(t.p, 90, 2), la)
@@ -94,6 +103,10 @@ def x_jacare(F):
 def x_preguica(F):
     F.add(E_((0, .372, .395), (.074, .048, .068), k=.02, nome='cara'), E_((.043, .392, .400), (.034, .022, .014), (0, 28, 0), k=.004, nome='mascara'), E_((-.043, .392, .400), (.034, .022, .014), (0, -28, 0), k=.004, nome='mascara'), E_((0, .420, .380), (.017, .013, .012), k=.006, nome='nariz'))
     for x, f in ((.15, .28), (.13, -.27)): F.add(*[T_([(x + o, f, .03, .011, .008), (x + o, f + .05, .02, .009, .007), (x + o, f + .085, .004, .004, .004)], .004, 'garra') for o in (-.022, 0, .022)], par=True)
+
+def x_esquilo(F): F.add(orelha(.019, .090, .200, (.012, .008, .019), (8, 10, -16), k=.006), par=True); F.add(E_((0, .166, .149), (.006, .005, .005), k=.002, nome='nariz'), E_((0, .145, .150), (.016, .018, .014), k=.012))
+def x_macaco(F):
+    F.add(orelha(.062, .272, .415, (.012, .009, .019), (0, 0, -24), k=.006), par=True); F.add(E_((0, .322, .410), (.040, .022, .038), k=.012, nome='cara'), E_((0, .352, .388), (.024, .016, .017), k=.014, nome='cara'), E_((0, .366, .398), (.010, .007, .007), k=.005, nome='nariz'), E_((0, .325, .434), (.036, .016, .008), k=.010))
 
 def musculo(*l): return l
 B = {}      # espécie -> anatomia. perna: [raiz, joelho/cotovelo, canela, boleto, ponta] = (x, f, z, h, w)
@@ -143,6 +156,14 @@ B['jacare'] = dict(h_jogo=34, cor=c_jacare, alt=h_escama, tex=1024, tris=11000, 
 B['preguica'] = dict(h_jogo=44, cor=c_preguica, alt=h_pelo(2.2), tex=1024, tris=8000, ex=x_preguica, olho=(.033, .404, .405, .0085), iris='#0c0705', relevo=lambda q: -.016 * fbm(q, (44, 10, 26), 2, 3) * ss(.32, .26, q[..., 1]) * ss(.05, .1, q[..., 2]), pendura=True,
     corpo=[(-.24, .27, .08, .08), (-.16, .28, .115, .105), (.0, .285, .115, .105), (.13, .30, .10, .09)], pesc=[(.10, .33, .085, .075), (.20, .37, .068, .062), (.26, .39, .066, .066)], cab=[(.27, .405, .088, .090), (.315, .402, .086, .088), (.35, .392, .066, .068)],
     dia=[(.09, .13, .30, .058, .045), (.14, .13, .19, .042, .036), (.15, .20, .09, .034, .03), (.15, .24, .04, .028, .027), (.15, .28, .022, .02, .026)], tra=[(.08, -.16, .27, .065, .05), (.13, -.13, .17, .045, .038), (.13, -.23, .09, .035, .03), (.13, -.28, .04, .028, .027), (.13, -.25, .022, .02, .026)], cauda=None, pisa=.01, passo=(.18, 2.2), corre=(.22, 1.1), marcha='passo')
+B['esquilo'] = dict(h_jogo=30, cor=c_esquilo, alt=h_pelo(1.3), tex=512, tris=5000, ex=x_esquilo, olho=(.0235, .122, .173, .0075), iris='#120a07', senta=1.05, relevo=lambda q: -.008 * fbm(q, (60, 60, 26), 2, 3) * ss(-.12, -.16, q[..., 1]),
+    corpo=[(-.105, .084, .042, .037), (-.062, .092, .060, .049), (-.005, .090, .056, .043), (.045, .092, .046, .035)], pesc=[(.040, .108, .040, .030), (.066, .135, .033, .028), (.082, .152, .031, .028)], cab=[(.082, .166, .034, .030), (.112, .167, .032, .028), (.140, .156, .021, .019), (.158, .149, .013, .013)],
+    dia=[(.025, .044, .085, .026, .016), (.027, .032, .058, .014, .012), (.027, .050, .036, .009, .009), (.027, .050, .014, .008, .008), (.027, .068, .008, .007, .009)], tra=[(.034, -.060, .080, .042, .021), (.042, -.010, .054, .024, .016), (.040, -.088, .028, .011, .010), (.040, -.056, .012, .009, .010), (.040, -.004, .009, .008, .010)],
+    cauda=[(-.112, .098, .015, .015), (-.150, .112, .030, .026), (-.182, .165, .041, .035), (-.182, .235, .043, .037), (-.158, .292, .036, .031), (-.150, .332, .012, .012)], pisa=.01, passo=(.18, .40), corre=(.5, .30), marcha='pulo')
+B['macaco'] = dict(h_jogo=44, cor=c_macaco, alt=h_pelo(1.2), tex=1024, tris=8000, ex=x_macaco, olho=(.0190, .3375, .4215, .0082), iris='#3a1c0c', mira=(.22, .97, .05), senta=1.12, quebra=True,
+    corpo=[(-.200, .300, .055, .052), (-.140, .300, .083, .070), (-.020, .290, .084, .070), (.100, .302, .094, .080), (.165, .315, .078, .064)], pesc=[(.130, .335, .070, .056), (.190, .372, .056, .049), (.232, .400, .051, .049)], cab=[(.232, .413, .064, .060), (.272, .420, .066, .061), (.310, .408, .048, .047), (.342, .394, .030, .031)],
+    dia=[(.060, .130, .310, .045, .032), (.068, .100, .200, .026, .022), (.066, .130, .100, .018, .017), (.066, .135, .032, .014, .015), (.066, .165, .013, .011, .017)], tra=[(.055, -.140, .310, .062, .038), (.066, -.080, .200, .036, .027), (.062, -.165, .100, .019, .018), (.062, -.150, .032, .015, .016), (.062, -.105, .013, .011, .018)],
+    cauda=[(-.210, .325, .023, .023), (-.300, .350, .020, .020), (-.400, .440, .019, .019), (-.465, .560, .018, .018), (-.450, .670, .016, .016), (-.395, .705, .014, .014), (-.360, .660, .010, .010)], pisa=.015, passo=(.32, .70), corre=(.90, .42), marcha='galope')
 
 # ================================================================ movimento
 def giro(v, a): c, s = math.cos(a), math.sin(a); return np.array([v[0] * c - v[1] * s, v[0] * s + v[1] * c])
@@ -230,6 +251,22 @@ class Anda:
             for i in range(17):
                 u = i / 16; a = 2 * math.pi * u; pes = {k: (J[k[0]][4][0] - (.05 if k[0] == 'D' else -.03), J[k[0]][4][1] - .03, .3) for k in parado}; r = s.pose(pes, (0, 0), 0, 0, (.35 + .05 * math.sin(a), .25, .2), (0, 0, 0), {'cabeca': .15 * math.sin(a)}); r['raiz'] = (.02 * math.sin(a), 0, math.pi); q.append((u * 5, r, (0, 0, -2 * hz2)))
             C['hang'] = q
+        if d.get('senta'):      # sentado no traseiro, tronco em pé: come segurando com as mãos (sit); o macaco também bate a pedra no coco (crack)
+            pr = d['senta']; piT = s.piv['T']; bar = d['corpo'][1][2]; desc = -(piT[1] - bar * .92); nk = np.array([-pr * .42, -pr * .38, -pr * .16])
+            def boca(k):
+                p = piT + np.array([0, desc]) + giro(s.nk[0] - piT, pr); g = pr
+                for i in range(3): g += k[i]; p = p + giro(s.nk[i + 1] - s.nk[i], g)
+                return p
+            pe = {k: (J['T'][4][0] + .30 * tam, J['T'][4][1], 0.) for k in ('TE', 'TD')}; cd = (-pr, 0, 0)
+            def senta(n, dur, mao, cab):
+                q = []; x0 = {}
+                for i in range(n + 1):
+                    u = i / n; k = nk + np.array([0, 0, cab(u)]); b = boca(nk); m = mao(u, b); r = s.pose({**pe, 'DE': (*m, .9), 'DD': (*m, .9)}, (0, desc), pr, 0, k, cd, {'cauda2': .10 * math.sin(2 * math.pi * u), 'cauda3': .16 * math.sin(2 * math.pi * u - .8)}, {'DE': 1.2, 'DD': 1.2, 'TE': 1.4, 'TD': 1.4}, x0)
+                    for l, sx in (('DE', 1), ('DD', -1)): a = r[l + '_inf']; r[l + '_inf'] = (a[0], -sx * .30, 0)
+                    q.append((u * dur, r, (0, 0, desc)))
+                return q
+            C['sit'] = senta(16, 2.4, lambda u, b: (b[0] + .02 * tam, b[1] - (.10 + .10 * max(0, math.sin(2 * math.pi * u))) * tam), lambda u: .07 * math.sin(8 * math.pi * u))
+            if d.get('quebra'): C['crack'] = senta(16, .9, lambda u, b: (b[0] + .30 * tam, (b[1] + .30 * tam) * (1 - (z := ss(.45, .62, u) * (1 - ss(.70, .98, u)))) + .30 * tam * z), lambda u: -.12)
         return C
 
 # ================================================================ montagem
@@ -274,7 +311,7 @@ def faz(nome, rascunho=False):
     for k in (.10, .25, .5): h = k * esc; ao *= .55 + .45 * np.clip(F.sdf(p + n * h, False) / h, 0, 1)
     ao = np.clip(ao * 1.05, 0, 1); cor = cor * (.55 + .45 * ao)[..., None]; olho = np.minimum(np.linalg.norm(p - [ox, of, oz], axis=1), np.linalg.norm(p - [-ox, of, oz], axis=1)) < r * 1.17      # os olhos têm ilhas próprias: a pupila olha para fora/frente
     if olho.any():
-        eixo = np.array([.80, .58, .08]); eixo /= np.linalg.norm(eixo); q2 = (p[olho] - np.where(p[olho][:, :1] > 0, 1, -1) * [ox, 0, 0] - [0, of, oz]) / r * [[1, 1, 1]]; ca = (q2 * np.where(p[olho][:, :1] > 0, 1, -1) ** np.array([1, 0, 0]) * 1) @ eixo; ca = ca / (np.linalg.norm(q2, axis=1) + 1e-9)
+        eixo = np.array(d.get('mira', (.80, .58, .08))); eixo /= np.linalg.norm(eixo); q2 = (p[olho] - np.where(p[olho][:, :1] > 0, 1, -1) * [ox, 0, 0] - [0, of, oz]) / r * [[1, 1, 1]]; ca = (q2 * np.where(p[olho][:, :1] > 0, 1, -1) ** np.array([1, 0, 0]) * 1) @ eixo; ca = ca / (np.linalg.norm(q2, axis=1) + 1e-9)
         ci = mix(mix(rgb('#0b0706'), rgb(d['iris']), ss(.60, .72, ca)), rgb('#050404'), ss(.90, .93, ca)); cor[olho] = ci; rug[olho] = .06; alt[olho] = 0; ao[olho] = 1
     def tela(v, z=0.): a = np.full((T, T) + v.shape[1:], z, np.float32); a[M] = v; return a
     ic = imagem(nome + '_cor', vaza(tela(np.clip(cor, 0, 1)), M)); dens = T / 1024; ino = imagem(nome + '_normal', normal_de(tela(alt.astype(np.float32)), M, 1.5 * dens), True)

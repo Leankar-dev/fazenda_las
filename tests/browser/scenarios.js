@@ -1192,7 +1192,7 @@
       ok('o jogador a ~240 px: o bando fica em ALERTA (2 sentinelas no quadro de ataque)', hd.mood === 'alert' && hd.members.filter(m => m.act === 'attack').length === 2, hd.mood);
       G.P.x = longe(120); const d0 = dm(G.P.x, G.P.y); tick(G, 8, .05); steps(G, 1); const correndo = hd.members.filter(m => m.act === 'run').length; tick(G, 30);
       ok('o jogador a ~120 px: o bando FOGE (a maioria corre) e se afasta de quem chegou', correndo >= 4 && hd.members.reduce((t, m) => t + Math.hypot(m.x - G.P.x, m.y - G.P.y), 0) / 6 > d0 + 40, hd.mood + ' ' + correndo);
-      G.P.x = -5000; tick(G, 300); steps(G, 2); ok('sem ninguém por perto o bando volta ao normal e come (as acuris perdem fruto caído)', hd.mood === 'calm' && FA.acuri.some(a => a.fallen < 3), hd.mood);
+      G.P.x = -5000; let comeu = 0, antes = FA.acuri.map(a => a.fallen); for (let k = 0; k < 60; k++) { tick(G, 5); FA.acuri.forEach((a, i) => { if (a.fallen < antes[i]) comeu++; antes[i] = a.fallen; }); } steps(G, 2); ok('sem ninguém por perto o bando volta ao normal e come (as acuris perdem fruto caído)', hd.mood === 'calm' && comeu > 0, hd.mood + ' ' + comeu);      // (conta o que foi comido no caminho: no fim o fruto pode já ter voltado)
       S.min = 21 * 60; tick(G, 200); steps(G, 3); ok('à noite o bando dorme deitado (o quadro "die" deitado)', hd.mood === 'sleep' && hd.members.every(m => m.act === 'sleep') && hd.members.every(m => /^die_(left|right)$/.test(G.Fauna.queixadaFrame(m).row)), hd.members.map(m => m.act).join());
       S.min = 9 * 60; tick(G, 30); steps(G, 4); ok('desenhou os queixadas (de dia e de noite, parados, correndo e dormindo) sem erro JS', !window.__errs.length, window.__errs.join('|'));
       HP.hideFrom = hf; HP.hideTo = ht;
@@ -1245,6 +1245,26 @@
       G.openMap(); const cv = document.getElementById('mapCv'); ok('o mapa mostra a fazenda E as duas matas (77 linhas) e abre sem erro', !!cv && cv.height === 77 * (cv.width / 64) && !window.__errs.length, cv && cv.width + 'x' + cv.height); G.closeModal();
       ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
     },
+  };
+  /* ESQUILOS e MACACOS-PREGO no jogo de verdade: as folhas foram recortadas; jerivá e ingazeiro são sólidos, não caem com o machado nem dão fruto ao jogador; o desenho muda quando o fruto acaba; todos os atos
+     são desenhados sem erro; o save não ganha nada. (As regras finas estão em tests/fauna.test.js.) */
+  S_['copas'] = {
+    seed() { T.reset(); },
+    async run() {
+      await bootReady(); const G = await startNew(0), S = G.S, FA = G.fauna, cheio = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n; };
+      for (const [nome, Z, I, min] of [['esquilo', G.Fauna.ESQUILO, G.ESIMGS, 250], ['macaco', G.Fauna.MACACO, G.MAIMGS, 800]]) { const vazio = Z.rows.filter(r => !(I.frames && I.frames[r] && I.frames[r].length === Z.frames[r] && I.frames[r].every(c => c.width === Z.cell[0] && cheio(c) > min))); ok(nome + ': a folha carregou e todos os quadros têm o bicho', vazio.length === 0, vazio.join()); }
+      const esp = G.trees.filter(t => t.comida); ok('10 jerivás e 8 ingazeiros, sólidos', esp.filter(t => t.jeriva).length === 10 && esp.filter(t => t.inga).length === 8 && esp.every(t => G.blocked(t.x, t.y) && G.treeGrid[G.idx(t.x, t.y)] === t), esp.length);
+      for (const k of ['jeriva', 'inga']) {
+        const t = esp.find(t => t[k]), w0 = S.wood; S.energy = 100; for (const f of [5, 3]) { G.selectTool(f); for (let i = 0; i < 3; i++) { G.P.x = (t.x + .5) * 64; G.P.y = (t.y + 1.55) * 64; G.P.dir = 1; G.useTool(t.x, t.y); steps(G, 14); } }
+        ok(k + ': nem o machado nem as luvas mexem nele', G.treeGrid[G.idx(t.x, t.y)] === t && S.wood === w0 && !S.felled.some(f => f[0] === t.x && f[1] === t.y) && S.energy === 100, S.energy);
+        ok(k + ': com e sem fruto são desenhos diferentes', cheio(Art[k][0][1]) > 2000 && Art[k][0][0].toDataURL() !== Art[k][0][1].toDataURL());
+      }
+      S.min = 10 * 60; S.rain = false; const vistos = new Set(); for (let i = 0; i < 260; i++) { const a = [...FA.esquilos, ...FA.macacos][i % 18]; S.min = 10 * 60; G.P.x = a.x + 260; G.P.y = a.y; G.cam.x = a.x - 400; G.cam.y = a.y - a.h - 300; tick(G, 2, .05); steps(G, 1); vistos.add(a.especie + ':' + a.act); }
+      ok('desenhou esquilos e macacos em vários atos sem erro JS', vistos.size >= 8 && !window.__errs.length, [...vistos].join() + ' ' + window.__errs.join('|'));
+      G.P.x = -5000; for (const k in FA.frutas) FA.frutas[k].frutos = 0; steps(G, 2); ok('sem fruto nenhum: continua desenhando', !window.__errs.length, window.__errs.join('|'));
+      S.min = 21 * 60; tick(G, 60); steps(G, 2); ok('à noite todos dormem no alto e os esquilos somem no oco', [...FA.esquilos, ...FA.macacos].every(a => a.inTree && a.act === 'sleep') && FA.esquilos.every(a => a.al === 0));
+      ok('o save não ganhou nada deles', !/esquilo|macaco|jeriva|inga"/.test(JSON.stringify(S)));
+    }
   };
   /* AS PREGUIÇAS (fauna.js: PREGUICA/SL; assets/animais/preguica/sheet.png): o sheet carregou e foi recortado (27 linhas, cada uma com os seus quadros); 2 preguiças por mata, penduradas na embaúba;
      dormem encolhidas de noite; descem o tronco de manhã e passeiam; acenam e fogem do jogador; a queda do gancho da Harpia (killSloth). A lógica fina está em tests/fauna.test.js: aqui é o jogo de verdade. */

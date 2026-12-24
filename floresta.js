@@ -1,6 +1,6 @@
 'use strict';
 /* ============================================================
-   floresta.js  -  as DUAS MATAS da fazenda (norte e sul): layout, trilhas, clareiras (onça, queixada e VÁRZEA), ÁGUA (córregos e poças), palmeiras ACURI e árvores EMBAÚBA
+   floresta.js  -  as DUAS MATAS da fazenda (norte e sul): layout, trilhas, clareiras (onça, queixada e VÁRZEA), ÁGUA (córregos e poças), palmeiras ACURI e JERIVÁ, árvores EMBAÚBA e INGAZEIRO
    Este módulo é só DADOS e LÓGICA (sem DOM): o game.js planta as árvores, desenha o chão e o mapa, e os testes (tests/floresta.test.js) conferem o layout em Node.
 
    COMO O MUNDO CRESCEU (sem mexer em nada que já existia): a fazenda continua 64 × 49 (y 0..48, a casa em y 0..4). A mata NORTE fica ACIMA da casa (y -14..-1) e a mata SUL abaixo
@@ -18,6 +18,9 @@
                      É solida, não se derruba (o machado só avisa) e cada uma carrega `fruits` (cachos) para a futura IA dos bichos consumirem.
      • EMBAÚBA ..... a árvore pioneira (Cecropia pachystachya): nasce na BEIRA das clareiras e das trilhas, onde bate sol. É a base de uma teia: o fruto (cachos em "dedos") e a folha alimentam
                      tucano, sanhaço e a preguiça (2 por mata, no galho), e o tronco oco abriga a formiga AZTECA, que a defende. Também é sólida, não se derruba e carrega `fruits` e `leaves`.
+     • JERIVÁ ...... a palmeira alta (Syagrus romanzoffiana): os cachos de coquinho alimentam o esquilo caxinguelê (que também os ENTERRA) e o macaco-prego.
+     • INGAZEIRO ... a árvore de copa larga da beira d'água (Inga vera): a vagem de polpa doce é a comida preferida do macaco-prego.
+                     Os dois são sólidos, não se derrubam, e o fruto ACABA e volta aos poucos (quem controla é a fauna.js). Cada um ocupa o lugar de uma árvore comum: a mata não fica nem mais cheia nem mais vazia.
      • ECOSSISTEMA . a tabela de quem depende de quem (`ARVORES` + `DEPENDENTES`): é por ela que os bichos que virão (preguiça, queixada, onça, harpia...) vão achar comida. A fauna que já vive aqui
                      (pássaros, besouros, formigas) está em fauna.js.
      • layout() .... as árvores (determinístico: mesma mata em todo jogo), as acuris, as embaúbas e as células da fazenda que as trilhas atravessam (o jogo limpa as árvores velhas delas)
@@ -66,13 +69,26 @@ const Floresta = (() => {
     [16, -11, 0], [33, -11, 1], [39, -9, 0], [35, -9, 1], [60, -11, 0], [22, -6, 1], [29, -6, 0], [44, -6, 1], [16, -6, 0], [58, -5, 1],                    // norte
     [30, 53, 0], [34, 51, 1], [53, 53, 0], [54, 50, 1], [27, 58, 1], [43, 59, 1], [43, 57, 0], [61, 58, 1], [22, 53, 0], [35, 49, 1],                      // sul
   ];
+  /* jerivás e ingazeiros: [x, y, variação 0|1]. Sempre no lugar de uma árvore comum, com chão livre ao pé (o bicho desce ali) e perto de trilha ou clareira (o jogador os vê). */
+  const JERIVA_POS = [
+    [17, -12, 0], [20, -5, 1], [28, -3, 0], [50, -3, 1], [56, -7, 0],                    // norte
+    [23, 51, 0], [31, 53, 1], [54, 51, 0], [59, 54, 1], [26, 59, 0],                     // sul
+  ];
+  const INGA_POS = [
+    [14, -4, 0], [33, -9, 1], [44, -5, 0], [55, -2, 1],                                  // norte
+    [34, 49, 0], [28, 53, 1], [55, 53, 0], [24, 56, 1],                                  // sul
+  ];
   /* A despensa de cada árvore da mata (o que os bichos que virão podem comer) e quem depende dela. `fruits` = cachos de fruto, `leaves` = folhas novas; o jogo copia isso para cada árvore. */
   const ARVORES = {
     acuri: { name: 'Acuri', sci: 'Attalea phalerata', fruits: 3, leaves: 0 },
     embauba: { name: 'Embaúba', sci: 'Cecropia pachystachya', fruits: 4, leaves: 3 },
+    jeriva: { name: 'Jerivá', sci: 'Syagrus romanzoffiana', fruits: 6, leaves: 0 },
+    inga: { name: 'Ingazeiro', sci: 'Inga vera', fruits: 5, leaves: 0 },
   };
   const DEPENDENTES = {
-    acuri: { queixada: 'fruto', arara_azul: 'fruto (o coco da acuri é o prato dela)' },
+    jeriva: { esquilo: 'coquinho (come e enterra; na falta de fruto, volta ao que enterrou)', macaco: 'coquinho (quebra com pedra)' },
+    inga: { macaco: 'vagem (a polpa doce)' },
+    acuri: { queixada: 'fruto', macaco: 'coco (derruba do cacho e quebra com pedra; o que sobra no chão é do queixada)', arara_azul: 'fruto (o coco da acuri é o prato dela)' },
     capivara: { jacare: 'presa (os filhotes, na beira da água)', pantera: 'presa (futuro)' },
     queixada: { jacare: 'presa (os filhotes que bebem na poça dele)', pantera: 'presa (a onça-preta caça o bando nas clareiras, de madrugada e ao entardecer)' },
     agua: { queixada: 'beber', capivara: 'beber, nadar e dormir (a salvo da pantera)', jacare: 'mora (as poças; nunca o lago da fazenda)', pantera: 'beber', martim_pescador: 'pescar', aves: 'beber e se banhar' },
@@ -92,13 +108,15 @@ const Floresta = (() => {
   const isBorder = (x, y) => x === 0 || x === MW - 1 || y === MINY || y === MAXY;   // a moldura externa do mapa inteiro
   const isAcuri = (x, y) => ACURI_POS.some(a => a[0] === x && a[1] === y);
   const isEmbauba = (x, y) => EMBAUBA_POS.some(a => a[0] === x && a[1] === y);
+  const isJeriva = (x, y) => JERIVA_POS.some(a => a[0] === x && a[1] === y), isInga = (x, y) => INGA_POS.some(a => a[0] === x && a[1] === y);
 
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   const DENSITY = .6;                                                              // chance de árvore em cada tile da mata
-  /* O layout: as árvores de TODAS as células da mata que não são trilha nem clareira (mais a moldura externa), as acuris, as embaúbas e as células da FAZENDA que as trilhas atravessam. */
+  /* O layout: as árvores de TODAS as células da mata que não são trilha nem clareira (mais a moldura externa), as acuris, as embaúbas, os jerivás, os ingazeiros e as células da FAZENDA que as trilhas atravessam.
+     `copas` = as árvores comuns MAIS os jerivás e ingazeiros, na ordem do sorteio: é a lista que os pássaros e as formigas usam. */
   function layout() {
-    const r = rng(20261128), trees = [], acuris = [], embaubas = [], seamClear = [];
+    const r = rng(20261128), trees = [], acuris = [], embaubas = [], copas = [], seamClear = [];
     for (let y = MINY; y <= MAXY; y++) {
       if (!inWild(0, y)) {
         if (inTrail(12, y) || inTrail(24, y) || inTrail(52, y) || inTrail(56, y)) for (let x = 0; x < MW; x++) if (inTrail(x, y)) seamClear.push([x, y]);
@@ -107,16 +125,16 @@ const Floresta = (() => {
       for (let x = 0; x < MW; x++) {
         const q = r(), u = r(), v = u < .46 ? 0 : u < .92 ? 2 : 1;                // (sempre sorteia: mexer numa trilha não muda o resto da mata) · variações: mais copas verdes (0) e pinheiros (2); a macieira (1) é rara
         if (isAcuri(x, y) || isEmbauba(x, y)) continue;
-        if (isBorder(x, y)) { trees.push([x, y, v]); continue; }
+        if (isBorder(x, y)) { trees.push([x, y, v]); copas.push([x, y, v]); continue; }
         if (inTrail(x, y) || clearingAt(x, y) || inWater(x, y)) continue;
-        if (q < DENSITY) trees.push([x, y, v]);
+        if (q < DENSITY) { copas.push([x, y, v]); if (!isJeriva(x, y) && !isInga(x, y)) trees.push([x, y, v]); }
       }
     }
     for (const [x, y, v] of ACURI_POS) acuris.push([x, y, v]);
     for (const [x, y, v] of EMBAUBA_POS) embaubas.push([x, y, v]);
-    return { trees, acuris, embaubas, seamClear };
+    return { trees, acuris, embaubas, jerivas: JERIVA_POS.map(p => [...p]), ingas: INGA_POS.map(p => [...p]), copas, seamClear };
   }
 
-  return { MW, BASE_H, NORTH, SOUTH, MINY, MAXY, TRAILS, CLEARINGS, ZONES, ACURI_POS, EMBAUBA_POS, ARVORES, DEPENDENTES, WATER, waterAt, inWater, inWild, inTrail, clearingAt, kindAt, zoneAt, isBorder, isAcuri, isEmbauba, layout, DENSITY };
+  return { MW, BASE_H, NORTH, SOUTH, MINY, MAXY, TRAILS, CLEARINGS, ZONES, ACURI_POS, EMBAUBA_POS, JERIVA_POS, INGA_POS, ARVORES, DEPENDENTES, WATER, waterAt, inWater, inWild, inTrail, clearingAt, kindAt, zoneAt, isBorder, isAcuri, isEmbauba, isJeriva, isInga, layout, DENSITY };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Floresta;      // testes em Node: require('../floresta.js')

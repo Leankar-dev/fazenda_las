@@ -1,0 +1,43 @@
+{
+ "cell": [
+  168,
+  124
+ ],
+ "cols": 6,
+ "pxm": 144,
+ "padBottom": 6,
+ "rows": [
+  "idle_side",
+  "idle_down",
+  "idle_up",
+  "walk_side",
+  "walk_down",
+  "walk_up",
+  "run_side",
+  "run_down",
+  "run_up",
+  "sit_side",
+  "sit_down",
+  "sleep_side",
+  "climb",
+  "descend",
+  "crack_side"
+ ],
+ "frames": {
+  "idle_side": 4,
+  "idle_down": 4,
+  "idle_up": 4,
+  "walk_side": 6,
+  "walk_down": 6,
+  "walk_up": 6,
+  "run_side": 6,
+  "run_down": 6,
+  "run_up": 6,
+  "sit_side": 4,
+  "sit_down": 4,
+  "sleep_side": 2,
+  "climb": 6,
+  "descend": 6,
+  "crack_side": 6
+ }
+}

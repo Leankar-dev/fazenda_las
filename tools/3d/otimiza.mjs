@@ -12,6 +12,7 @@ await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const LADO = { bichos: 1024, pessoas: 1024, construcoes: 1024, aves: 1024, natureza: 1024, objetos: 512, peixes: 512, plantacoes: 512, insetos: 256 };   // teto da textura de cor
 const man = { versao: 1, escala: '1 tile = 1,1 m; frente = +Z; cima = +Y; origem = chão no centro da base', modelos: {} }; let total = 0;
+const VELHO = path.join(SAI, 'manifesto.json'); if (fs.existsSync(VELHO)) for (const [n, m] of Object.entries(JSON.parse(fs.readFileSync(VELHO, 'utf8')).modelos)) if (fs.existsSync(path.join(SAI, m.arquivo))) man.modelos[n] = m;      // a pasta crua pode ter só o que mudou: os outros modelos ficam como estão
 for (const cat of Object.keys(LADO)) {
   const d = path.join(ENTRA, cat); if (!fs.existsSync(d)) continue; fs.mkdirSync(path.join(SAI, cat), { recursive: true });
   for (const f of fs.readdirSync(d).filter(f => f.endsWith('.glb')).sort()) {
@@ -27,4 +28,5 @@ for (const cat of Object.keys(LADO)) {
 }
 const te = path.join(ENTRA, 'terreno');
 if (fs.existsSync(te)) { const o = path.join(SAI, 'terreno'); fs.mkdirSync(o, { recursive: true }); for (const f of fs.readdirSync(te)) { const s = f.endsWith('.jpg') ? path.join(o, f.replace('.jpg', '.webp')) : path.join(o, f); if (f.endsWith('.jpg')) await sharp(path.join(te, f)).webp({ quality: 82 }).toFile(s); else fs.copyFileSync(path.join(te, f), s); total += fs.statSync(s).size; } }
+const ORDEM = Object.keys(LADO), ch = ([n, m]) => ORDEM.indexOf(m.categoria) + ' ' + m.arquivo; man.modelos = Object.fromEntries(Object.entries(man.modelos).sort((a, b) => ch(a) < ch(b) ? -1 : 1));
 fs.writeFileSync(path.join(SAI, 'manifesto.json'), JSON.stringify(man, null, 1)); console.log(Object.keys(man.modelos).length + ' modelos, ' + (total / 1048576).toFixed(1) + ' MB');

@@ -73,6 +73,7 @@
   const PAIMGS = {};                      // sprite sheet das panteras (assets/animais/pantera/sheet.png): PAIMGS.frames[linha][quadro] e PAIMGS.eyes[linha][quadro] (onde estão os olhos amarelos, para brilhar à noite)
   const QIMGS = {};                       // sprite sheet dos queixadas (assets/animais/queixada/sheet.png) recortado em QIMGS.frames[linha][quadro]
   const SLIMGS = {};                      // sprite sheet das preguiças (assets/animais/preguica/sheet.png) recortado em SLIMGS.frames[linha][quadro] (cada linha tem os seus quadros: Fauna.PREGUICA.frames)
+  const ESIMGS = {}, MAIMGS = {};         // sprite sheets do esquilo e do macaco-prego (assets/animais/esquilo|macaco/sheet.png), recortados em .frames[linha][quadro]
   const HAIMGS = {};                      // sprite sheet das harpias (assets/animais/harpia/sheet.png) recortado em HAIMGS.frames[linha][quadro]
   const PIMGS = {};                       // sprites de pesca (assets/pesca/*.png): peixes, equipamentos, boia, doca, estaca, margem
   // recorta a sheet dos queixadas em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: QUEIXADA). Sheet que não carregou = quadros vazios (nunca lança).
@@ -99,6 +100,10 @@
       SLIMGS.frames[n] = [];
       for (let f = 0; f < Z.frames[n]; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); SLIMGS.frames[n].push(c); }
     });
+  }
+  function sliceArboreo(store, Z) {
+    const sh = store.sheet, [cw, ch] = Z.cell, ok = !!sh && sh.width >= cw * Z.cols && sh.height >= ch * Z.rows.length; store.frames = {};
+    Z.rows.forEach((n, r) => { store.frames[n] = Array.from({ length: Z.frames[n] }, (_, f) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); return c; }); });
   }
   // recorta uma folha de POSES (1 coluna, 1 pose por linha: capivara, jacaré, adereços do brejo) em canvas; folha que não carregou = quadros vazios (nunca lança)
   function slicePoses(store, Z) {
@@ -350,6 +355,7 @@
     for (const [x, y, v] of FL.trees) plant(x, y, v);
     for (const [x, y, v] of FL.acuris) { const i = idx(x, y), tr = { x, y, v, border: false, acuri: true, hp: 1e9, fruits: Floresta.ARVORES.acuri.fruits }; solid[i] = 1; trees.push(tr); treeGrid[i] = tr; }
     for (const [x, y, v] of FL.embaubas) { const i = idx(x, y), E = Floresta.ARVORES.embauba, tr = { x, y, v, border: false, embauba: true, hp: 1e9, fruits: E.fruits, leaves: E.leaves, ants: Fauna.AZTECA.perTree }; solid[i] = 1; trees.push(tr); treeGrid[i] = tr; }      // a embaúba: sólida, intocável, com fruto e folha para os bichos e formigas Azteca no tronco
+    for (const [lista, especie] of [[FL.jerivas, 'jeriva'], [FL.ingas, 'inga']]) for (const [x, y, v] of lista) { const i = idx(x, y), tr = { x, y, v, border: false, [especie]: true, comida: especie, hp: 1e9 }; solid[i] = 1; trees.push(tr); treeGrid[i] = tr; }      // jerivá e ingazeiro: a comida de esquilos e macacos (quantos frutos restam: fauna.frutas)
     Animals.markSolid(solid, MW, S);      // (inclui o que o jogador já comprou para o pasto e a coelheira)
     trees.sort((a, b) => a.y - b.y);
     // variação do chão
@@ -820,6 +826,20 @@
         if (kind === 'thud' || kind === 'fall') { tone(90, .12, 'sine', .1 * q, -40); noise(.1, .06 * q, 400, 'lowpass', 0, 300); }
         else { tone(1750, .11, 'sine', .055 * q, -650); tone(1500, .14, 'sine', .05 * q, -500, .15); }
       },
+      esquilo(kind, v = 1) {       // o "tchac-tchac" de alarme, o roer do coquinho e as patinhas na folha seca
+        const q = Math.max(.2, v);
+        if (kind === 'alarme') for (let i = 0; i < 4; i++) tone(1500 - i * 60, .05, 'square', .03 * q, -500, i * .09);
+        else if (kind === 'enterra') noise(.18, .05 * q, 2600, 'highpass', 0, 1800);
+        else for (let i = 0; i < 5; i++) noise(.025, .06 * q, 2900, 'bandpass', i * .07, 2400);
+      },
+      macaco(kind, v = 1) {        // o assobio de alarme, a pedrada no coco, o coco que racha e o cacho que cai
+        const q = Math.max(.2, v);
+        if (kind === 'alarme') { tone(1150, .16, 'sawtooth', .04 * q, 650); tone(1300, .2, 'sawtooth', .04 * q, -500, .2); }
+        else if (kind === 'toc') { tone(420, .05, 'square', .06 * q, -180); noise(.04, .14 * q, 1500, 'bandpass', 0, 900); }
+        else if (kind === 'quebra') { noise(.12, .2 * q, 1900, 'bandpass', 0, 800); tone(260, .08, 'square', .05 * q, -120); }
+        else if (kind === 'derruba') { noise(.3, .09 * q, 1200, 'bandpass', 0, 600); tone(110, .1, 'sine', .1 * q, -40, .25); }
+        else tone(620, .09, 'sine', .035 * q, 140);
+      },
       wade() { noise(.1, .04, 1500, 'bandpass', 0, 900); },
       flutter(v = 1) { noise(.2, .07 * Math.max(.2, v), 2400, 'highpass', 0, 1600); },
       step()    { noise(.05, .06, 600, 'lowpass'); },
@@ -1265,7 +1285,7 @@
 
   // Luvas: frutas das árvores e leite das vacas (as plantas da horta seguem em toolCheck)
   function luvasCheck(tx, ty, ob) {
-    { const ac = treeGrid[idx(tx, ty)]; if (ac && ac.acuri) return { ok: false, msg: 'Os frutos da acuri são dos bichos da mata.' }; if (ac && ac.embauba) return { ok: false, msg: 'Os frutos da embaúba são dos tucanos e dos sanhaços — e a formiga Azteca mora no tronco.' }; }
+    { const ac = treeGrid[idx(tx, ty)]; if (ac && ac.acuri) return { ok: false, msg: 'Os frutos da acuri são dos bichos da mata.' }; if (ac && ac.embauba) return { ok: false, msg: 'Os frutos da embaúba são dos tucanos e dos sanhaços — e a formiga Azteca mora no tronco.' }; if (ac && ac.comida) return { ok: false, msg: ac.jeriva ? 'Os coquinhos do jerivá são dos esquilos e dos macacos.' : 'As vagens do ingazeiro são dos macacos-prego.' }; }
     if (ob && ob.type === 'ftree') {
       const sp = TREE_SP[TREE_KEYS[ob.v]], st = treeStage(ob);
       if (st < 2) return { ok: false, msg: sp.name + ' ainda é uma muda (' + Math.min(ob.age, TREE_ADULT) + '/' + TREE_ADULT + ' dias)' };
@@ -1311,6 +1331,7 @@
         if (ob && ob.type === 'ftree') return { ok: true, k: 'chop' };
         if (treeGrid[i] && treeGrid[i].acuri) return { ok: false, msg: 'A palmeira acuri alimenta os bichos da mata: deixe-a em pé.' };
         if (treeGrid[i] && treeGrid[i].embauba) return { ok: false, msg: 'A embaúba é casa das formigas e comida dos pássaros: deixe-a em pé.' };
+        if (treeGrid[i] && treeGrid[i].comida) return { ok: false, msg: treeGrid[i].jeriva ? 'O jerivá alimenta esquilos e macacos: deixe-o em pé.' : 'O ingazeiro alimenta os macacos-prego: deixe-o em pé.' };
         if (treeGrid[i]) return { ok: true, k: 'chop' };
         if (ob && (ob.type === 'rock' || ob.type === 'stump')) return { ok: false, msg: 'Use a picareta (5)' };
         return { ok: false };
@@ -1810,12 +1831,12 @@
     ...Floresta.WATER.filter(r => r.kind === 'poca').map(r => ({ n: 'Poça' + (Fauna.JA_POOLS[r.id] ? ' do jacaré' : '') + ' (' + r.zone + ')', e: Fauna.JA_POOLS[r.id] ? '🐊' : '🌊', x: r.x + r.w / 2, y: r.y + r.h / 2 })),
     ...Animals.PEN_LIST.map(p => ({ n: p.name, e: { curral: '🐄', pasto: '🐑', coelheira: '🐇' }[p.id] || '🐾', x: (p.in.x0 + p.in.x1 + 1) / 2, y: (p.in.y0 + p.in.y1 + 1) / 2 })),
   ];
-  const MAP_COL = { agua: '#4a90c8', acuri: '#d98a2a', embauba: '#c9d24a', mata: '#4f7d3a', clareira: '#9cc060', trilha: '#b98a52', grass: '#6e9f47', water: '#4a90c8', tree: '#2c5a28', rock: '#8c8c8c', stump: '#7a5a3a', ftree: '#3f7d35', bush: '#58893a', build: '#9a6a3a', path: '#cda56e', till: '#7a5230', wet: '#4a3020', fence: '#b98350', pen: '#c9b87a' };
+  const MAP_COL = { agua: '#4a90c8', acuri: '#d98a2a', embauba: '#c9d24a', jeriva: '#f0a53a', inga: '#9fc23c', mata: '#4f7d3a', clareira: '#9cc060', trilha: '#b98a52', grass: '#6e9f47', water: '#4a90c8', tree: '#2c5a28', rock: '#8c8c8c', stump: '#7a5a3a', ftree: '#3f7d35', bush: '#58893a', build: '#9a6a3a', path: '#cda56e', till: '#7a5230', wet: '#4a3020', fence: '#b98350', pen: '#c9b87a' };
   function mapTileColor(x, y) {
     if (isWater(x, y)) return MAP_COL.water;
     if (isPath(x, y)) return MAP_COL.path;
     const s = S.soil[idx(x, y)]; if (s) return s === 2 ? MAP_COL.wet : MAP_COL.till;
-    if (treeGrid[idx(x, y)]) return treeGrid[idx(x, y)].acuri ? MAP_COL.acuri : treeGrid[idx(x, y)].embauba ? MAP_COL.embauba : MAP_COL.tree;
+    if (treeGrid[idx(x, y)]) return treeGrid[idx(x, y)].acuri ? MAP_COL.acuri : treeGrid[idx(x, y)].embauba ? MAP_COL.embauba : MAP_COL[treeGrid[idx(x, y)].comida] || MAP_COL.tree;
     if (Floresta.inWild(x, y)) { const k = Floresta.kindAt(x, y); return k === 'agua' ? MAP_COL.agua : k === 'trilha' ? MAP_COL.trilha : k === 'clareira' ? MAP_COL.clareira : MAP_COL.mata; }
     const o = obsAt(x, y); if (o) return MAP_COL[o.type] || MAP_COL.bush;
     if (Animals.isFence(x, y)) return MAP_COL.fence;
@@ -1838,7 +1859,7 @@
     mapZ = Math.max(4, Math.min(12, Math.floor(Math.min((innerWidth - 80) / MW, (innerHeight - 250) / MHT))));
     const names = LANDMARKS().map(l => l.e + ' ' + l.n).join(' &nbsp;·&nbsp; ');
     setModal(`<h2>🗺 Mapa da fazenda</h2><canvas id="mapCv" width="${MW * mapZ}" height="${MHT * mapZ}" style="display:block;margin:6px auto;max-width:100%;border:3px solid var(--wood-d);border-radius:6px;image-rendering:pixelated"></canvas>
-      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles, mais a mata do norte (acima da casa) e a do sul (🌴 acuri · 🌿 embaúba · 🌊 córrego e poças · 🐊 jacaré)</p>
+      <p style="font-size:13px;text-align:center">${names}<br>● você · ▭ o que a tela mostra · a fazenda tem ${MW} × ${MH} tiles, mais a mata do norte (acima da casa) e a do sul (🌴 acuri · 🌿 embaúba · 🐿 jerivá · 🐒 ingazeiro · 🌊 córrego e poças · 🐊 jacaré)</p>
       <div class="modalBtns"><button class="mb" data-a="close">Fechar (G ou Esc)</button></div>`);
     mapT = 0; drawMap();
   }
@@ -2406,7 +2427,7 @@
   }
 
   /* ---------------- a vida das matas: formigas, besouros e pássaros ---------------- */
-  let faunaSndP = 0, hissToastT = -99, harpToastT = -99;
+  let macacoToastT = -999, faunaSndP = 0, hissToastT = -99, harpToastT = -99;
   function faunaSound(ev) {
     if ((ev.kind === 'drink') && running) ring(ev.x, ev.y - 2, 'rgba(220,242,255,.9)', 2, 13, .75);      // marolas na água de quem bebe
     if (ev.t === 'p') {                                  // a pantera: ouve-se de mais longe (14 tiles); o rugido do bote e o rosnado têm o seu próprio intervalo
@@ -2435,6 +2456,15 @@
       if (ev.kind === 'thud' && running) burst(ev.x, ev.y, 8, ['#b8a07a', '#9a8460', '#6fbf3a'], { min: 10, max: 40, up: 30, r0: 1.4, r1: 3, life: .7, g: 80 });
       const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (ev.kind === 'munch' || Snd.muted || !running || d > 9 || time - faunaSndP < .6) return;
       faunaSndP = time; Snd.preguica(ev.kind, clamp(1 - d / 9, .2, 1)); return;
+    }
+    if (ev.t === 'e' || ev.t === 'm') {                   // esquilo e macaco-prego: cascas, terra e folhas (visual) e os sons, só perto
+      const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (!running) return;
+      if (ev.kind === 'enterra') burst(ev.x, ev.y, 7, ['#7a5230', '#9a7046', '#5c3d22'], { min: 10, max: 40, up: 36, r0: 1.2, r1: 2.4, life: .7, g: 90 });
+      else if (ev.kind === 'quebra' || ev.kind === 'toc') burst(ev.x, ev.y - 5, ev.kind === 'toc' ? 2 : 9, ['#d8933a', '#7a4418', '#f3e6c8'], { min: 15, max: 55, up: 45, r0: 1.1, r1: 2.3, life: .7, g: 100 });
+      else if (ev.kind === 'derruba') burst(ev.x, ev.y - ev.h + 10, 8, ['#6fbf3a', '#f0b04a', '#3f9a3c'], { min: 8, max: 34, up: -8, r0: 1.4, r1: 2.8, life: 1.2, g: 70 });
+      if (ev.kind === 'quebra' && d < 9 && time - macacoToastT > 240) { macacoToastT = time; toast('🐒 O macaco-prego usou uma pedra para quebrar o coco!', 'good'); }
+      if (Snd.muted || d > 10 || time - faunaSndP < (ev.kind === 'toc' ? .3 : .6)) return;
+      faunaSndP = time; Snd[ev.t === 'e' ? 'esquilo' : 'macaco'](ev.kind, clamp(1 - d / 10, .2, 1)); return;
     }
     if (ev.t === 'q' && ev.kind === 'eat' && running) burst(ev.x, ev.y - 10, 4, ['#d8933a', '#f0b04a', '#7a4418'], { min: 15, max: 50, up: 45, r0: 1.2, r1: 2.4, life: .8 });      // migalhas do fruto da acuri (o visual não depende do som)
     if (Snd.muted || !running || time - faunaSndT < .5) return;
@@ -2472,6 +2502,7 @@
       for (const an of tr.ants) { const p = Fauna.antAt(tr, an); if (!seen(p.x, p.y, 16)) continue; Art.drawAnt(g, p.x, p.y, p.ang, time + an.u * .1, '#45210f', an.carry ? (an.leaf ? '#8ad44f' : '#5fbf3a') : null, 1.15); }
     }
   }
+  const temFruto = t => { const f = fauna && fauna.frutas[t.x + ',' + t.y]; return !f || f.frutos > 0; };      // jerivá e ingazeiro: ainda há fruto no pé?
   function drawFaunaSorted(list, vx0, vy0, vx1, vy1) {   // formigueiros, besouros e pássaros empoleirados: entram na ordem de profundidade com as árvores
     if (!fauna) return;
     const seen = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
@@ -2482,6 +2513,7 @@
     for (const p of fauna.panthers) if (p.al > 0 && seen(p.x, p.y - 60, 130)) list.push({ y: p.y, d: () => drawPantera(p) });
     for (const s of fauna.sloths) if (!s.inTree && seen(s.x, s.y - s.h - 30, 70)) list.push({ y: s.y, d: () => drawPreguica(s) });
     for (const hp of fauna.harpies) if (!harpyAir(hp) && seen(hp.x, hp.y - hp.h - 30, 90)) list.push({ y: hp.y + 2, d: () => drawHarpia(hp) });      // (a harpia no poleiro ou no chão; em voo: drawFlyers, por cima das copas)      // (as penduradas e as subindo o tronco são desenhadas junto da embaúba: drawPreguicaTree)
+    for (const l of [fauna.esquilos, fauna.macacos]) for (const a of l) if (a.act !== 'jump' && a.al > 0 && seen(a.x, a.y - a.h, 80)) list.push({ y: a.y, d: () => drawArboreo(a) });      // (os que estão pulando: drawFlyers)
     for (const d of fauna.decor) if (seen(d.x, d.y - 40, 90)) list.push({ y: d.y, d: () => drawBrejo(d) });
     for (const m of fauna.capivaras) if (seen(m.x, m.y - 30, 70)) list.push({ y: m.y, d: () => drawCapivara(m) });
     for (const j of fauna.jacares) if (seen(j.x, j.y - 30, 110)) list.push({ y: j.y, d: () => drawJacare(j) });
@@ -2566,6 +2598,16 @@
       }
     }
   }
+  function drawArboreo(a) {                           // esquilo ou macaco-prego: na copa, no tronco, no chão ou no meio de um pulo. O quadro vem do fauna.js; aqui se escala, ancora nos pés e espelha
+    const Z = a.E, f = Fauna.arboreoFrame(a), S_ = a.especie === 'macaco' ? MAIMGS : ESIMGS, img = S_.frames && S_.frames[f.row] && S_.frames[f.row][f.frame]; if (!img) return;
+    const sc = Z.scale * a.size, w = Z.cell[0] * sc, h = Z.cell[1] * sc, tronco = a.act === 'climb' || a.act === 'descend';
+    if (a.h < 40 && !tronco) Art.shadow(g, a.x, a.y - 1, a.especie === 'macaco' ? 17 * a.size : 11, 4, .28);
+    if (a.act === 'crack') { g.fillStyle = '#b5702c'; g.beginPath(); g.ellipse(a.x + (a.side === 'left' ? -1 : 1) * 21 * a.size, a.y - 2, 5, 4, 0, 0, 7); g.fill(); g.fillStyle = '#7a4418'; g.fillRect(a.x + (a.side === 'left' ? -1 : 1) * 21 * a.size - 4, a.y - 2, 8, 1.4); }      // o coco que ele está quebrando
+    g.save(); g.globalAlpha = a.al; g.translate(a.x + (a.act === 'derruba' ? Math.sin(a.clk * 30) * 2 : 0), a.y - a.h);
+    if (a.act === 'jump') g.rotate((a.side === 'left' ? -1 : 1) * (a.u - .5) * .7);
+    if (f.flip) g.scale(-1, 1);
+    g.drawImage(img, -w / 2, -h + Z.padBottom * sc, w, h); g.restore();
+  }
   const harpyAir = hp => hp.act === 'move' || hp.act === 'hunt' || hp.act === 'dive' || hp.act === 'grab' || (hp.act === 'descend' && hp.h > 30);
   function drawHarpia(hp) {                           // a harpia: o quadro vem do fauna.js (ação + direção); aqui só se escala e ancora (pés, ou o centro do corpo no voo), com a sombra no chão
     const Z = Fauna.HARPIA, f = Fauna.harpyFrame(hp), img = HAIMGS.frames && HAIMGS.frames[f.row] && HAIMGS.frames[f.row][f.frame]; if (!img) return;
@@ -2580,6 +2622,7 @@
   function drawFlyers(vx0, vy0, vx1, vy1) {             // pássaros da mata em voo: por cima de tudo (passam sobre as copas)
     if (!fauna) return;
     for (const b of fauna.birds) if (b.state === 'fly' && b.al > 0 && b.x > vx0 - 120 && b.x < vx1 + 120 && b.y - b.h > vy0 - 120 && b.y - b.h < vy1 + 120) Art.drawBird(g, Art.birds, b, time);
+    for (const l of [fauna.esquilos, fauna.macacos]) for (const a of l) if (a.act === 'jump' && a.x > vx0 - 90 && a.x < vx1 + 90 && a.y - a.h > vy0 - 90 && a.y - a.h < vy1 + 90) drawArboreo(a);
     for (const hp of fauna.harpies) if (harpyAir(hp) && hp.x > vx0 - 150 && hp.x < vx1 + 150 && hp.y - hp.h > vy0 - 150 && hp.y - hp.h < vy1 + 150) drawHarpia(hp);
   }
 
@@ -2824,8 +2867,8 @@
     drawBuildings(list, x0, y0, x1, y1);
     drawFaunaSorted(list, cam.x, cam.y, cam.x + vw, cam.y + vh);
     for (const t of trees) {
-      if (t.x < x0 - 1 || t.x > x1 + 1 || t.y < y0 - (t.acuri || t.embauba ? 4 : 2) || t.y > y1 + 3) continue;
-      list.push({ y: (t.y + 1) * TS - 8, d: () => { const im = t.embauba ? Art.embauba[t.v] : t.acuri ? Art.acuri[t.v] : Art.trees[t.v]; g.save(); g.translate(t.x * TS + 32 + (t.shake > 0 ? Math.sin(t.shake * 80) * 3 : 0), (t.y + 1) * TS + 4); g.rotate(Math.sin(time * .9 + t.x * .7 + t.y * .3) * (t.embauba ? .014 : t.acuri ? .016 : .011) * windAmt()); g.drawImage(im, -im.width / 2, -im.height); if (t.embauba) { drawAztecas(t); drawPreguicaTree(t); } g.restore(); } });
+      if (t.x < x0 - 1 || t.x > x1 + 1 || t.y < y0 - (t.acuri || t.embauba ? 4 : 2) || t.y > y1 + (t.jeriva ? 4 : 3)) continue;
+      list.push({ y: (t.y + 1) * TS - 8, d: () => { const im = t.embauba ? Art.embauba[t.v] : t.acuri ? Art.acuri[t.v] : t.comida ? Art[t.comida][t.v][+temFruto(t)] : Art.trees[t.v]; g.save(); g.translate(t.x * TS + 32 + (t.shake > 0 ? Math.sin(t.shake * 80) * 3 : 0), (t.y + 1) * TS + 4); g.rotate(Math.sin(time * .9 + t.x * .7 + t.y * .3) * (t.embauba ? .014 : t.acuri ? .016 : .011) * windAmt()); g.drawImage(im, -im.width / 2, -im.height); if (t.embauba) { drawAztecas(t); drawPreguicaTree(t); } g.restore(); } });
     }
     for (const o of obs) {
       if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1 + 1) continue;
@@ -3019,8 +3062,8 @@
     }
     Q.arvores.length = 0; Q.obstaculos.length = 0;
     for (const t of trees) {
-      const f = ficha(t, id => centro(t, { id, especie: t.embauba ? 'embauba' : t.acuri ? 'acuri' : 'arvore', v: t.v, x: 0, y: 0, estagio: 2, fruto: false, treme: 0, pulso: 1 }));
-      f.treme = t.shake > 0 ? t.shake : 0; Q.arvores.push(f);
+      const f = ficha(t, id => centro(t, { id, especie: t.embauba ? 'embauba' : t.acuri ? 'acuri' : t.comida || 'arvore', v: t.v, x: 0, y: 0, estagio: 2, fruto: false, treme: 0, pulso: 1 }));
+      f.treme = t.shake > 0 ? t.shake : 0; if (t.comida) f.fruto = temFruto(t); Q.arvores.push(f);
     }
     for (const o of obs) {      // frutíferas entram com as árvores (estagio 0 muda · 1 jovem · 2 adulta); pedra, toco e mato são obstáculos
       const fruta = o.type === 'ftree', f = ficha(o, id => centro(o, fruta ? { id, especie: TREE_KEYS[o.v], v: 0, x: 0, y: 0, estagio: 0, fruto: false, treme: 0, pulso: 1 } : { id, tipo: o.type === 'rock' ? 'pedra' : o.type === 'stump' ? 'toco' : 'mato', v: o.v, x: 0, y: 0, treme: 0 }));
@@ -3200,7 +3243,7 @@
     }
     entra3d();      // (sem esperar: enquanto o 3D baixa, ou se ele não vier, o jogo aparece em 2D)
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, SLIMGS, HAIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, montaQuadro, mudaVisual, get r3d() { return r3d; }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, ESIMGS, MAIMGS, QIMGS, SLIMGS, HAIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, montaQuadro, mudaVisual, get r3d() { return r3d; }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {
@@ -3241,6 +3284,8 @@
       jobs.push(...Animals.load(load));
       jobs.push(load('assets/animais/queixada/sheet.png', QIMGS, 'sheet').then(sliceQueixada));
       jobs.push(load('assets/animais/preguica/sheet.png', SLIMGS, 'sheet').then(sliceSloth));
+      jobs.push(load('assets/animais/esquilo/sheet.png', ESIMGS, 'sheet').then(() => sliceArboreo(ESIMGS, Fauna.ESQUILO)));
+      jobs.push(load('assets/animais/macaco/sheet.png', MAIMGS, 'sheet').then(() => sliceArboreo(MAIMGS, Fauna.MACACO)));
       jobs.push(load('assets/animais/harpia/sheet.png', HAIMGS, 'sheet').then(sliceHarpy));
       jobs.push(load('assets/animais/pantera/sheet.png', PAIMGS, 'sheet').then(slicePantera));
       jobs.push(load('assets/animais/capivara/sheet.png', CAPIMGS, 'sheet').then(() => slicePoses(CAPIMGS, Fauna.CAPIVARA)));

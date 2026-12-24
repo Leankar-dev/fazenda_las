@@ -96,3 +96,13 @@ test('kindAt/zoneAt: mata, trilha e clareira; a fazenda não é mata (continua a
   assert.strictEqual(F.zoneAt(8, -1), 'norte'); assert.strictEqual(F.zoneAt(8, 49), 'sul'); assert.strictEqual(F.zoneAt(8, 48), null);
   const c = F.CLEARINGS[0]; assert.ok(inRect(c, c.x, c.y) && !inRect(c, c.x + c.w, c.y));
 });
+test('JERIVÁS e INGAZEIROS: 5 e 4 por mata, no lugar de uma árvore comum (a mata não muda de densidade), com chão livre ao pé, perto de trilha ou clareira; a despensa e os dependentes na tabela', () => {
+  const copas = new Set(L.copas.map(t => key(t[0], t[1]))), esp = [...L.jerivas, ...L.ingas], rd = (rc, x, y) => Math.max(rc.x - x, 0, x - (rc.x + rc.w - 1)) + Math.max(rc.y - y, 0, y - (rc.y + rc.h - 1));
+  for (const z of ['norte', 'sul']) { assert.strictEqual(L.jerivas.filter(a => F.zoneAt(a[0], a[1]) === z).length, 5); assert.strictEqual(L.ingas.filter(a => F.zoneAt(a[0], a[1]) === z).length, 4); }
+  assert.strictEqual(L.copas.length, L.trees.length + esp.length); assert.strictEqual(new Set(esp.map(a => key(a[0], a[1]))).size, esp.length);
+  for (const [x, y, v] of esp) {
+    assert.ok(copas.has(key(x, y)) && !trees.has(key(x, y)), 'não ocupa o lugar de uma árvore: ' + x + ',' + y); assert.ok(!F.isBorder(x, y) && (v === 0 || v === 1)); assert.ok(F.TRAILS.some(t => rd(t, x, y) <= 2) || F.CLEARINGS.some(c => rd(c, x, y) <= 2), 'longe de tudo: ' + x + ',' + y);
+    const p = key(x, y + 1); assert.ok(!copas.has(p) && !acuris.has(p) && !embaubas.has(p) && !F.inWater(x, y + 1) && F.inWild(x, y + 1), 'sem chão ao pé: ' + x + ',' + y);
+  }
+  assert.ok(F.isJeriva(17, -12) && F.isInga(33, -9) && !F.isInga(17, -12)); assert.ok(F.ARVORES.jeriva.fruits > 0 && F.ARVORES.inga.fruits > 0 && F.DEPENDENTES.jeriva.esquilo && F.DEPENDENTES.jeriva.macaco && F.DEPENDENTES.inga.macaco && F.DEPENDENTES.acuri.macaco);
+});

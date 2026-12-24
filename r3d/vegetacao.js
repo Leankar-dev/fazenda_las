@@ -20,7 +20,7 @@ export function cilindro({ origin: o, direction: v }, cx, cz, R, h) {
 
 /* ---- o que cada coisa do quadro vira: lista de { modelo, x, z (m, a partir do centro do tile), escala, giro, frutos } ---- */
 const ARVORES = ['arvore_1', 'arvore_2', 'pinheiro'], IDADE = ['_muda', '_jovem', ''];
-export const FRUTEIRAS = ['maca', 'laranja', 'pessego', 'limao'], COM_LOD = new Set([...ARVORES, 'acuri', 'embauba', ...FRUTEIRAS]);
+export const FRUTEIRAS = ['maca', 'laranja', 'pessego', 'limao'], COM_LOD = new Set([...ARVORES, 'acuri', 'embauba', 'jeriva', 'inga', ...FRUTEIRAS]);
 const MATOS = [[['mato_3', 0, 0, 1.25], ['samambaia', .22, .18, .65]], [['mato_2', 0, 0, .6], ['mato_3', -.15, -.12, .95]], [['samambaia', 0, .05, 1], ['mato_3', .16, -.12, 1.05]]];
 export function partesDe(f, cerrada = false) {
   const x = Math.floor(f.x / 64), y = Math.floor(f.y / 64), h = k => sorte(x, y, k), giro = h(2) * Math.PI * 2, um = (modelo, escala, extra) => ({ modelo, x: 0, z: 0, escala, giro, frutos: false, ...extra });
@@ -29,7 +29,7 @@ export function partesDe(f, cerrada = false) {
   if (f.tipo === 'mato') return MATOS[f.v % 3].map(([modelo, dx, dz, e]) => um(modelo, e * (.9 + .2 * h(1)), { x: dx, z: dz }));
   if (FRUTEIRAS.includes(f.especie)) return [um(f.especie + IDADE[f.estagio], .95 + .1 * h(1), { frutos: f.fruto })];
   const nativa = f.especie !== 'arvore', e = (nativa ? .92 : cerrada ? .72 : .85) + .25 * h(1);      // no miolo da mata as copas são menores: as árvores ficam a 1,1 m uma da outra
-  return [um(nativa ? f.especie : ARVORES[f.v % 3], e, { x: (h(3) - .5) * .3, z: (h(4) - .5) * .3, frutos: nativa })];      // os cachos da acuri e da embaúba são dos bichos: sempre lá. As maçãs da arvore_2 não aparecem: não dá para colher
+  return [um(nativa ? f.especie : ARVORES[f.v % 3], e, { x: (h(3) - .5) * .3, z: (h(4) - .5) * .3, frutos: nativa && (f.especie === 'jeriva' || f.especie === 'inga' ? f.fruto : true) })];      // os cachos da acuri e da embaúba são dos bichos: sempre lá; os do jerivá e do ingazeiro acabam e voltam. As maçãs da arvore_2 não aparecem: não dá para colher
 }
 
 /* ---- o material das folhagens: vento, troca de nível e furo em volta do jogador ---- */
@@ -88,7 +88,7 @@ export async function criaVegetacao(modelos, uni) {
   }
   const especie = nome => { let e = especies.get(nome); if (!e) { especies.set(nome, e = { usos: 0, lotes: null, pronta: null }); e.pronta = abre(nome).catch(err => { if (!fechado) console.warn('3D: ' + nome + ' não carregou', err); }); } return e; };
   // o que existe em todo jogo carrega antes de abrir; se faltar, o jogo volta ao 2D
-  const base = [...ARVORES, 'acuri', 'embauba', 'pedra_1', 'pedra_2', 'pedra_3', 'toco', 'mato_2', 'mato_3', 'samambaia']; await Promise.all(base.flatMap(n => COM_LOD.has(n) ? [n, n + '_lod1'] : [n]).map(n => modelos.carrega(n))); await Promise.all(base.map(n => especie(n).pronta));
+  const base = [...ARVORES, 'acuri', 'embauba', 'jeriva', 'inga', 'pedra_1', 'pedra_2', 'pedra_3', 'toco', 'mato_2', 'mato_3', 'samambaia']; await Promise.all(base.flatMap(n => COM_LOD.has(n) ? [n, n + '_lod1'] : [n]).map(n => modelos.carrega(n))); await Promise.all(base.map(n => especie(n).pronta));
 
   function item(f) {
     const chave = f.tipo ? '' : f.estagio + '|' + f.fruto; let t = itens.get(f.id); if (t && t.chave === chave) return t;

@@ -407,6 +407,48 @@ const Art = (() => {
     });
   }
 
+  /* A palmeira JERIVÁ: tronco alto, fino e liso, copa plumosa e cachos de coquinho laranja. `fruto` false = os bichos já comeram: só as hastes vazias. */
+  function drawJeriva(v, fruto) {
+    return mk(168, 292, (g, W, H) => {
+      const r = mulberry32(1500 + v * 23), cx = W / 2, base = H - 10, top = 84 + v * 10, lean = v ? -9 : 7, copaX = cx + lean;
+      shadow(g, cx, base, 30, 8, .3); g.lineCap = 'round';
+      const lado = (y, s) => { const k = (base - y) / (base - top); return cx + lean * k * k + s * (9.5 - 3.6 * k + (k < .1 ? (1 - k * 10) * 4 : 0)); }, tg = g.createLinearGradient(cx - 11, 0, cx + 11, 0); tg.addColorStop(0, '#a99c86'); tg.addColorStop(.4, '#8d806a'); tg.addColorStop(1, '#54493a');
+      g.fillStyle = tg; g.beginPath(); g.moveTo(lado(base, -1), base); for (let y = base; y >= top; y -= 8) g.lineTo(lado(y, -1), y); for (let y = top; y <= base; y += 8) g.lineTo(lado(y, 1), y); g.closePath(); g.fill();
+      for (let y = base - 10; y > top + 16; y -= 9 + r() * 4) { g.strokeStyle = 'rgba(50,40,28,.34)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(lado(y, -1), y); g.quadraticCurveTo((lado(y, -1) + lado(y, 1)) / 2, y + 3, lado(y, 1), y); g.stroke(); }
+      const folha = (a, len, frente) => {
+        const mx = copaX + Math.cos(a) * len * .6, my = top + Math.sin(a) * len * .75 - 18, ex = copaX + Math.cos(a) * len, ey = top + Math.sin(a) * len * .5 + (Math.abs(Math.cos(a)) ** 1.5) * len * .5, N = 20;
+        g.strokeStyle = '#54652a'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(copaX, top); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+        for (let k = 2; k <= N; k++) {      // folíolos soltos, que pendem: a copa parece uma pluma
+          const t = k / N, q = 1 - t, px = q * q * copaX + 2 * q * t * mx + t * t * ex, py = q * q * top + 2 * q * t * my + t * t * ey, l = 21 * Math.sin(Math.PI * Math.min(.95, .2 + t * .72)) + 3;
+          for (const s of [-1, 1]) { g.strokeStyle = r() < .5 ? (frente ? '#4f9a38' : '#2c6a2a') : (frente ? '#86bf55' : '#468a3a'); g.lineWidth = 1.7; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + s * l * .5, py + (s < 0 ? -3 : 2), px + s * l * .62 + Math.cos(a) * 5, py + l * (.55 + r() * .3)); g.stroke(); }
+        }
+      };
+      for (let i = 0; i < 11; i++) folha(-Math.PI + (i + .5) / 11 * Math.PI + (r() - .5) * .2, 62 + r() * 14, false);
+      for (const [dx, len] of [[-13, 50], [12, 56]]) {
+        const hx = copaX + dx, hy = top + 8; g.strokeStyle = '#a58a45'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(copaX + dx * .3, top + 2); g.quadraticCurveTo(hx + dx * .5, hy + 4, hx + dx * .35, hy + len); g.stroke();
+        for (let i = 0; i < 9; i++) { const y = hy + 12 + i * (len - 14) / 9; g.lineWidth = 1; g.beginPath(); g.moveTo(hx + dx * .4, y); g.lineTo(hx + dx * .4 + (i % 2 ? 7 : -7), y + 7); g.stroke(); }
+        if (fruto) for (let i = 0; i < 34; i++) { const t = r(); ball(g, hx + dx * .38 + (r() - .5) * 19 * (1.1 - t * .55), hy + 10 + t * (len - 6), 3 + r() * .8, '#ffb43c', '#c9641a', 1.05); }
+      }
+      for (let i = 0; i < 8; i++) folha(-Math.PI + (i + .5) / 8 * Math.PI + (r() - .5) * .24, 54 + r() * 14, true);
+    });
+  }
+  /* O INGAZEIRO: tronco curto que se abre em galhos, copa larga e baixa, e as vagens compridas penduradas embaixo dela. */
+  function drawInga(v, fruto) {
+    return mk(188, 188, (g, W, H) => {
+      const r = mulberry32(1700 + v * 31), cx = W / 2, base = H - 10, cy = 68;
+      shadow(g, cx, base, 46, 11, .3); g.lineCap = 'round';
+      for (const [dx, dy, l] of [[-42, 88, 7], [40, 84, 7], [-14, 72, 8], [18, 74, 7]]) { g.strokeStyle = '#75654f'; g.lineWidth = l; g.beginPath(); g.moveTo(cx, base - 38); g.quadraticCurveTo(cx + dx * .3, base - 58, cx + dx, dy); g.stroke(); }
+      const tg = g.createLinearGradient(cx - 12, 0, cx + 12, 0); tg.addColorStop(0, '#b0a28a'); tg.addColorStop(.5, '#85765e'); tg.addColorStop(1, '#53473a'); g.fillStyle = tg; g.beginPath(); g.moveTo(cx - 15, base + 1); g.quadraticCurveTo(cx - 8, base - 14, cx - 9, base - 50); g.lineTo(cx + 9, base - 50); g.quadraticCurveTo(cx + 8, base - 14, cx + 15, base + 1); g.closePath(); g.fill();
+      const tufos = []; for (let i = 0; i < 30; i++) { const a = i * 2.4, d = Math.sqrt((i + .5) / 30); tufos.push([cx + Math.cos(a) * d * 64, cy + Math.sin(a) * d * 30, 17 + r() * 8]); } tufos.sort((p, q) => q[1] - p[1]);
+      for (const [x, y, q] of tufos) { g.fillStyle = '#23481f'; g.beginPath(); g.ellipse(x, y + 7, q * 1.12, q * .8, 0, 0, TAU); g.fill(); }
+      const vagens = () => { for (let i = 0; i < 13; i++) { const x = cx - 62 + i * 10.3 + (r() - .5) * 6, y = cy + 22 + Math.sqrt(Math.max(0, 1 - ((x - cx) / 72) ** 2)) * 12, l = 19 + r() * 9, c = (r() - .5) * 9; g.strokeStyle = '#5c6a1e'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + c, y + l * .5, x + c * .4, y + l); g.stroke(); g.strokeStyle = '#bccb55'; g.lineWidth = 3.8; g.stroke(); g.fillStyle = 'rgba(80,95,25,.6)'; for (let k = 1; k < 5; k++) g.fillRect(x + c * .5 - 1.5, y + l * k / 5, 3, 1.2); } };
+      for (const [x, y, q] of tufos) {      // folhas compostas: pares de folíolos pontudos em cada tufo
+        for (let i = 0; i < 26; i++) { const a = r() * TAU, d = Math.sqrt(r()) * q, px = x + Math.cos(a) * d * 1.1, py = y + Math.sin(a) * d * .85, luz = (y - py + q) / (2 * q) + (cy - y) / 90, b = r() * .7 + (Math.cos(a) > 0 ? .1 : 2.3); g.fillStyle = luz > .85 ? '#8fc452' : luz > .55 ? '#5f9a3c' : luz > .3 ? '#417a30' : '#2d5a26'; g.beginPath(); g.ellipse(px, py, 7, 2.7, b, 0, TAU); g.fill(); }
+      }
+      if (fruto) vagens();
+    });
+  }
+
   /* ---------------- ÁRVORES / PEDRAS / MATO ---------------- */
   function drawTree(v) {
     return mk(128, 176, (g, W, H) => {
@@ -818,10 +860,10 @@ const Art = (() => {
   const out = {
     TAU, mk, ball, leaf, shadow, mulberry32, crops, drawCan, drawChicken, drawEgg, icon, drawBird, drawBeetle, drawAnt, embaubaTrunk, embaubaAt, BIRD_LOOK,
     CW, CH, FRUIT_SP,
-    stall: null, sign: null, bin: null, well: null, coop: null, trees: [], rocks: [], stump: null, bushes: [], acuri: [], embauba: [], birds: null, nests: [],
+    stall: null, sign: null, bin: null, well: null, coop: null, trees: [], rocks: [], stump: null, bushes: [], acuri: [], embauba: [], jeriva: [], inga: [], birds: null, nests: [],
     init() {
       this.stall = drawStall(); this.sign = drawSign(); this.bin = drawBin(); this.well = drawWell(); this.coop = drawCoop();
-      this.trees = [0, 1, 2].map(drawTree); this.acuri = [0, 1].map(drawAcuri); this.embauba = [0, 1].map(drawEmbauba); this.birds = drawBirds(); this.nests = [0, 1].map(drawNest); this.rocks = [0, 1].map(drawRock); this.stump = drawStump();
+      this.trees = [0, 1, 2].map(drawTree); this.acuri = [0, 1].map(drawAcuri); this.embauba = [0, 1].map(drawEmbauba); this.jeriva = [0, 1].map(v => [drawJeriva(v, false), drawJeriva(v, true)]); this.inga = [0, 1].map(v => [drawInga(v, false), drawInga(v, true)]); this.birds = drawBirds(); this.nests = [0, 1].map(drawNest); this.rocks = [0, 1].map(drawRock); this.stump = drawStump();
       this.bushes = [0, 1, 2].map(drawBush);
       // ícone do regador
       this.canIcon = mk(48, 48, g => drawCan(g, 22, 28, -.15, 1.05));

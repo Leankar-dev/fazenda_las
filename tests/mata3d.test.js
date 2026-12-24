@@ -8,8 +8,8 @@ const M = 1.1 / 64, espera = () => new Promise(r => setTimeout(r, 5)), perto = (
 async function mata() {
   const T = await abre('vendor/three.module.js'), { criaMata, ...X } = await abre('mata.js'), B = await abre('bichos.js'), { malhasDe } = await abre('modelos.js'), cache = {};
   const modelos = { carrega: n => cache[n] ||= glb(n).then(g => ({ cena: g.scene, clipes: g.animations, ficha: LISTA[n], malhas: malhasDe(g.scene) })) };
-  const L = Floresta.layout(), w = Fauna.create(L, Floresta), occ = new Map(), esp = { arvore: 'arvore_1', acuri: 'acuri', embauba: 'embauba' }, folhas = {}; for (const k in esp) folhas[k] = (await modelos.carrega(esp[k] + '_lod1')).malhas;
-  for (const [l, k] of [[L.trees, 'arvore'], [L.acuris, 'acuri'], [L.embaubas, 'embauba']]) for (const [x, y] of l) occ.set(x + ',' + y, { modelo: esp[k], x: (x + .5) * 1.1, z: (y + .5) * 1.1, escala: 1, giro: x, malhas: folhas[k] });
+  const L = Floresta.layout(), w = Fauna.create(L, Floresta), occ = new Map(), esp = { arvore: 'arvore_1', acuri: 'acuri', embauba: 'embauba', jeriva: 'jeriva', inga: 'inga' }, folhas = {}; for (const k in esp) folhas[k] = (await modelos.carrega(esp[k] + '_lod1')).malhas;
+  for (const [l, k] of [[L.trees, 'arvore'], [L.acuris, 'acuri'], [L.embaubas, 'embauba'], [L.jerivas, 'jeriva'], [L.ingas, 'inga']]) for (const [x, y] of l) occ.set(x + ',' + y, { modelo: esp[k], x: (x + .5) * 1.1, z: (y + .5) * 1.1, escala: 1, giro: x, malhas: folhas[k] });
   const veg = { arvoreEm: (x, y) => occ.get(x + ',' + y) || null }, v = criaMata(modelos, veg, w.perch.norte.margem), b = await B.criaBichos(modelos, undefined, [], v), cam = new T.PerspectiveCamera(42, 16 / 9, .3, 400);
   const q = { tempo: 0, noite: 0, bichos: [], formigas: [], estruturas: [], jogador: { x: 0, y: 0, detalhe: '' } }, ctx = { px: -9999, py: -9999, day: true, rain: false, min: 600, blocked: (x, y) => occ.has(x + ',' + y) };
   const olha = (x, y) => { q.jogador.x = x; q.jogador.y = y; cam.position.set(x * M, 12, y * M + 14); cam.lookAt(x * M, 2, y * M); cam.updateMatrixWorld(); };
@@ -19,7 +19,7 @@ async function mata() {
 }
 
 test('tabela: toda espécie da fauna.js tem corpo ou é inseto, com modelo no manifesto', async () => {
-  const { ESPECIES_MATA: E } = await abre('mata.js'), bichos = [...Object.keys(Fauna.BIRDS), 'queixada', 'pantera', 'capivara', 'jacare', 'preguica', 'harpia', 'passaro'];
+  const { ESPECIES_MATA: E } = await abre('mata.js'), bichos = [...Object.keys(Fauna.BIRDS), 'queixada', 'pantera', 'capivara', 'jacare', 'preguica', 'esquilo', 'macaco', 'harpia', 'passaro'];
   assert.deepStrictEqual(Object.keys(E).sort(), bichos.sort()); for (const k in E) assert.ok(LISTA[E[k].modelo || k].clipes, k); for (const k in Fauna.BEETLES) assert.strictEqual(LISTA[k].categoria, 'insetos');
 });
 
@@ -110,4 +110,14 @@ for (const sp of Pesca.FISH_KEYS) test('pesca completa: ' + sp + ' — a boia vo
 });
 test('pesca: o peixe que se solta cai de volta na água e some a linha; com os óculos, as cores aparecem', async () => {
   const c = await lago(), f = c.lake.add('achiga'); Object.assign(f, { x: 400, y: 380 }); const cast = Pesca.startCast(c.S, c.lake, 400, 400, c.rnd); for (let i = 0; i < 900 && cast.phase !== 'bite'; i++) c.passo(cast); Pesca.press(cast); for (let i = 0; i < 40; i++) c.passo(cast); const v = [...c.p.vivos.values()][0]; assert.ok(v.p.y > .3); Pesca.cancel(cast); c.passo(null); for (let i = 0; i < 60; i++) c.passo(null); assert.ok(v.p.y < c.NIVEL && !c.p.soltos.length && !c.p.linha.visible && v.c.malha.material === v.c.t.molhado); assert.strictEqual(v.c.t.molhado.opacity, .5); c.q.pesca.nitido = true; c.passo(null); assert.ok(v.c.t.molhado.opacity > .9);
+});
+
+test('esquilo e macaco-prego: em cima da copa de verdade, pulam em arco sem saltos, descem abraçados ao tronco e quebram o coco no chão com a pedra na mão', async () => {
+  const c = await mata(), m = c.w.macacos.find(a => a.tropa.zone === 'norte'), V = c.T.Vector3, eixo = (v, x, y, z) => new V(x, y, z).applyQuaternion(v.corpo.raiz.quaternion); c.w.macacos = [m]; c.w.tropas = []; const n = c.w.copas.get('33,-9'); Object.assign(m, { no: n, x: n.x, y: n.y, h: n.h, bx: 0, act: 'idle', t: 1e9, rota: [] });
+  c.olha(m.x, m.y); const v = await c.pronto(m), p = v.corpo.raiz.position; for (let i = 0; i < 60; i++) c.passo(); perto(p.y, c.v.copa(n).y, .05, 'na copa'); assert.ok(p.y > 2.5); assert.ok(eixo(v, 0, 1, 0).y > .99, 'de pé');
+  const d = n.viz ? n.viz[0][0] : [...c.w.copas.values()].filter(k => k !== n && Math.hypot(k.tx - n.tx, k.ty - n.ty) < 3)[0]; m.rota = [d]; m.t = 0; let salto = 0, ant = p.clone(), pulou = 0; for (let i = 0; i < 90; i++) { if (m.act === 'idle') m.t = Math.max(m.t, m.no === d ? 1e9 : 0); c.passo(); if (m.act === 'jump') pulou++; salto = Math.max(salto, p.distanceTo(ant)); ant.copy(p); }
+  assert.ok(pulou > 5 && m.no === d); assert.ok(salto < .45, 'salto ' + salto); perto(p.y, c.v.copa(d).y, .05, 'na outra copa');
+  Object.assign(m, { no: n, x: n.x, y: n.y, act: 'descend', u: 1, quer: 'senta' }); const alto = c.v.copa(n).y; for (let i = 0; i < 45 && m.act === 'descend'; i++) c.passo(); assert.strictEqual(m.act, 'descend'); assert.ok(eixo(v, 0, 0, 1).y < -.95 && eixo(v, 0, 1, 0).z > .95, 'de cabeça para baixo, costas para fora'); assert.ok(p.y > .1 && p.y < alto); assert.ok(v.clipe === 'walk' || v.clipe === 'run');
+  Object.assign(m, { act: 'crack', inTree: false, h: 0, y: n.y + 60, t: 1e9 }); for (let i = 0; i < 60; i++) c.passo(); perto(p.y, 0, .02, 'no chão'); assert.strictEqual(v.clipe, 'crack'); const k = v.corpo.mao; assert.ok(k.pedra.visible && k.coco.visible && !k.fruto.visible); let min = 9; for (let i = 0; i < 30; i++) { c.passo(); min = Math.min(min, k.pedra.position.y); } assert.ok(min < .2, 'a pedra desce até o coco: ' + min);
+  m.act = 'sit'; c.passo(); assert.ok(k.fruto.visible && !k.pedra.visible); m.act = 'walk'; m.goal = { x: m.x, y: m.y }; m.act = 'idle'; c.passo(); assert.ok(!k.fruto.visible && !k.pedra.visible && !k.coco.visible, 'mãos vazias'); c.b.descarta(); c.v.descarta();
 });

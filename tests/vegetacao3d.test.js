@@ -20,7 +20,7 @@ async function cena() {
 
 test('todo desenho pedido existe no manifesto, com _lod1 para as árvores, e o tronco fica no meio do tile', async () => {
   const V = await abre('vegetacao.js'), tudo = [];
-  for (let i = 0; i < 40; i++) { for (const v of [0, 1, 2]) for (const e of ['arvore', 'acuri', 'embauba']) tudo.push(arvore(i, i % 7, { especie: e, v })); for (const e of V.FRUTEIRAS) for (const estagio of [0, 1, 2]) tudo.push(arvore(i, 3, { especie: e, estagio })); for (const t of ['pedra', 'mato', 'toco']) for (const v of [0, 1, 2]) tudo.push(coisa(i, 5, t, v)); }
+  for (let i = 0; i < 40; i++) { for (const v of [0, 1, 2]) for (const e of ['arvore', 'acuri', 'embauba', 'jeriva', 'inga']) tudo.push(arvore(i, i % 7, { especie: e, v })); for (const e of V.FRUTEIRAS) for (const estagio of [0, 1, 2]) tudo.push(arvore(i, 3, { especie: e, estagio })); for (const t of ['pedra', 'mato', 'toco']) for (const v of [0, 1, 2]) tudo.push(coisa(i, 5, t, v)); }
   for (const f of tudo) {
     const p = V.partesDe(f); assert.deepStrictEqual(p, V.partesDe({ ...f, id: 'outro' }), 'o mesmo tile dá sempre o mesmo desenho');
     for (const k of p) { assert.ok(LISTA[k.modelo], k.modelo); if (V.COM_LOD.has(k.modelo)) assert.ok(LISTA[k.modelo + '_lod1'], k.modelo + '_lod1'); assert.ok(Math.abs(k.x) <= .22 && Math.abs(k.z) <= .22, k.modelo + ' fora do meio do tile'); }
@@ -81,4 +81,9 @@ test('capim: não nasce em construção, terra arada nem plantação; nasce em t
   const { ocupados } = await abre('capim.js'), solo = new Uint8Array(20); solo[7] = 1;
   const s = ocupados({ estruturas: [{ solido: true, x: 4 * 64, y: 3 * 64, w: 2, h: 2 }, { solido: true, liga: 3, x: px(9), y: px(9), w: 1, h: 1 }, { solido: false, x: px(8), y: px(8), w: 1, h: 1 }], solo, cultivos: [{ tx: 1, ty: 1 }] }, 5);
   assert.deepStrictEqual([...s].sort(), ['1,1', '2,1', '3,2', '3,3', '4,2', '4,3']);
+});
+
+test('jerivá e ingazeiro: o fruto some quando os bichos comem tudo e volta depois; os cachos da acuri estão sempre lá', async () => {
+  const c = await cena(), f = arvore(1, 0, { especie: 'jeriva', fruto: true }), g = arvore(3, 0, { especie: 'inga', fruto: false }), a = arvore(5, 0, { especie: 'acuri', fruto: false }); c.q.arvores.push(f, g, a); await c.anda(); assert.deepStrictEqual([c.n('jeriva', 'frutos'), c.n('inga', 'frutos'), c.n('acuri', 'frutos'), c.n('inga', 'perto')], [1, 0, 1, 1]);
+  c.q.arvores[0] = { ...f, fruto: false }; c.q.arvores[1] = { ...g, fruto: true }; await c.anda(); assert.deepStrictEqual([c.n('jeriva', 'frutos'), c.n('inga', 'frutos')], [0, 1]);
 });

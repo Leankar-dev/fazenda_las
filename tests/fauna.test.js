@@ -6,7 +6,7 @@ const test = require('node:test'), assert = require('node:assert');
 const F = require('../floresta.js'), Fa = require('../fauna.js');
 
 const L = F.layout(), TS = 64, key = (x, y) => x + ',' + y;
-const occ = new Set([...L.trees, ...L.acuris, ...L.embaubas].map(t => key(t[0], t[1])));
+const occ = new Set([...L.trees, ...L.acuris, ...L.embaubas, ...L.jerivas, ...L.ingas].map(t => key(t[0], t[1])));
 const solid = (tx, ty) => occ.has(key(tx, ty));
 const count = (arr, f) => arr.reduce((m, x) => { const k = f(x); m[k] = (m[k] || 0) + 1; return m; }, {});
 const far = { px: -9999, py: -9999, day: true, rain: false, blocked: solid };      // jogador longe: ninguém se assusta
@@ -51,7 +51,7 @@ test('de dia os pássaros ficam e mudam de poleiro; passam por empoleirado e voa
   }
   assert.ok(seen.has('perch') && seen.has('fly'));
   for (const b of w.birds) { const tx = Math.floor(b.x / TS), ty = Math.floor(b.y / TS); assert.strictEqual(F.zoneAt(tx, ty), b.zone, b.sp + ' saiu da mata: ' + tx + ',' + ty); }
-  assert.ok(w.events.some(e => e.t === 'call') && w.events.every(e => ['call', 'alarm', 'q', 's', 'h'].includes(e.t)));
+  assert.ok(w.events.some(e => e.t === 'call') && w.events.every(e => ['call', 'alarm', 'q', 's', 'h', 'e', 'm'].includes(e.t)));
   assert.ok(w.events.length === Fa.drain(w).length && w.events.length === 0, 'drain esvazia a fila');
 });
 test('susto: quem chega perto faz o pássaro voar para longe, e o bando que está por perto sai junto; de longe ninguém se assusta', () => {
@@ -563,3 +563,72 @@ test('com as harpias e as preguiças a lógica continua barata: < 0,5 ms por atu
   const w = hungry(mkH()); const t0 = process.hrtime.bigint(); for (let i = 0; i < 2000; i++) { Fa.update(w, .05, am); Fa.drain(w); for (const h of w.harpies) if (h.cd > 1) h.cd = 0; } const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 2000; assert.ok(ms < .5, ms.toFixed(3) + ' ms');
 });
 
+/* ---------------- esquilos, macacos-prego e as árvores que os alimentam ---------------- */
+const arb = w => [...w.esquilos, ...w.macacos], ate = (w, cond, max = 900, ctx = far) => { for (let i = 0; i < max * 20; i++) { Fa.update(w, .05, ctx); const a = cond(w); if (a) return a; } return null; };
+const secaTudo = w => { for (const k in w.frutas) { w.frutas[k].frutos = 0; w.frutas[k].t = -1e9; } };
+test('esquilos e macacos-prego: 4 esquilos e uma tropa de 5 (1 filhote) por mata, cada um numa árvore; os outros bichos continuam com os mesmos números de ficha', () => {
+  const w = Fa.create(L, F); for (const z of ['norte', 'sul']) { assert.strictEqual(w.esquilos.filter(a => a.zone === z).length, 4); const T = w.tropas.find(t => t.zone === z); assert.strictEqual(T.membros.length, 5); assert.strictEqual(T.membros.filter(m => m.young).length, 1); }
+  for (const a of arb(w)) { assert.ok(solid(a.no.tx, a.no.ty) && a.no.zone === a.zone && a.inTree && a.h === a.no.h); assert.ok(a.id > Math.max(...w.harpies.map(h => h.id))); }
+  assert.strictEqual(new Set([...w.birds, ...w.queixadas, ...w.sloths, ...arb(w)].map(a => a.id)).size, w.birds.length + w.queixadas.length + w.sloths.length + arb(w).length);
+  for (const [t, n] of [['jeriva', 10], ['inga', 8]]) { const l = Object.values(w.frutas).filter(f => f.tipo === t); assert.strictEqual(l.length, n); assert.ok(l.every(f => f.frutos === f.max && f.max === F.ARVORES[t].fruits)); }
+});
+test('10 min de vida: só em copa de pé ou chão livre da sua mata, sem pulo maior que o alcance, sem salto no ar; comem, enterram, quebram coco; o fruto acaba e volta', () => {
+  const w = Fa.create(L, F), ev = {}, atos = {}, ant = new Map(); let menos = 0, volta = 0; const antes = {}; for (const k in w.frutas) antes[k] = w.frutas[k].frutos;
+  for (let i = 0; i < 12000; i++) {
+    Fa.update(w, .05, far); for (const e of Fa.drain(w)) if (e.t === 'e' || e.t === 'm') ev[e.t + e.kind] = (ev[e.t + e.kind] || 0) + 1;
+    for (const a of arb(w)) {
+      (atos[a.especie] ||= new Set()).add(a.act); assert.ok(Number.isFinite(a.x + a.y + a.h) && a.h >= 0 && a.al >= 0 && a.al <= 1); const o = ant.get(a);
+      if (o) { const d = Math.hypot(a.x - o[0], a.y - o[1]), troca = (a.act === 'climb') !== (o[3] === 'climb') || (o[3] === 'descend') !== (a.act === 'descend'); assert.ok(d < (troca ? 60 : 14), a.especie + ' ' + o[3] + '→' + a.act + ' saltou ' + d); assert.ok(Math.abs(a.h - o[2]) < 22, 'altura'); }
+      ant.set(a, [a.x, a.y, a.h, a.act]);
+      if (a.act === 'jump') assert.ok(Math.hypot(a.no.x - a.de.x, a.no.y - a.de.y) <= a.E.alcance * TS + 20, 'pulo longo demais');
+      if (!a.inTree) { const tx = Math.floor(a.x / TS), ty = Math.floor(a.y / TS); assert.ok(!solid(tx, ty) && !F.inWater(tx, ty) && F.zoneAt(tx, ty) === a.zone, 'no chão em ' + tx + ',' + ty); } else assert.ok(solid(a.no.tx, a.no.ty));
+      const f = Fa.arboreoFrame(a); assert.ok(a.E.rows.includes(f.row) && f.frame >= 0 && f.frame < a.E.frames[f.row], f.row + ' ' + f.frame);
+    }
+    for (const k in w.frutas) { const f = w.frutas[k]; assert.ok(f.frutos >= 0 && f.frutos <= f.max); if (f.frutos < antes[k]) menos++; if (f.frutos > antes[k]) volta++; antes[k] = f.frutos; }
+    for (const c of w.acuri) assert.ok(c.fallen >= 0 && c.fallen <= Q.maxFallen);
+  }
+  for (const k of ['ecome', 'eenterra', 'mcome', 'mtoc', 'mquebra']) assert.ok(ev[k] > 0, k + ' ' + JSON.stringify(ev)); assert.ok(menos > 20 && volta > 10, menos + '/' + volta);
+  for (const k of ['idle', 'jump', 'climb', 'descend', 'walk', 'sit', 'dig']) assert.ok(atos.esquilo.has(k), 'esquilo nunca: ' + k); for (const k of ['idle', 'jump', 'climb', 'descend', 'walk', 'sit', 'crack']) assert.ok(atos.macaco.has(k), 'macaco nunca: ' + k);
+});
+test('esquilo: enterra o coquinho; quando não há mais nenhum fruto, volta à cova, desenterra e come', () => {
+  const w = Fa.create(L, F), e = ate(w, w => w.esquilos.find(a => a.covas.length >= 2)); assert.ok(e, 'enterrou'); const n = e.covas.length; assert.ok(e.covas.every(c => !solid(Math.floor(c.x / TS), Math.floor(c.y / TS)) && Math.hypot(c.x - c.no.x, c.y - c.no.y) < 140));
+  ate(w, () => e.inTree && e.quer === '' && e.act === 'idle'); secaTudo(w); e.fome = 1; w.events = []; assert.ok(ate(w, () => e.covas.length < n), 'desenterrou'); assert.strictEqual(e.act, 'sit'); assert.ok(ate(w, () => e.fome < .1, 30), 'matou a fome');
+});
+test('sem fruto e sem cova ninguém come: a fome continua', () => {
+  const w = Fa.create(L, F); secaTudo(w); for (const a of w.acuri) { a.fallen = 0; a.t = -1e9; } w.tropas = []; w.macacos = []; const r = w.re; w.re = () => { const v = r(); return v < .3 ? .3 : v; };      // (sem a sorte de fuçar o chão)
+  for (const e of w.esquilos) e.fome = 1; run(w, 120, far); assert.ok(w.esquilos.every(e => e.fome > 3), w.esquilos.map(e => e.fome.toFixed(1)).join());
+});
+test('macaco-prego na acuri: derruba o cacho, quebra UM coco com a pedra e sobra fruto no chão para os queixadas', () => {
+  const w = Fa.create(L, F), T = w.tropas[0], n = [...w.copas.values()].find(c => c.tipo === 'acuri' && c.zone === T.zone && !solid(c.tx, c.ty + 1)), m = T.membros[0]; w.queixadas.length = 0; w.herds.length = 0; T.membros.splice(1); w.macacos = [m]; w.tropas = [T];
+  const c = n.fruta.acuri; c.fallen = 1; c.t = -1e9; T.alvo = n.fruta; T.t = 1e9; Object.assign(m, { no: n, x: n.x, y: n.y, h: n.h, fome: 1, act: 'idle', t: 0, rota: [], quer: '' });
+  assert.ok(ate(w, () => m.act === 'derruba', 5)); assert.ok(ate(w, () => c.fallen === 3, 5), 'caíram 2'); assert.ok(ate(w, () => m.act === 'crack', 40)); assert.strictEqual(c.fallen, 2, 'pegou um'); w.events = []; assert.ok(ate(w, () => m.act === 'sit', 20)); assert.ok(w.events.filter(e => e.kind === 'toc').length >= 5 && w.events.some(e => e.kind === 'quebra')); assert.strictEqual(c.fallen, 2);
+});
+test('susto: o jogador perto faz quem está no chão correr para a árvore; um macaco grita e a tropa inteira sobe', () => {
+  const w = Fa.create(L, F), e = ate(w, w => w.esquilos.find(a => a.act === 'dig')), ctx = { ...far, px: e.x + 60, py: e.y }; Fa.update(w, .05, ctx); assert.ok(e.act === 'run' && e.volta); assert.ok(ate(w, () => e.act === 'climb', 6, ctx), 'subiu');
+  const m = ate(w, w => w.macacos.find(a => a.act === 'crack' || (!a.inTree && a.act === 'idle')), 1500), o = m.tropa.membros.find(x => x !== m); Object.assign(o, { inTree: false, h: 0, act: 'idle', t: 50, volta: false, no: m.no, x: m.x - 60, y: m.y }); w.events = [];
+  const longe = { ...far, px: m.x + 100, py: m.y }; assert.ok(Math.hypot(o.x - longe.px, o.y - longe.py) > o.E.foge + 5, 'o outro está longe do jogador'); Fa.update(w, .05, longe); Fa.update(w, .05, longe); assert.ok(m.volta && o.volta && m.act === 'run', 'os dois fogem'); assert.strictEqual(w.events.filter(e => e.t === 'm' && e.kind === 'alarme').length, 1, 'um grito só');
+});
+test('noite e chuva: ninguém fica no chão; os macacos dormem na copa e o esquilo some no oco; de manhã voltam', () => {
+  for (const mau of [{ night: true, day: false }, { rain: true }]) {
+    const w = Fa.create(L, F); run(w, 60, far); run(w, 60, { ...far, ...mau }); for (const a of arb(w)) assert.ok(a.inTree && a.act === 'sleep', a.especie + ' ' + a.act); assert.ok(w.esquilos.every(a => a.al === 0) && w.macacos.every(a => a.al === 1)); assert.ok(!Fa.retrato([], w).some(f => f.especie === 'esquilo'));
+    run(w, 15, far); assert.ok(arb(w).every(a => a.act !== 'sleep' && a.al === 1));
+  }
+});
+test('anoitece com o bicho no chão: ele larga o que faz e volta para a árvore', () => {
+  const w = Fa.create(L, F), e = ate(w, w => arb(w).find(a => !a.inTree && a.act === 'sit' && a.t > 4)); Fa.update(w, .05, { ...far, night: true, day: false }); assert.ok(e.volta && e.act === 'walk');
+});
+test('esquilo com fome: anda pelas copas até o jerivá e tira UM fruto do pé; com a árvore do caminho derrubada, dá a volta', () => {
+  const w = Fa.create(L, F), e = w.esquilos[0], n = w.copas.get('14,-10'), J = w.frutas['17,-12']; w.macacos = []; w.tropas = []; w.esquilos = [e]; for (const k in w.frutas) if (w.frutas[k] !== J) w.frutas[k].frutos = 0, w.frutas[k].t = -1e9; J.t = -1e9;
+  const poe = () => Object.assign(e, { no: n, x: n.x, y: n.y, h: n.h, bx: 0, act: 'idle', t: 0, rota: [], quer: '', fome: 1, inTree: true }); poe(); Fa.update(w, .05, far); assert.ok(e.quer === 'colhe' && e.rota.length >= 1); const via = e.rota[0]; assert.ok(ate(w, () => J.frutos < J.max, 30)); assert.strictEqual(J.frutos, J.max - 1);
+  assert.ok(via !== J.no, 'há uma árvore no caminho'); J.frutos = J.max; poe(); assert.ok(ate(w, () => J.frutos < J.max, 60, { ...far, blocked: (x, y) => solid(x, y) && !(x === via.tx && y === via.ty) }), 'deu a volta');
+});
+test('árvore derrubada: quem estava nela pula para outra de pé, e ninguém mais passa por lá', () => {
+  const w = Fa.create(L, F), a = ate(w, w => arb(w).find(a => a.no.tipo === 'arvore' && a.act === 'idle')), n = a.no, ctx = { ...far, blocked: (x, y) => solid(x, y) && !(x === n.tx && y === n.ty) }; Fa.update(w, .05, ctx); assert.ok(a.act === 'jump' && a.no !== n && ctx.blocked(a.no.tx, a.no.ty));
+  for (let i = 0; i < 6000; i++) { Fa.update(w, .05, ctx); for (const o of arb(w)) assert.ok(o.no !== n || o.act === 'jump'); }
+});
+test('as constantes ESQUILO e MACACO batem com sheet.json e com o PNG', () => {
+  const fs = require('fs'), path = require('path'); for (const [nome, Z] of [['esquilo', Fa.ESQUILO], ['macaco', Fa.MACACO]]) {
+    const dir = path.join(__dirname, '..', 'assets', 'animais', nome), m = JSON.parse(fs.readFileSync(path.join(dir, 'sheet.json'), 'utf8')), png = fs.readFileSync(path.join(dir, 'sheet.png'));
+    assert.deepStrictEqual([m.cell, m.cols, m.padBottom, m.rows, m.frames], [Z.cell, Z.cols, Z.padBottom, Z.rows, Z.frames], nome); assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [Z.cell[0] * Z.cols, Z.cell[1] * Z.rows.length], nome + ' png');
+  }
+});

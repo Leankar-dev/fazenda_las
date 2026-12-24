@@ -36,6 +36,11 @@
                      (`killSloth`, 85%). Pousa ao lado da carcaça e COME por ~38 s (de asas abertas, protegendo a presa, se o jogador chega a 230 px); sacia, espera ~5 min e volta ao poleiro. O jogador
                      PODE SALVAR a preguiça: a < 170 px da harpia caçando (ou a < 130 px da presa) ela desiste, grita e vai para outro poleiro; a < 120 px da harpia empoleirada ou comendo ela também
                      sai voando. A harpia NUNCA ataca o jogador. De noite dorme em bolinha no poleiro; na chuva não caça. O sprite é assets/animais/harpia/sheet.png.
+     • ESQUILOS .... o caxinguelê (Guerlinguetus brasiliensis): 4 por mata. Com fome vai de copa em copa até um JERIVÁ com fruto; come ali ou desce e ENTERRA o coquinho (até 4 covas). Sem fruto no pé, volta às
+                     covas. Com o jogador a < 115 px (no chão) corre para o tronco. De noite e na chuva some no oco.
+     • MACACOS ..... o macaco-prego (Sapajus): uma TROPA de 5 (1 filhote) por mata, sempre em volta de uma árvore com comida (`tropa.alvo`: ingazeiro, jerivá ou acuri), que troca de tempos em tempos. Na acuri
+                     DERRUBA o cacho (o fruto a mais no chão alimenta os queixadas) e QUEBRA o coco com uma pedra. Um grito de alarme faz a tropa inteira subir. Dorme na copa. O fruto que falta em
+                     cada pé está em `w.frutas['x,y']` (volta 1 a cada FRUTA_VOLTA s).
    ============================================================ */
 const Fauna = (() => {
   const TS = 64;
@@ -201,6 +206,11 @@ const Fauna = (() => {
     if (side ? Math.abs(s) > Math.abs(c) * 1.35 : Math.abs(c) > Math.abs(s) * 1.35) return Math.abs(c) > Math.abs(s) ? (c > 0 ? 'right' : 'left') : (s > 0 ? 'down' : 'up');
     return side ? (c > 0 ? 'right' : 'left') : (s > 0 ? 'down' : 'up');
   };
+  /* ESQUILO caxinguelê e MACACO-PREGO: a folha (assets/animais/esquilo|macaco/sheet.png, feita por tools/3d/sprites.mjs a partir dos modelos 3D) e o comportamento, juntos (px, px/s, s). `scale` = tamanho na tela;
+     o chão fica `padBottom` px acima da base da célula. `alcance` = o maior pulo entre copas (tiles); `fome` = segundos até ter fome; `golpe` = uma pedrada. FRUTA_VOLTA = segundos para um fruto nascer de novo. */
+  const FRUTA_VOLTA = 55, QUADROS = { idle_side: 4, idle_down: 4, idle_up: 4, walk_side: 6, walk_down: 6, walk_up: 6, run_side: 6, run_down: 6, run_up: 6, sit_side: 4, sit_down: 4, sleep_side: 2, climb: 6, descend: 6 };
+  const ESQUILO = { cell: [72, 66], cols: 6, padBottom: 6, scale: .68, rows: [...Object.keys(QUADROS), 'dig_side'], frames: { ...QUADROS, dig_side: 4 }, fps: { walk: 11, run: 14 }, count: 4, covas: 4, alcance: 2.9, anda: 42, corre: 165, sobe: 85, salto: 200, foge: 115, predador: 200, fome: 38, come: [6, 10] };
+  const MACACO = { cell: [168, 124], cols: 6, padBottom: 6, scale: .66, rows: [...Object.keys(QUADROS), 'crack_side'], frames: { ...QUADROS, crack_side: 6 }, fps: { walk: 8, run: 11 }, count: 5, alcance: 3.4, anda: 36, corre: 130, sobe: 60, salto: 165, foge: 140, predador: 280, fome: 42, come: [8, 14], golpe: .9 };
   /* Que quadro do sprite sheet mostrar para um queixada (a ação vem do comportamento): deitado dormindo = último quadro do 'die'; comendo = parado (o jogo balança a cabeça por cima). */
   function queixadaFrame(m) {
     if (m.act === 'sleep') return { row: 'die_' + m.side, frame: QUEIXADA.lying };
@@ -227,17 +237,17 @@ const Fauna = (() => {
   /* ---------- criação (determinística: a mesma vida em todo jogo) ---------- */
   function create(L, F, seed = 20261129) {
     const r = rng(seed), occ = new Set();
-    for (const list of [L.trees, L.acuris, L.embaubas]) for (const [x, y] of list) occ.add(x + ',' + y);
+    for (const list of [L.trees, L.acuris, L.embaubas, L.jerivas, L.ingas]) for (const [x, y] of list) occ.add(x + ',' + y);
     const isOcc = (x, y) => occ.has(x + ',' + y);
     const rectDist = (rc, x, y) => Math.max(rc.x - x, 0, x - (rc.x + rc.w - 1)) + Math.max(rc.y - y, 0, y - (rc.y + rc.h - 1));      // "distância" Manhattan até um retângulo (0 = dentro)
     const nearOpen = (x, y, d) => F.TRAILS.some(t => rectDist(t, x, y) <= d) || F.CLEARINGS.some(c => rectDist(c, x, y) <= d);
-    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], acuri: [], herds: [], queixadas: [], panthers: [], carcasses: [], banks: [], cherds: [], capivaras: [], jacares: [], decor: [], sloths: [], slothQueue: [], harpies: [], nid: 0, events: [], callCd: 0 };
+    const w = { F, r, time: 0, solid: (tx, ty) => isOcc(tx, ty), perch: { norte: {}, sul: {} }, birds: [], beetles: [], trails: [], nests: [], embaubas: [], acuri: [], herds: [], queixadas: [], panthers: [], carcasses: [], banks: [], cherds: [], capivaras: [], jacares: [], decor: [], sloths: [], slothQueue: [], harpies: [], esquilos: [], macacos: [], tropas: [], frutas: {}, copas: null, nid: 0, events: [], callCd: 0 };
     for (const z of ['norte', 'sul']) for (const k of ['embauba', 'acuri', 'arvore', 'chao', 'margem']) w.perch[z][k] = [];
     const isBlk = (x, y) => isOcc(x, y) || F.inWater(x, y);                         // (árvore ou água: onde formiga, formigueiro e besouro não vão)
 
     // ---- poleiros: a copa das árvores que dão para a trilha/clareira (e cuja frente está livre, para o bicho aparecer), todas as acuris e embaúbas, e o chão aberto
     const addPerch = (kind, x, y, h, px, py) => { const zone = F.zoneAt(x, y); if (zone) w.perch[zone][kind].push({ kind, zone, tx: x, ty: y, x: px, y: py, h, taken: null }); };
-    for (const [x, y] of L.trees) if (!F.isBorder(x, y) && nearOpen(x, y, 3) && F.inWild(x, y + 1) && !isOcc(x, y + 1)) addPerch('arvore', x, y, 104 + r() * 22, x * TS + 32 + (r() - .5) * 44, (y + 1) * TS + 4);
+    for (const [x, y] of L.copas) if (!F.isBorder(x, y) && nearOpen(x, y, 3) && F.inWild(x, y + 1) && !isOcc(x, y + 1)) addPerch('arvore', x, y, 104 + r() * 22, x * TS + 32 + (r() - .5) * 44, (y + 1) * TS + 4);
     for (const [x, y] of L.acuris) for (const dx of [-20, 20]) addPerch('acuri', x, y, 152 + r() * 10, x * TS + 32 + dx, (y + 1) * TS + 4);
     for (const [x, y, v] of L.embaubas) { for (const dx of [-24, 6, 26]) addPerch('embauba', x, y, 168 + r() * 24, x * TS + 32 + dx, (y + 1) * TS + 4); w.embaubas.push({ x, y, v, seed: x * 31 + y * 17 }); }
     for (let y = F.MINY; y <= F.MAXY; y++) for (let x = 1; x < F.MW - 1; x++) if (F.inWild(x, y) && !isOcc(x, y) && (F.kindAt(x, y) === 'clareira' || F.kindAt(x, y) === 'trilha') && r() < .5) addPerch('chao', x, y, 0, x * TS + 14 + r() * 36, y * TS + 20 + r() * 34);
@@ -335,7 +345,7 @@ const Fauna = (() => {
 
     // ---- formigueiros e as trilhas das saúvas: saem do formigueiro e vão até o pé de uma árvore (nunca embaúba), em linha reta livre de tronco
     const clear = (ax, ay, bx, by, tx, ty) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 6); for (let i = 0; i <= n; i++) { const t = i / n, cx = Math.floor(lerp(ax, bx, t) / TS), cy = Math.floor(lerp(ay, by, t) / TS); if (isBlk(cx, cy) && !(cx === tx && cy === ty)) return false; } return true; };
-    const wild = L.trees.filter(([x, y]) => !F.isBorder(x, y));
+    const wild = L.copas.filter(([x, y]) => !F.isBorder(x, y));
     for (const z of ['norte', 'sul']) {
       const Z = F.ZONES[z]; let made = 0, tries = 0;
       while (made < ANT.nests && tries++ < 3000) {
@@ -380,6 +390,7 @@ const Fauna = (() => {
       if (!p) continue;
       p.taken = hp; hp.perch = p; hp.x = p.x; hp.y = p.y; hp.h = p.h; w.harpies.push(hp);
     }
+    povoaCopas(w, L, seed);      // esquilos e macacos-prego
     return w;
   }
 
@@ -1072,6 +1083,160 @@ const Fauna = (() => {
     }
   }
 
+  /* ---------- esquilos e macacos-prego: a vida no alto ----------
+     A mata é densa demais para andar por baixo, então eles viajam POR CIMA: cada árvore é um nó (`w.copas`), e de uma copa se pula para as vizinhas ao alcance. Só descem ao pé de uma árvore com chão livre.
+     Sorteio à parte (`w.re`), e as fichas novas no fim: os outros bichos da mata continuam com a mesma vida. */
+  const noDe = (w, x, y) => w.copas.get(x + ',' + y);
+  const viva = (w, n, ctx) => (ctx.blocked || w.solid)(n.tx, n.ty);                              // a árvore ainda está de pé? (as comuns o jogador derruba)
+  const peDe = n => ({ x: n.x, y: (n.ty + 1) * TS + 18 });
+  function vizinhas(w, n) {                                                                      // as copas em volta, da mais perto para a mais longe (calculado uma vez)
+    if (n.viz) return n.viz; n.viz = []; const R = 4;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const m = (dx || dy) && noDe(w, n.tx + dx, n.ty + dy), d = Math.hypot(dx, dy); if (m && m.zone === n.zone && d <= MACACO.alcance) n.viz.push([m, d]); }
+    n.viz.sort((a, b) => a[1] - b[1]); return n.viz;
+  }
+  function alcancaveis(w, a, ctx, chega) {                                                       // busca em largura pelas copas; devolve o caminho até a primeira que serve (ou null)
+    const de = new Map([[a.no, null]]), fila = [a.no];
+    for (let i = 0; i < fila.length; i++) {
+      const n = fila[i]; if (n !== a.no && chega(n)) { const c = []; for (let k = n; k !== a.no; k = de.get(k)) c.push(k); return c.reverse(); }
+      for (const [m, d] of vizinhas(w, n)) { if (d > a.E.alcance) break; if (!de.has(m) && viva(w, m, ctx)) { de.set(m, n); fila.push(m); } }
+    }
+    return null;
+  }
+  function povoaCopas(w, L, seed) {
+    const F = w.F, r = w.re = rng(seed + 5550), ALT = { arvore: 100, acuri: 146, embauba: 172, jeriva: 196, inga: 112 }; w.copas = new Map();
+    for (const [lista, tipo] of [[L.trees, 'arvore'], [L.acuris, 'acuri'], [L.embaubas, 'embauba'], [L.jerivas, 'jeriva'], [L.ingas, 'inga']]) for (const [x, y] of lista) if (!F.isBorder(x, y)) w.copas.set(x + ',' + y, { kind: 'copa', tipo, zone: F.zoneAt(x, y), tx: x, ty: y, x: x * TS + 32, y: (y + 1) * TS - 6, h: ALT[tipo], viz: null, fruta: null });
+    for (const tipo of ['jeriva', 'inga']) for (const [x, y] of L[tipo + 's']) { const n = noDe(w, x, y), max = F.ARVORES[tipo].fruits; w.frutas[x + ',' + y] = n.fruta = { tipo, zone: n.zone, no: n, frutos: max, max, t: r() * FRUTA_VOLTA }; }
+    for (const a of w.acuri) { const n = noDe(w, a.x, a.y); n.fruta = { tipo: 'acuri', zone: n.zone, no: n, acuri: a }; }
+    for (const z of ['norte', 'sul']) for (const p of w.perch[z].arvore) if (F.isJeriva(p.tx, p.ty)) p.h += 84;      // o pássaro pousa na copa do jerivá, não no meio do tronco
+    const novo = (E, especie, no, extra) => ({ id: w.nid++, especie, E, zone: no.zone, no, bx: 0, x: no.x, y: no.y, h: no.h, inTree: true, act: 'idle', t: 1 + r() * 4, clk: r() * 9, dir: 'down', side: r() < .5 ? 'left' : 'right', ang: 0, size: .94 + r() * .12, al: 1, fome: r(), rota: [], quer: '', leva: false, goal: null, volta: false, wt: 0, foge: false, turn: r() < .5 ? 1 : -1, cd: 0, toc: 0, u: 0, dur: 1, de: null, ...extra });
+    for (const z of ['norte', 'sul']) {
+      const js = L.jerivas.map(([x, y]) => noDe(w, x, y)).filter(n => n.zone === z), is = L.ingas.map(([x, y]) => noDe(w, x, y)).filter(n => n.zone === z);
+      for (let k = 0; k < ESQUILO.count; k++) w.esquilos.push(novo(ESQUILO, 'esquilo', js[k % js.length], { covas: [] }));
+      const T = { zone: z, membros: [], alvo: is[1].fruta, t: 30 + r() * 30, alarme: 0 }, perto = [is[1], ...vizinhas(w, is[1]).map(v => v[0])]; w.tropas.push(T);
+      for (let k = 0; k < MACACO.count; k++) { const m = novo(MACACO, 'macaco', perto[k % perto.length], { tropa: T, young: k === MACACO.count - 1 }); if (m.young) m.size = .62; T.membros.push(m); w.macacos.push(m); }
+    }
+  }
+  function olha(a, dx, dy) { a.ang = Math.atan2(dy, dx); a.dir = dirOf(a.ang, a.dir); if (Math.abs(dx) > 1) a.side = dx < 0 ? 'left' : 'right'; }
+  const grita = (w, a, kind) => w.events.push({ t: a.especie === 'macaco' ? 'm' : 'e', kind, x: a.x, y: a.y, h: a.h });
+  function pula(w, a, n) { a.de = { x: a.x, y: a.y, h: a.h }; a.no = n; a.bx = (w.re() - .5) * 30; a.u = 0; a.inTree = true; a.act = 'jump'; a.dur = Math.max(.35, Math.hypot(n.x - a.x, n.y - a.y, n.h - a.h) / a.E.salto); olha(a, n.x + a.bx - a.x, n.y - a.y); }
+  const chaoLivre = (w, a, x, y, ctx) => { const F = w.F, tx = Math.floor(x / TS), ty = Math.floor(y / TS); return F.inWild(tx, ty) && F.zoneAt(tx, ty) === a.zone && !F.isBorder(tx, ty) && !F.inWater(tx, ty) && !(ctx.blocked || w.solid)(tx, ty); };
+  function pontoNoChao(w, a, ctx) {                                                              // um lugar com linha livre até o pé da árvore, longe de quem já está comendo; de preferência na trilha ou na clareira, onde se vê o perigo chegar (e o jogador os vê)
+    const b = peDe(a.no); if (!chaoLivre(w, a, b.x, b.y, ctx)) return null;
+    for (let k = 0; k < 30; k++) {
+      const g = w.re() * 6.2832, d = 34 + w.re() * 80, x = b.x + Math.cos(g) * d, y = b.y + Math.sin(g) * d * .7; let ok = (k >= 20 || w.F.kindAt(Math.floor(x / TS), Math.floor(y / TS)) !== 'mata') && ![...w.macacos, ...w.esquilos].some(o => o !== a && !o.inTree && Math.hypot(o.x - x, o.y - y) < 40);
+      for (let i = 1; ok && i <= 8; i++) ok = chaoLivre(w, a, b.x + (x - b.x) * i / 8, b.y + (y - b.y) * i / 8, ctx);
+      if (ok) return { x, y };
+    }
+    return null;
+  }
+  function andaChao(w, a, g, v, dt, ctx) {
+    const base = Math.atan2(g.y - a.y, g.x - a.x);
+    for (const off of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const q = base + off * a.turn, x = a.x + Math.cos(q) * v * dt, y = a.y + Math.sin(q) * v * dt; if (chaoLivre(w, a, x, y, ctx)) { a.x = x; a.y = y; olha(a, Math.cos(q), Math.sin(q)); return true; } }
+    return false;
+  }
+  const temFruto = f => !!f && (f.acuri ? true : f.frutos > 0), espera = (w, a, m, n) => { a.act = 'idle'; a.t = m + w.re() * (n - m); }, come = (w, a) => { a.act = 'sit'; a.quer = 'comendo'; a.leva = false; a.t = a.E.come[0] + w.re() * (a.E.come[1] - a.E.come[0]); grita(w, a, 'come'); };
+  function vai(w, a, ctx, chega, quer) { if (chega(a.no)) { a.quer = quer; a.rota = []; return true; } const c = alcancaveis(w, a, ctx, chega); if (!c) return false; a.rota = c; a.quer = quer; return true; }
+  function passeia(w, a, ctx, perto) {                                                           // muda de galho sem motivo (o macaco fica perto da tropa)
+    const op = vizinhas(w, a.no).filter(([m, d]) => d <= a.E.alcance && viva(w, m, ctx) && (!perto || Math.hypot(m.tx - perto.tx, m.ty - perto.ty) <= 5)); a.quer = '';
+    if (op.length) a.rota = [op[Math.floor(w.re() * op.length)][0]]; else if (perto) vai(w, a, ctx, n => Math.hypot(n.tx - perto.tx, n.ty - perto.ty) <= 4, '');
+  }
+  const dplLonge = (a, ctx) => Math.hypot(a.x - ctx.px, a.y - ctx.py) > a.E.foge * 1.4;
+  function decide(w, a, ctx) {                                                                   // no galho, sem pressa: o que fazer agora?
+    const q = a.quer, f = a.no.fruta; a.quer = '';
+    if (a.especie === 'esquilo') {
+      if (q === 'colhe' && f && f.frutos > 0) { f.frutos--; if (a.covas.length < ESQUILO.covas && w.re() < .55) { a.leva = true; a.quer = 'enterra'; a.act = 'descend'; a.u = 1; } else come(w, a); return; }
+      if (q === 'desenterra' && a.covas.some(c => c.no === a.no)) { a.quer = 'desenterra'; a.act = 'descend'; a.u = 1; return; }
+      if (a.fome >= 1) {
+        if (vai(w, a, ctx, n => n.fruta && n.fruta.tipo === 'jeriva' && n.fruta.frutos > 0, 'colhe')) return espera(w, a, .1, .4);
+        if (a.covas.length && vai(w, a, ctx, n => a.covas.some(c => c.no === n), 'desenterra')) return espera(w, a, .1, .4);      // sem fruto no pé: a despensa enterrada
+      }
+      if (w.re() < .3 && pontoNoChao(w, a, ctx) && dplLonge(a, ctx)) { a.quer = 'fuca'; a.act = 'descend'; a.u = 1; return; }      // desce para fuçar as folhas
+      passeia(w, a, ctx, null); return espera(w, a, .5, 5);
+    }
+    const T = a.tropa, alvo = T.alvo, junto = T.membros.filter(m => m !== a && m.no === alvo.no && !m.young).length;
+    if (q === 'colhe' && f && temFruto(f)) {
+      if (f.acuri) { a.quer = 'desce'; a.act = 'derruba'; a.t = 1.6; return; }
+      f.frutos--; if (f.tipo === 'jeriva' && !a.young && w.re() < .6) { a.leva = true; a.quer = 'quebra'; a.act = 'descend'; a.u = 1; } else come(w, a); return;
+    }
+    if (a.fome >= 1 && temFruto(alvo) && (a.young ? !alvo.acuri : junto < 2) && vai(w, a, ctx, n => n === alvo.no, 'colhe')) return espera(w, a, .1, .5);
+    if (w.re() < .16 && pontoNoChao(w, a, ctx) && dplLonge(a, ctx)) { a.quer = 'senta'; a.act = 'descend'; a.u = 1; return; }                       // desce para catar bicho no chão
+    passeia(w, a, ctx, alvo.no); espera(w, a, .8, 5);
+  }
+  function chegouAoChao(w, a, ctx) {
+    a.inTree = false; a.h = 0; a.u = 0; const b = peDe(a.no); a.x = b.x; a.y = b.y; a.dir = 'down'; a.volta = false; a.wt = 0;
+    const cova = a.quer === 'desenterra' && a.covas.find(c => c.no === a.no); a.goal = cova || pontoNoChao(w, a, ctx); a.act = 'walk'; if (!a.goal) paraCasa(a, false);
+  }
+  function paraCasa(a, foge) { a.volta = true; a.foge = foge; a.goal = peDe(a.no); a.act = foge ? 'run' : 'walk'; a.wt = 0; }
+  function updateArboreo(w, a, dt, ctx) {
+    const E = a.E, r = w.re, macaco = a.especie === 'macaco', dorme = !!ctx.night || !!ctx.rain, dpl = Math.hypot(a.x - ctx.px, a.y - ctx.py); a.clk += dt; a.cd -= dt; a.fome += dt / E.fome;
+    a.al = clamp(a.al + (!macaco && a.act === 'sleep' ? -dt : dt), 0, 1);                        // o esquilo dorme no oco: some
+    if (a.act !== 'jump' && a.inTree && !viva(w, a.no, ctx)) {                                   // derrubaram a árvore: pula para a mais próxima de pé
+      let m = null, md = Infinity; for (const n of w.copas.values()) if (n.zone === a.zone && n !== a.no) { const d = Math.hypot(n.x - a.x, n.y - a.y); if (d < md && viva(w, n, ctx)) { md = d; m = n; } }
+      a.rota = []; a.quer = ''; a.leva = false; if (m) { grita(w, a, 'alarme'); pula(w, a, m); } return;
+    }
+    const H = a.no.h;
+    if (a.act === 'jump') {
+      a.u = Math.min(1, a.u + dt / a.dur); a.x = lerp(a.de.x, a.no.x + a.bx, a.u); a.y = lerp(a.de.y, a.no.y, a.u); a.h = lerp(a.de.h, H, a.u) + Math.sin(Math.PI * a.u) * 26;
+      if (a.u >= 1) { a.h = H; if (a.rota.length) espera(w, a, .08, .4); else espera(w, a, .4, 1.4); } return;
+    }
+    if (a.act === 'climb' || a.act === 'descend') {
+      const sobe = a.act === 'climb'; if (!sobe && (dorme || dpl < E.foge * 1.2)) { a.act = 'climb'; a.foge = true; a.quer = ''; a.leva = false; return; }
+      a.u = clamp(a.u + (sobe ? 1 : -1) * E.sobe * (a.foge ? 1.8 : 1) * dt / H, 0, 1); a.h = a.u * H; a.x = a.no.x + a.bx * a.u; a.y = a.no.y;
+      if (sobe && a.u >= 1) { a.foge = false; espera(w, a, 1, 3); } else if (!sobe && a.u <= 0) chegouAoChao(w, a, ctx); return;
+    }
+    if (a.inTree) {
+      if (dorme) { a.act = 'sleep'; a.rota = []; a.quer = ''; a.leva = false; return; }
+      if (a.act === 'sleep') return espera(w, a, .5, 6);
+      if (macaco && !a.young && dpl < E.foge && a.cd <= 0) { a.cd = 25; a.act = 'alerta'; a.t = 2.2; olha(a, ctx.px - a.x, ctx.py - a.y); grita(w, a, 'alarme'); return; }
+      a.t -= dt; if (a.t > 0) return;
+      if (a.act === 'derruba') { const c = a.no.fruta.acuri; c.fallen = Math.min(Q.maxFallen, c.fallen + 2); grita(w, a, 'derruba'); a.quer = 'quebra'; a.act = 'descend'; a.u = 1; return; }
+      if (a.act === 'sit') { a.fome = 0; a.quer = ''; return espera(w, a, 1, 5); }
+      if (a.rota.length) { const n = a.rota.shift(); if (viva(w, n, ctx)) return pula(w, a, n); a.rota = []; a.quer = ''; }
+      return decide(w, a, ctx);
+    }
+    // ---- no chão
+    let dp = Infinity; for (const p of predatorsOf(w, a.zone)) dp = Math.min(dp, Math.hypot(p.x - a.x, p.y - a.y));
+    const susto = dpl < E.foge || dp < E.predador || (macaco && a.tropa.alarme > 0);
+    if (susto && !(a.volta && a.foge)) { if (!macaco || a.tropa.alarme <= 0) grita(w, a, 'alarme'); if (macaco) a.tropa.alarme = 3; a.quer = ''; a.leva = false; paraCasa(a, true); }      // um grita, a tropa inteira sobe
+    else if (dorme && !a.volta) paraCasa(a, false);
+    if (a.act === 'walk' || a.act === 'run') {
+      a.wt += dt; const g = a.goal; if (Math.hypot(g.x - a.x, g.y - a.y) > 6 && a.wt < 20 && andaChao(w, a, g, a.act === 'run' ? E.corre : E.anda, dt, ctx)) return;
+      if (a.volta) { a.inTree = true; a.act = 'climb'; a.u = .001; a.h = .1; a.bx = 0; a.x = a.no.x; a.y = a.no.y; a.dir = 'up'; a.quer = ''; return; }
+      if (a.quer === 'senta') { a.act = 'idle'; a.t = 5 + r() * 7; } else if (a.especie === 'esquilo') { a.act = 'dig'; a.t = 3; }
+      else { const f = a.no.fruta; if (f && f.acuri) { if (f.acuri.fallen <= 0) return paraCasa(a, false); f.acuri.fallen--; } a.leva = true; a.act = 'crack'; a.t = E.golpe * (7 + Math.floor(r() * 5)); a.clk = 0; a.toc = 0; }
+      a.dir = a.side; return;
+    }
+    a.t -= dt;
+    if (a.act === 'crack') { const n = Math.floor(a.clk / E.golpe + .4); if (n > a.toc) { a.toc = n; grita(w, a, 'toc'); } if (a.t <= 0) { grita(w, a, 'quebra'); come(w, a); } return; }
+    if (a.t > 0) return;
+    if (a.act === 'dig') {
+      if (a.quer === 'enterra') { a.covas.push({ no: a.no, x: a.x, y: a.y }); a.leva = false; grita(w, a, 'enterra'); paraCasa(a, false); }
+      else if (a.quer === 'fuca') { if (r() < .5) come(w, a); else paraCasa(a, false); }
+      else { const i = a.covas.findIndex(c => c.no === a.no); if (i >= 0) a.covas.splice(i, 1); come(w, a); } return;
+    }
+    if (a.act === 'sit') a.fome = 0; paraCasa(a, false);
+  }
+  function updateTropa(w, T, dt, ctx) {                                                          // a tropa muda de árvore de comida de tempos em tempos, ou quando o fruto acaba
+    T.t -= dt; T.alarme = Math.max(0, T.alarme - dt); if (T.t > 0 && temFruto(T.alvo)) return; T.t = 45 + w.re() * 50;
+    const chefe = T.membros[0], op = []; for (const n of w.copas.values()) if (n.zone === T.zone && n.fruta && n.fruta !== T.alvo && temFruto(n.fruta) && chaoLivre(w, chefe, peDe(n).x, peDe(n).y, ctx)) op.push([Math.hypot(n.x - chefe.x, n.y - chefe.y) * (n.fruta.tipo === 'inga' ? .7 : 1), n]);
+    op.sort((a, b) => a[0] - b[0]); for (let k = 0; k < 3 && op.length; k++) { const n = op.splice(Math.floor(w.re() * Math.min(3, op.length)), 1)[0][1]; if (chefe.no === n || alcancaveis(w, chefe, ctx, m => m === n)) { T.alvo = n.fruta; return; } }
+  }
+  /* Que quadro mostrar (esquilo e macaco têm as mesmas linhas): a folha só tem o perfil direito, e `flip` manda espelhar. */
+  function arboreoFrame(a) {
+    const E = a.E, lado = a.dir === 'left' || a.dir === 'right', v = lado ? 'side' : a.dir, flip = lado ? a.dir === 'left' : false, fr = (row, fps, flip = false) => ({ row, frame: Math.floor(a.clk * fps + (a.act === 'crack' ? 0 : a.id)) % E.frames[row], flip });
+    switch (a.act) {
+      case 'walk': return fr('walk_' + v, E.fps.walk, flip);
+      case 'run': case 'jump': return fr('run_' + v, E.fps.run, flip);
+      case 'climb': return fr('climb', E.fps.walk);
+      case 'descend': return fr('descend', E.fps.walk);
+      case 'sit': return fr(v === 'side' ? 'sit_side' : 'sit_down', 2.5, flip);
+      case 'sleep': return fr('sleep_side', .8, a.side === 'left');
+      case 'dig': return fr('dig_side', 6, a.side === 'left');
+      case 'crack': return fr('crack_side', E.frames.crack_side / E.golpe, a.side === 'left');
+      default: return fr('idle_' + v, 1.6, flip);
+    }
+  }
+
   function update(w, dt, ctx) {
     dt = Math.min(dt, .1); w.time += dt;
     const active = !!ctx.day && !ctx.rain;
@@ -1091,6 +1256,10 @@ const Fauna = (() => {
       const q = w.slothQueue[i]; q.t -= dt;
       if (q.t <= 0 && Math.hypot(q.home.foot.x - ctx.px, q.home.foot.y - ctx.py) > 380) { w.slothQueue.splice(i, 1); const s = newSloth(w, q.home, 'hang'); w.sloths.push(s); w.events.push({ t: 's', kind: 'squeak', x: s.x, y: s.y, h: s.h }); }
     }
+    for (const k in w.frutas) { const f = w.frutas[k]; if (f.frutos < f.max && (f.t += dt) >= FRUTA_VOLTA) { f.t = 0; f.frutos++; } }      // jerivá e ingá: o fruto comido volta devagar
+    for (const T of w.tropas) updateTropa(w, T, dt, ctx);
+    for (const a of w.esquilos) updateArboreo(w, a, dt, ctx);
+    for (const a of w.macacos) updateArboreo(w, a, dt, ctx);
     for (let i = w.carcasses.length - 1; i >= 0; i--) { const c = w.carcasses[i]; c.clk += dt; c.age += dt; if (c.age > P.carcass) w.carcasses.splice(i, 1); }      // a carcaça fica um tempo (a pantera come) e some
     for (const tr of w.trails) for (const a of tr.ants) {
       a.u += a.v * a.sp * dt;
@@ -1100,11 +1269,11 @@ const Fauna = (() => {
   /* ---------------- retrato (os DADOS do que há para desenhar: é o que o 3D lê) ----------------
      Um objeto por bicho, reaproveitado quadro a quadro, com `id` estável. x, y = px do mundo, no chão; alt = altura (px); dir: 0 baixo · 1 cima · 2 esquerda · 3 direita; ang = rumo em rad (só besouros; os demais, null);
      anim = nome do clipe do modelo; estado = a ação do comportamento (`act`); alfa = 0..1. Quem está invisível (na toca, longe) não entra. Quem lê não escreve.
-     pouso = onde a ave está ou para onde voa ({ x, y, h, kind?, tx?, ty? }: o poleiro, a presa ou a carcaça; o 3D tira dele a altura da copa); na preguiça, o galho dela; nos demais, null. */
+     pouso = onde a ave está ou para onde voa ({ x, y, h, kind?, tx?, ty? }: o poleiro, a presa ou a carcaça; o 3D tira dele a altura da copa); na preguiça, o galho dela; no esquilo e no macaco, a árvore em que estão ou para onde pulam (null no chão); nos demais, null. */
   const DIRN = { down: 0, up: 1, left: 2, right: 3 };
   const ANIM = {          // ação do comportamento → clipe do modelo (a que falta aqui é 'idle')
     walk: 'walk', stalk: 'walk', climb: 'walk', descend: 'walk', run: 'run', chase: 'run', flee: 'run', lunge: 'run', eat: 'eat', drink: 'eat', graze: 'eat', kill: 'eat', sleep: 'sleep', dead: 'sleep', swim: 'swim', float: 'swim',
-    hang: 'hang', curl: 'hang', move: 'fly', hunt: 'fly', takeoff: 'fly', landing: 'fly', dive: 'strike', grab: 'strike',
+    jump: 'run', dig: 'eat', crack: 'crack', hang: 'hang', curl: 'hang', move: 'fly', hunt: 'fly', takeoff: 'fly', landing: 'fly', dive: 'strike', grab: 'strike',
   };
   const FICHAS = new WeakMap();
   function mostra(out, e, especie, alt, dir, anim, t, escala, estado, alfa) {
@@ -1121,6 +1290,8 @@ const Fauna = (() => {
     for (const p of w.panthers) if (p.al > 0) ato(out, p, 'pantera', '', 1, p.al);
     for (const m of w.capivaras) ato(out, m, 'capivara', '', m.size, 1);
     for (const j of w.jacares) ato(out, j, 'jacare', jacareFrame(j).water ? 'swim' : '', j.size, 1);
+    for (const a of w.esquilos) if (a.al > 0) ato(out, a, 'esquilo', a.act === 'sit' ? 'sit' : '', a.size, a.al).pouso = a.inTree ? a.no : null;
+    for (const a of w.macacos) ato(out, a, 'macaco', a.act === 'sit' ? 'sit' : '', a.size, 1).pouso = a.inTree ? a.no : null;
     for (const s of w.sloths) ato(out, s, 'preguica', '', 1, s.act === 'dead' ? Math.max(0, Math.min(1, (SL.carcass - s.deadT) / 10)) : 1).pouso = s.home.galho;
     for (const hp of w.harpies) ato(out, hp, 'harpia', hp.act === 'descend' ? 'glide' : '', 1, 1).pouso = harpyAlvo(hp);
     return out;
@@ -1142,6 +1313,6 @@ const Fauna = (() => {
   }
   function drain(w) { const e = w.events; w.events = []; return e; }
 
-  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, CAPIVARA, CP, JACARE, JA, JA_POOLS, BREJO, queixadaFrame, pantherFrame, capyFrame, jacareFrame, PREGUICA, SL, slothFrame, killSloth, HARPIA, HP, harpyFrame, create, update, drain, antAt, aztecaAt, retrato, retratoCenario, retratoFormigas };
+  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, CAPIVARA, CP, JACARE, JA, JA_POOLS, BREJO, queixadaFrame, pantherFrame, capyFrame, jacareFrame, PREGUICA, SL, slothFrame, killSloth, HARPIA, HP, harpyFrame, ESQUILO, MACACO, FRUTA_VOLTA, arboreoFrame, create, update, drain, antAt, aztecaAt, retrato, retratoCenario, retratoFormigas };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Fauna;      // testes em Node: require('../fauna.js')

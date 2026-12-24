@@ -98,7 +98,8 @@ def mat_folha(nome, tipo, cores, T=1024, sem=3, dupla=False): return material(no
 ARV = {      # alt = altura, copa = (raio, altura do centro, achatamento), tronco = raio
  'arvore_1': dict(alt=5.4, tr=.19, copa=(1.75, 3.7, .82), casca='casca', folha=('larga', ['#4d6b2a', '#5f7f33', '#3c5823', '#76923f']), n=150, tam=.95), 'arvore_2': dict(alt=4.2, tr=.15, copa=(1.5, 2.8, .82), casca='casca_fruta', folha=('fruta', ['#4a6b2c', '#5d7d36', '#6d8c3e']), n=125, tam=.8, fruto=('#a8231c', .055, 22, 1.)),
  'maca': dict(alt=3.1, tr=.11, copa=(1.15, 2.1, .85), casca='casca_fruta', folha=('fruta', ['#4a6e2b', '#5f8436', '#3e5d25']), n=105, tam=.68, fruto=('#b3261b', .055, 26, .95)), 'laranja': dict(alt=3.0, tr=.10, copa=(1.12, 2.0, .95), casca='casca_fruta', folha=('laranjeira', ['#2f5a24', '#3d6d2b', '#274a1e']), n=115, tam=.64, fruto=('#e2791a', .055, 28, .97)),
- 'pessego': dict(alt=2.9, tr=.10, copa=(1.2, 1.95, .75), casca='casca_fruta', folha=('fruta', ['#5c7f3a', '#729447', '#4c6d30']), n=100, tam=.70, fruto=('#e58f62', .052, 24, .97)), 'limao': dict(alt=2.8, tr=.09, copa=(1.05, 1.9, .95), casca='casca_fruta', folha=('laranjeira', ['#3f7029', '#558536', '#2f5a22']), n=108, tam=.60, fruto=('#e2c02c', .042, 28, 1.3)) }
+ 'pessego': dict(alt=2.9, tr=.10, copa=(1.2, 1.95, .75), casca='casca_fruta', folha=('fruta', ['#5c7f3a', '#729447', '#4c6d30']), n=100, tam=.70, fruto=('#e58f62', .052, 24, .97)), 'limao': dict(alt=2.8, tr=.09, copa=(1.05, 1.9, .95), casca='casca_fruta', folha=('laranjeira', ['#3f7029', '#558536', '#2f5a22']), n=108, tam=.60, fruto=('#e2c02c', .042, 28, 1.3)),
+ 'inga': dict(alt=4.6, tr=.17, copa=(2.0, 3.25, .62), casca='casca_clara', folha=('laranjeira', ['#3f6a2a', '#52803a', '#335822', '#6a9446']), n=150, tam=.92, fruto=('#a9b04a', .030, 34, 4.6)) }      # ingazeiro: copa larga e baixa, vagens compridas
 def copa(p, A, k=1., lod=False):
     r = p.r; R, zc, ac = A['copa']; R *= k; zc *= k; alt = A['alt'] * k; tr = A['tr'] * k ** 1.15; c = np.array([0, 0, zc]); pts = [np.array([math.sin(i * 1.3) * .06 * k * (i > 0), math.cos(i * 1.7) * .05 * k * (i > 0), zc * .95 * i / 5]) for i in range(6)]; p.galho(A['casca'], [pts[0] - [0, 0, .1]] + pts, [tr * 1.75, tr * 1.35] + [tr * (1 - .13 * i) for i in range(1, 6)], 5 if lod else 9, 1.); n = 5 if lod else 9; pontas = []
     for i in range(n):
@@ -109,8 +110,8 @@ def copa(p, A, k=1., lod=False):
     for i in range(N):      # pontos bem distribuídos na casca da copa, com caroços (copa irregular)
         z = 1 - 2 * (i + .5) / N; z = z * .92 + .06; a = i * 2.39996; q = math.sqrt(max(0, 1 - z * z)); d = np.array([math.cos(a) * q, math.sin(a) * q, z]); v = .80 + .36 * float(fbm(d[None] * 1.3 + p.r.random() * .05 + A['tr'] * 30, 1.6, 2)[0]); b = c + d * np.array([R, R, R * ac]) * v * (r.uniform(.42, .74) if i % 3 else r.uniform(.1, .45)); p.cartao('folhas', b, d + np.array([r.gauss(0, .3), r.gauss(0, .3), r.gauss(.1, .25)]), tam * r.uniform(.8, 1.15), c - [0, 0, R * .35], 1.0, cruz=not lod or i % 2 == 0)
     if A.get('fruto') and k > .9 and not lod:
-        _, rf, nf, es = A['fruto']
-        for i in range(nf): z = r.uniform(-.75, .55); a = i * 2.4 + r.uniform(-.2, .2); q = math.sqrt(1 - z * z); p.bola('fruto', c + np.array([math.cos(a) * q * R, math.sin(a) * q * R, z * R * ac]) * r.uniform(.94, 1.05), rf, (1, 1, es))
+        _, rf, nf, es = A['fruto']; vagem = es > 2      # vagem comprida: mais para dentro da copa, senão as pontas flutuam fora das folhas
+        for i in range(nf): z = r.uniform(-.75, .55); a = i * 2.4 + r.uniform(-.2, .2); q = math.sqrt(1 - z * z); p.bola('fruto', c + np.array([math.cos(a) * q * R, math.sin(a) * q * R, z * R * ac]) * (r.uniform(.74, .88) if vagem else r.uniform(.94, 1.05)), rf, (1, 1, es), *((5, 4) if vagem else (8, 6)))
 def faz_arvore(nome):
     A = ARV[nome]; vs = [(nome, 1., False), (nome + '_lod1', 1., True)] + ([(nome + '_muda', .30, False), (nome + '_jovem', .62, False)] if nome in ('maca', 'laranja', 'pessego', 'limao') else [])
     for nm, k, lod in vs:
@@ -138,7 +139,9 @@ def embauba():
                 p.poe('folhas', V, [(0, k + 1, (k + 1) % 8 + 1) for k in range(8)], U, N)
             if not lod and j % 2: [p.poe('frutos', *(lambda V_, F_: (V_ * [.018, .018, .10] + e + [.05 * math.cos(b), .05 * math.sin(b), -.14], F_, [(0, 0)] * len(V_)))(*esfera((0, 0, 0), 1, 7, 6))) for b in (0, 1.6, 3.1, 4.7)]
         p.dobra(); M = {'folhas': mat_folha('folhas', 'embauba', ['#5e7f42', '#7b9a58', '#4e6f38'], 512 if lod else 1024), 'casca_clara': mat_de('casca_clara', 256 if lod else 512), 'frutos': material('frutos', base=rgb('#8d8a4d'), rug=.8)}; exporta(os.path.join(SAIDA, 'natureza', p.nome + '.glb'), p.objetos(M, ('frutos',)))
-def acuri():
+def acuri(jeriva=False):
+    """acuri (baixa e grossa) ou jerivá (tronco alto, fino e liso, folhas plumosas, cachos de coquinhos laranja)"""
+    nome = 'jeriva' if jeriva else 'acuri'
     from PIL import Image, ImageDraw
     r0 = random.Random(2); im = Image.new('RGBA', (512, 1024), (0, 0, 0, 0)); d = ImageDraw.Draw(im); cs = [rgb(c) for c in ('#4c6a2c', '#5f7f38', '#6f8d42', '#3e5a26')]
     for i in range(62):
@@ -146,15 +149,20 @@ def acuri():
         for s in (-1, 1): c = cs[r0.randrange(4)] * r0.uniform(.8, 1.15); a = -.55 - .35 * t + r0.uniform(-.05, .05); x1, y1 = 256 + s * math.cos(a) * l, y + math.sin(a) * l; cc = tuple(int(255 * min(1, v)) for v in c); d.polygon([(256, y - 7), (256 + (x1 - 256) * .5, (y + y1) / 2 - 9), (x1, y1), (256 + (x1 - 256) * .5, (y + y1) / 2 + 7), (256, y + 7)], fill=cc + (255,))
     d.line([(256, 1023), (256, 70)], fill=(150, 150, 84, 255), width=9); tx = np.asarray(im, np.float32)[::-1].copy() / 255; tx[..., :3] = vaza(tx[..., :3], tx[..., 3] > .3)
     for lod in (0, 1):
-        limpa(); p = Planta('acuri' + '_lod1' * lod, 4); r = p.r; H = 1.7; p.galho('casca_palma', [(0, 0, -.1), (0, 0, .2), (.02, 0, .8), (.03, .02, 1.3), (.03, .02, H)], [.24, .21, .19, .21, .17], 6 if lod else 12, .8)
-        if not lod: [p.galho('casca_palma', [np.array([math.cos(i * 2.4) * .17, math.sin(i * 2.4) * .17, .75 + i * .045]), np.array([math.cos(i * 2.4) * .33, math.sin(i * 2.4) * .33, .98 + i * .045])], [.05, .025], 4, .8) for i in range(20)]
+        limpa(); p = Planta(nome + '_lod1' * lod, 11 if jeriva else 4); r = p.r; H = 4.3 if jeriva else 1.7
+        p.galho('casca_palma', [(0, 0, -.1), (0, 0, .2), (.02, 0, H * .47), (.03, .02, H * .76), (.03, .02, H)], [.19, .15, .12, .12, .10] if jeriva else [.24, .21, .19, .21, .17], 6 if lod else 12, .8)
+        if not lod and not jeriva: [p.galho('casca_palma', [np.array([math.cos(i * 2.4) * .17, math.sin(i * 2.4) * .17, .75 + i * .045]), np.array([math.cos(i * 2.4) * .33, math.sin(i * 2.4) * .33, .98 + i * .045])], [.05, .025], 4, .8) for i in range(20)]
         n = 9 if lod else 17
         for i in range(n):
-            a = i * 2.39996; e = 1.35 - 1.25 * i / n; L = r.uniform(2.3, 2.8); q = np.array([math.cos(a), math.sin(a), 0]); P = []; x = np.array([.03, .02, H]); ang = e; N = 4 if lod else 8
-            for j in range(N + 1): P.append(x.copy()); x = x + (q * math.cos(ang) + np.array([0, 0, math.sin(ang)])) * L / N; ang -= (1.35 if not lod else 1.3) / N
+            a = i * 2.39996; e = 1.35 - 1.25 * i / n; L = r.uniform(1.9, 2.3) if jeriva else r.uniform(2.3, 2.8); q = np.array([math.cos(a), math.sin(a), 0]); P = []; x = np.array([.03, .02, H]); ang = e; N = 4 if lod else 8
+            for j in range(N + 1): P.append(x.copy()); x = x + (q * math.cos(ang) + np.array([0, 0, math.sin(ang)])) * L / N; ang -= (1.75 if jeriva else 1.35 if not lod else 1.3) / N
             p.fita('folhas', P, [.06] + [.50 * math.sin(math.pi * (.15 + .8 * j / N)) ** .5 for j in range(1, N)] + [.18], .30)
-        if not lod: [p.bola('frutos', np.array([.30 * math.cos(1 + s * 2.2), .30 * math.sin(1 + s * 2.2), H - .22]) + np.array([r.gauss(0, .055), r.gauss(0, .055), r.gauss(-.12, .11)]), .036, (1, 1, 1.35), 6, 5) for s in range(2) for _ in range(26)]
-        V, F, U, _ = p.m['folhas']; p.m['folhas'][2] = [(u, v) for u, v in U]; exporta(os.path.join(SAIDA, 'natureza', p.nome + '.glb'), p.objetos({'folhas': material('folhas', imagem('acuri', tx if not lod else tx[::2, ::2]), rug=.65, alfa='MASK', dupla=True), 'casca_palma': mat_de('casca_palma', 256 if lod else 512), 'frutos': material('frutos', base=rgb('#b0752f'), rug=.6)}, ('frutos',)))
+        if not lod and not jeriva: [p.bola('frutos', np.array([.30 * math.cos(1 + s * 2.2), .30 * math.sin(1 + s * 2.2), H - .22]) + np.array([r.gauss(0, .055), r.gauss(0, .055), r.gauss(-.12, .11)]), .036, (1, 1, 1.35), 6, 5) for s in range(2) for _ in range(26)]
+        if not lod and jeriva:      # três cachos pendurados, cada um numa haste
+            for s in range(3):
+                a = .7 + s * 2.1; q = np.array([math.cos(a), math.sin(a), 0]); p.galho('casca_palma', [np.array([0, 0, H - .1]), q * .32 + [0, 0, H - .05], q * .46 + [0, 0, H - .75]], [.03, .025, .012], 4, .8)
+                for _ in range(46): t = r.random(); p.bola('frutos', q * (.36 + .10 * t) + [0, 0, H - .18 - .62 * t] + np.array([r.gauss(0, .055), r.gauss(0, .055), 0]) * (1.1 - .6 * t), .037, (1, 1, 1.15), 5, 3)
+        V, F, U, _ = p.m['folhas']; p.m['folhas'][2] = [(u, v) for u, v in U]; exporta(os.path.join(SAIDA, 'natureza', p.nome + '.glb'), p.objetos({'folhas': material('folhas', imagem(nome, tx if not lod else tx[::2, ::2]), rug=.65, alfa='MASK', dupla=True), 'casca_palma': mat_de('casca_palma', 256 if lod else 512), 'frutos': material('frutos', base=rgb('#e58a1e' if jeriva else '#b0752f'), rug=.6)}, ('frutos',)))
 # ---------------------------------------------------------------- plantações
 def plantacao(nome):
     import bpy
@@ -215,6 +223,6 @@ def brejo():
     for i in range(11): a = i * 2.4; z = .17 + .010 * i; d = np.array([math.cos(a), math.sin(a), .25]); e = np.array([-math.sin(a), math.cos(a), 0]); c = np.array([0, 0, z]); p.poe('flor', [c, c + d * .028 + e * .017, c + d * .052, c + d * .028 - e * .017], [(0, 1, 2, 3)], [(0, 0)] * 4)
     exporta(os.path.join(SAIDA, 'natureza', 'aguape.glb'), p.objetos(M))
 from comum import _h
-TUDO = {**{n: (lambda n=n: faz_arvore(n)) for n in ARV}, 'pinheiro': pinheiro, 'embauba': embauba, 'acuri': acuri, **{n + '_planta': (lambda n=n: plantacao(n)) for n in ('cenoura', 'tomate', 'milho', 'abobora')}, 'capim': capim, 'brejo': brejo}
+TUDO = {**{n: (lambda n=n: faz_arvore(n)) for n in ARV}, 'pinheiro': pinheiro, 'embauba': embauba, 'acuri': acuri, 'jeriva': lambda: acuri(True), **{n + '_planta': (lambda n=n: plantacao(n)) for n in ('cenoura', 'tomate', 'milho', 'abobora')}, 'capim': capim, 'brejo': brejo}
 if __name__ == '__main__':
     for n in (sys.argv[1:] or list(TUDO)): TUDO[n]()

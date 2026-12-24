@@ -26,4 +26,12 @@ python pessoas.py            # precisa do MPFB2 e dos assets do MakeHuman (FAZEN
 node otimiza.mjs <pasta crua> ../../assets3d
 ```
 
+A pasta crua pode ter só os modelos que mudaram: os outros continuam no manifesto.
+
+As folhas 2D do esquilo e do macaco-prego são fotos destes modelos. Depois de mudar um dos dois:
+
+```
+node sprites.mjs              # escreve assets/animais/esquilo e assets/animais/macaco (usa o Chrome instalado)
+```
+
 Para mudar uma espécie, edite a tabela dela (`B` em `bichos.py`, `A` e `PX` em `aves.py`, `ARV` em `natureza.py`).
