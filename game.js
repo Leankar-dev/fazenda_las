@@ -2983,7 +2983,7 @@
     terra: Animals.PEN_LIST.flatMap(p => p.patches).filter(([n]) => !n.startsWith('grass')).map(([, x, y, rx, ry]) => ({ x, y, rx, ry })),
   });
   const QUADRO = {
-    tempo: 0, hora: 0, chuva: false, estacao: null,
+    tempo: 0, hora: 0, noite: 0, chuva: false, estacao: null,
     jogador: { x: 0, y: 0, alt: 0, dir: 0, quem: '', acao: 'parado', t: 0, ferramenta: '', montado: false, passo: 0 },
     bichos: [], cultivos: [], solo: null, arvores: [], obstaculos: [], estruturas: [], pesca: { peixes: [], linha: null }, particulas: null, alvo: null,
   };
@@ -2998,7 +2998,7 @@
   const centro = (o, f) => { f.x = (o.x + .5) * TS; f.y = (o.y + .5) * TS; return f; };
   function montaQuadro() {
     const Q = QUADRO, J = Q.jogador;
-    Q.tempo = time; Q.hora = S.min / 60; Q.chuva = !!S.rain;
+    Q.tempo = time; Q.hora = S.min / 60; Q.noite = nightness(); Q.chuva = !!S.rain;
     J.x = P.x; J.y = P.y; J.dir = P.dir; J.quem = CHAR.id; J.montado = Animals.isRiding(); J.ferramenta = TOOLS[S.tool].id; J.passo = P.walkT;
     J.alt = P.hop > 0 ? Math.sin(P.hop / .3 * Math.PI) * 14 : 0;
     J.acao = act ? act.tool : cast ? 'pesca' : P.moving ? (keys['shift'] ? 'corre' : 'anda') : 'parado';      // usando ferramenta: o id dela, com t = 0..1; pescando: t da fase; senão t = relógio do jogo

@@ -625,7 +625,7 @@
       const antes = semCiclo([S, G.P, G.Animals.list, G.chickens, G.fauna]), Q = G.montaQuadro(), J = Q.jogador, ids = l => l.map(f => f.id);
       ok('montar o quadro não muda nada no jogo', semCiclo([S, G.P, G.Animals.list, G.chickens, G.fauna]) === antes);
       ok('o jogador: posição, direção, personagem e ferramenta', J.x === G.P.x && J.y === G.P.y && J.dir === G.P.dir && J.quem === G.CHAR.id && J.ferramenta === 'forcado' && J.acao === 'parado' && !J.montado, JSON.stringify(J));
-      ok('relógio e tempo: hora do jogo e chuva', Math.abs(Q.hora - S.min / 60) < 1e-9 && Q.chuva === !!S.rain && Q.tempo > 0, Q.hora + ' ' + Q.chuva);
+      ok('relógio e tempo: hora do jogo e chuva', Math.abs(Q.hora - S.min / 60) < 1e-9 && Q.chuva === !!S.rain && Q.noite === 0 && Q.tempo > 0, Q.hora + ' ' + Q.chuva);
       const conta = e => Q.bichos.filter(b => b.especie === e).length;
       ok('os bichos: 6 galinhas, os animais da fazenda e os das matas', conta('galinha') === 6 && G.Animals.list.every(a => conta(a.kind) > 0) && conta('queixada') === G.fauna.queixadas.length && conta('harpia') === 2, [...new Set(Q.bichos.map(b => b.especie))].join(' '));
       ok('árvores e obstáculos: todos os do mapa, sem perder nem repetir', Q.arvores.length + Q.obstaculos.length === G.trees.length + G.obs.length, Q.arvores.length + '+' + Q.obstaculos.length + ' x ' + G.trees.length + '+' + G.obs.length);

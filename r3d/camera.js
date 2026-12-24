@@ -31,10 +31,10 @@ export function criaCamera() {
   }
   return {
     cam, atualiza, projeta, alvo: () => alvo, giro: () => giro,
+    raioDe(clientX, clientY) { ndc.set(clientX / larg * 2 - 1, 1 - clientY / alt * 2); raio.setFromCamera(ndc, cam); return raio.ray; },
     // do ponto da tela para o chão (plano Y = 0), em px do jogo; null se o raio não encontra o chão (céu)
     tileEm(clientX, clientY) {
-      ndc.set(clientX / larg * 2 - 1, 1 - clientY / alt * 2); raio.setFromCamera(ndc, cam);
-      return raio.ray.intersectPlane(chao, p) ? { x: p.x / M, y: p.z / M } : null;
+      return this.raioDe(clientX, clientY).intersectPlane(chao, p) ? { x: p.x / M, y: p.z / M } : null;
     },
     naTela(x, y) { const q = projeta(x, y), f = 100; return !!q && q.x > -f && q.x < larg + f && q.y > -f && q.y < alt + f; },
     gira(dGiro, dInclina) { giro = (giro + dGiro) % (Math.PI * 2); inclina = prende(inclina + dInclina, LIMITES.inclina); },

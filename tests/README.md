@@ -11,6 +11,7 @@ node tests/run.js --chrome="C:/caminho/chrome.exe" --jobs=2 --virtual=60000   # 
 node tests/make-fixtures.js            #    (re)gera as fixtures v2 a partir do jogo real
 node tests/real-tabs.js                # 3) DUAS ABAS REAIS (opt-in, ~1 min): Chrome em tempo real via CDP — Web Locks e BroadcastChannel de verdade
 node tests/camera3d.test.js            #    a mira do 3D: tela → tile e tile → tela em vários ângulos — Node puro, roda também no deploy
+node tests/construcoes3d.test.js       #    o contato no 3D: em cada peça sólida, o jogador para encostado no que se vê (15 cm); cercas e portões — Node puro, com os GLB de verdade
 node tests/retrato.test.js             #    os dados que o 3D recebe (retrato() de animais, pesca e fauna) — Node puro, roda também no deploy
 node tests/build.test.js               #    build do site + lógica do service worker (Node puro, segundos) — roda também no deploy
 node tests/pwa.js                      # 4) PWA NO NAVEGADOR REAL (opt-in, ~1 min): instala o SW, abre OFFLINE (servidor derrubado), novo deploy sem perder o save
