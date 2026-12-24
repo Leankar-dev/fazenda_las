@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three.module.js';
 
 export const T = 1.1;                          // metros por tile
-const FUNDO = 1, NIVEL = -.13;                 // profundidade do lago; o nível da água, abaixo da grama
+const FUNDO = 1; export const NIVEL = -.13;                 // profundidade do lago; o nível da água, abaixo da grama
 const K = 4;                                   // texels da máscara por tile: a interpolação da GPU esfuma as bordas em ~¼ de tile (ctx.filter não existe no Safari)
 const FORA = 150;                              // o chão continua, em tiles, além do mapa: some na névoa. Não há um segundo plano por baixo, que cobriria a água
 
@@ -87,7 +87,7 @@ export async function criaTerreno(mapa, pasta, anisotropia, solo) {      // solo
   await Promise.all(nomes.map(async n => { const t = await tl.loadAsync(pasta + 'terreno/' + n + '_cor.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropia; t.colorSpace = THREE.SRGBColorSpace; tx[n] = t; }));
   const grupo = new THREE.Group(), cv = mascara(mapa), { mt, m } = materialChao(mapa, tx, cv, solo), chao = new THREE.Mesh(malha(mapa), mt); chao.receiveShadow = true; grupo.add(chao);
   const { lago } = mapa, on = ondas(), onR = on.clone(); onR.needsUpdate = true; on.repeat.set(5, 4); onR.repeat.set(.35, .35);
-  const agua = new THREE.MeshPhysicalMaterial({ color: 0x24484c, roughness: .06, transparent: true, opacity: .88, envMapIntensity: 1.7, normalMap: on, normalScale: new THREE.Vector2(.35, .35) });
+  const agua = new THREE.MeshPhysicalMaterial({ color: 0x24484c, roughness: .06, transparent: true, depthWrite: false, opacity: .88, envMapIntensity: 1.7, normalMap: on, normalScale: new THREE.Vector2(.35, .35) });
   const l = new THREE.Mesh(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), agua); l.scale.set(lago.rx * T * 1.02, 1, lago.ry * T * 1.02); l.position.set(lago.cx * T, NIVEL, lago.cy * T); l.receiveShadow = true; grupo.add(l);
   // a água das matas é rasa e se atravessa a pé: uma lâmina no nível do chão, sem relevo (polygonOffset: não briga com o chão)
   const rasa = agua.clone(); rasa.normalMap = onR; rasa.opacity = .7; rasa.color.set(0x2f5a58); rasa.polygonOffset = true; rasa.polygonOffsetFactor = -2; rasa.polygonOffsetUnits = -2;

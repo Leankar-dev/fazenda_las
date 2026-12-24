@@ -369,7 +369,7 @@ const Fauna = (() => {
       const e = w.embaubas.find(q => q.x === hx && q.y === hy); if (!e) continue;
       const base = { x: hx * TS + 32, y: (hy + 1) * TS + 18 }, tx = hx, ty = hy + 1;
       if (isOcc(tx, ty) || F.inWater(tx, ty) || !F.inWild(tx, ty)) continue;                    // (sem chão livre ao pé da árvore, sem preguiça)
-      const home = { x: hx, y: hy, v: e.v, zone: z, base, foot: { x: hx * TS + 32, y: (hy + 1) * TS - 6 } };
+      const home = { x: hx, y: hy, v: e.v, zone: z, base, foot: { x: hx * TS + 32, y: (hy + 1) * TS - 6 }, galho: { kind: 'galho', x: hx * TS + 32, y: (hy + 1) * TS - 6, h: SL.branchH[e.v], tx: hx, ty: hy } };
       w.sloths.push(newSloth(w, home, 'hang'));
     }
     // ---- as harpias: uma em cada mata, num dos poleiros mais altos (a copa das embaúbas). Sorteio à parte (rng próprio)
@@ -1099,28 +1099,30 @@ const Fauna = (() => {
   }
   /* ---------------- retrato (os DADOS do que há para desenhar: é o que o 3D lê) ----------------
      Um objeto por bicho, reaproveitado quadro a quadro, com `id` estável. x, y = px do mundo, no chão; alt = altura (px); dir: 0 baixo · 1 cima · 2 esquerda · 3 direita; ang = rumo em rad (só besouros; os demais, null);
-     anim = nome do clipe do modelo; estado = a ação do comportamento (`act`); alfa = 0..1. Quem está invisível (na toca, longe) não entra. Quem lê não escreve. */
+     anim = nome do clipe do modelo; estado = a ação do comportamento (`act`); alfa = 0..1. Quem está invisível (na toca, longe) não entra. Quem lê não escreve.
+     pouso = onde a ave está ou para onde voa ({ x, y, h, kind?, tx?, ty? }: o poleiro, a presa ou a carcaça; o 3D tira dele a altura da copa); na preguiça, o galho dela; nos demais, null. */
   const DIRN = { down: 0, up: 1, left: 2, right: 3 };
   const ANIM = {          // ação do comportamento → clipe do modelo (a que falta aqui é 'idle')
-    walk: 'walk', stalk: 'walk', climb: 'walk', run: 'run', chase: 'run', flee: 'run', lunge: 'run', eat: 'eat', drink: 'eat', graze: 'eat', kill: 'eat', sleep: 'sleep', dead: 'sleep', swim: 'swim', float: 'swim',
+    walk: 'walk', stalk: 'walk', climb: 'walk', descend: 'walk', run: 'run', chase: 'run', flee: 'run', lunge: 'run', eat: 'eat', drink: 'eat', graze: 'eat', kill: 'eat', sleep: 'sleep', dead: 'sleep', swim: 'swim', float: 'swim',
     hang: 'hang', curl: 'hang', move: 'fly', hunt: 'fly', takeoff: 'fly', landing: 'fly', dive: 'strike', grab: 'strike',
   };
   const FICHAS = new WeakMap();
   function mostra(out, e, especie, alt, dir, anim, t, escala, estado, alfa) {
-    let f = FICHAS.get(e); if (!f) FICHAS.set(e, f = { id: 'f' + e.id, especie, x: 0, y: 0, alt: 0, dir: 0, ang: null, anim: '', t: 0, escala: 1, estado: '', alfa: 1 });
+    let f = FICHAS.get(e); if (!f) FICHAS.set(e, f = { id: 'f' + e.id, especie, x: 0, y: 0, alt: 0, dir: 0, ang: null, anim: '', t: 0, escala: 1, estado: '', alfa: 1, pouso: null });
     f.x = e.x; f.y = e.y; f.alt = alt; f.dir = dir; f.anim = anim; f.t = t; f.escala = escala; f.estado = estado; f.alfa = alfa; out.push(f); return f;
   }
   const ato = (out, e, especie, anim, escala, alfa) => mostra(out, e, especie, e.h || 0, DIRN[e.dir] || 0, anim || ANIM[e.act] || 'idle', e.clk, escala, e.act, alfa);
+  const harpyAlvo = hp => { switch (hp.act) { case 'hunt': case 'dive': case 'grab': return hp.target ? (hp.target.inTree || hp.target.h > 0 ? hp.target.home.galho : hp.target) : null; case 'descend': case 'eat': return hp.meal; default: return hp.perch || hp.to; } };
   function retrato(out, w) {
-    for (const b of w.birds) if (b.al > 0) mostra(out, b, b.sp, b.h, b.dir > 0 ? 3 : 2, b.state === 'fly' ? 'fly' : b.anim === 'peck' ? 'eat' : 'idle', w.time + b.phase, 1, b.state === 'fly' ? 'fly' : b.anim, b.al);
+    for (const b of w.birds) if (b.al > 0) mostra(out, b, b.sp, b.h, b.dir > 0 ? 3 : 2, b.state === 'fly' ? 'fly' : b.anim === 'peck' ? 'eat' : 'idle', w.time + b.phase, 1, b.state === 'fly' ? 'fly' : b.anim, b.al).pouso = b.state === 'fly' ? b.to : b.perch;
     for (const e of w.beetles) if (e.al > 0) mostra(out, e, e.k, 0, Math.cos(e.ang) > 0 ? 3 : 2, e.state === 'walk' ? 'walk' : 'idle', e.leg, 1, e.state, e.al).ang = e.ang;
     for (const m of w.queixadas) ato(out, m, 'queixada', '', m.size, 1);
     for (const c of w.carcasses) ato(out, c, 'queixada', '', c.size, Math.min(1, (P.carcass - c.age) / 8));
     for (const p of w.panthers) if (p.al > 0) ato(out, p, 'pantera', '', 1, p.al);
     for (const m of w.capivaras) ato(out, m, 'capivara', '', m.size, 1);
     for (const j of w.jacares) ato(out, j, 'jacare', jacareFrame(j).water ? 'swim' : '', j.size, 1);
-    for (const s of w.sloths) ato(out, s, 'preguica', '', 1, s.act === 'dead' ? Math.max(0, Math.min(1, (SL.carcass - s.deadT) / 10)) : 1);
-    for (const hp of w.harpies) ato(out, hp, 'harpia', hp.act === 'descend' ? 'glide' : '', 1, 1);
+    for (const s of w.sloths) ato(out, s, 'preguica', '', 1, s.act === 'dead' ? Math.max(0, Math.min(1, (SL.carcass - s.deadT) / 10)) : 1).pouso = s.home.galho;
+    for (const hp of w.harpies) ato(out, hp, 'harpia', hp.act === 'descend' ? 'glide' : '', 1, 1).pouso = harpyAlvo(hp);
     return out;
   }
   function retratoCenario(out, w) {          // o que é parado nas matas: adereços do brejo e formigueiros
@@ -1130,8 +1132,16 @@ const Fauna = (() => {
     }
     return out;
   }
+  // as saúvas a menos de `raio` px do ponto: { x, y, ang, folha }. Objetos reaproveitados, como nos retratos
+  function retratoFormigas(out, w, x, y, raio) {
+    out.length = 0;
+    for (const tr of w.trails) if (Math.hypot(tr.pts[0][0] - x, tr.pts[0][1] - y) < raio + tr.len) for (const a of tr.ants) {
+      const p = antAt(tr, a); if (Math.hypot(p.x - x, p.y - y) > raio) continue; let f = FICHAS.get(a); if (!f) FICHAS.set(a, f = { x: 0, y: 0, ang: 0, folha: false }); f.x = p.x; f.y = p.y; f.ang = p.ang; f.folha = a.carry; out.push(f);
+    }
+    return out;
+  }
   function drain(w) { const e = w.events; w.events = []; return e; }
 
-  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, CAPIVARA, CP, JACARE, JA, JA_POOLS, BREJO, queixadaFrame, pantherFrame, capyFrame, jacareFrame, PREGUICA, SL, slothFrame, killSloth, HARPIA, HP, harpyFrame, create, update, drain, antAt, aztecaAt, retrato, retratoCenario };
+  return { TS, BIRDS, BEETLES, AZTECA, ANT, QUEIXADA, Q, PANTERA, P, CAPIVARA, CP, JACARE, JA, JA_POOLS, BREJO, queixadaFrame, pantherFrame, capyFrame, jacareFrame, PREGUICA, SL, slothFrame, killSloth, HARPIA, HP, harpyFrame, create, update, drain, antAt, aztecaAt, retrato, retratoCenario, retratoFormigas };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Fauna;      // testes em Node: require('../fauna.js')

@@ -76,7 +76,7 @@ export class Lote {
 const T1 = new THREE.Matrix4();
 
 export async function criaVegetacao(modelos, uni) {
-  const grupo = new THREE.Group(), itens = new Map(), especies = new Map(), mats = [], quedas = [], fila = []; let volta = 0, falta = 0, matas = null, fechado = false;
+  const grupo = new THREE.Group(), itens = new Map(), especies = new Map(), mats = [], quedas = [], fila = []; let volta = 0, falta = 0, matas = null, fechado = false; const porTile = new Map();
   const fr = new THREE.Frustum(), m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), q5 = new THREE.Quaternion(), pos = new THREE.Vector3(), esc = new THREE.Vector3(), eixo = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), esf = new THREE.Sphere();
 
   async function abre(nome) {
@@ -131,6 +131,12 @@ export async function criaVegetacao(modelos, uni) {
 
   return {
     grupo, itens, especies, quedas,
+    // a árvore em pé neste tile: { x, z, escala, giro, malhas (as do modelo leve) }, ou null (cortada, ou ainda carregando). O mesmo objeto enquanto for a mesma árvore
+    arvoreEm(tx, ty) {
+      const k = tx + ',' + ty; let t = porTile.get(k); if (t && itens.get(t.f.id) !== t) { porTile.delete(k); t = null; }
+      if (!t) { for (const i of itens.values()) if (i.arvore && Math.floor(i.f.x / 64) === tx && Math.floor(i.f.y / 64) === ty) { t = i; porTile.set(k, i); break; } }
+      const p = t && t.partes[0]; if (!p || !p.e.lotes) return null; p.malhas ||= (p.e.longe || p.e.perto).malhas; return p;
+    },
     atualiza(q, dt, cam, alvo) {
       let vivo = false; for (const l of [q.arvores, q.obstaculos]) for (const f of l) if (f.treme > 0 || f.pulso < 1) { vivo = true; break; }
       if ((falta -= dt) <= 0 || vivo || (this.tremia && !vivo)) { falta = 1 / VEZES; listas(q, cam, alvo); } this.tremia = vivo;

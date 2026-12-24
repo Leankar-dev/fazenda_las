@@ -2981,11 +2981,12 @@
     largura: MW, y0: MINY, y1: MHS, base: MH, lago: POND, doca: DOCK, trilhas: Floresta.TRAILS, clareiras: Floresta.CLEARINGS, aguas: Floresta.WATER,
     canteiro: { x: PLOT.x0, y: PLOT.y0, w: PLOT.x1 - PLOT.x0 + 1, h: PLOT.y1 - PLOT.y0 + 1 }, caminho: { x: PATH_X0, y: PATH_Y, w: PATH_X1 - PATH_X0 + 1, h: 1 },
     terra: Animals.PEN_LIST.flatMap(p => p.patches).filter(([n]) => !n.startsWith('grass')).map(([, x, y, rx, ry]) => ({ x, y, rx, ry })),
+    poleiros: fauna ? [...fauna.perch.norte.margem, ...fauna.perch.sul.margem].map(({ x, y, h }) => ({ x, y, h })) : [],      // em px
   });
   const QUADRO = {
     tempo: 0, hora: 0, noite: 0, chuva: false, estacao: null,
     jogador: { x: 0, y: 0, alt: 0, dir: 0, quem: '', acao: 'parado', detalhe: '', t: 0, ferramenta: '', montado: false, passo: 0 },
-    bichos: [], cultivos: [], solo: null, arvores: [], obstaculos: [], estruturas: [], pesca: { peixes: [], linha: null }, particulas: null, alvo: null,
+    bichos: [], cultivos: [], solo: null, arvores: [], obstaculos: [], estruturas: [], pesca: { peixes: [], linha: null, nitido: false }, formigas: [], particulas: null, alvo: null,
   };
   const ALVO = { tx: 0, ty: 0, x: 0, y: 0, bom: false, texto: '' };
   const FICHAS = new WeakMap(); let nextFicha = 1;
@@ -3029,7 +3030,7 @@
     Q.estruturas.length = 0; for (const e of ESTRUTURAS) Q.estruturas.push(e);
     Animals.retratoCenario(Q.estruturas, S); if (fauna) Fauna.retratoCenario(Q.estruturas, fauna);
     for (const e of eggs) Q.estruturas.push(ficha(e, id => ({ id, tipo: 'ovo', x: e.x, y: e.y, w: 0, h: 0 })));
-    Pesca.retrato(Q.pesca, lake, cast); Q.particulas = parts;
+    Pesca.retrato(Q.pesca, lake, cast); Q.pesca.nitido = !!(S.gear && S.gear.oculos); if (fauna) Fauna.retratoFormigas(Q.formigas, fauna, P.x, P.y, 560); Q.particulas = parts;
 
     Q.alvo = null;
     if (!modalOpen) { const [tx, ty] = targetTile(); if (inb(tx, ty)) { const m = infoAlvo(tx, ty); ALVO.tx = tx; ALVO.ty = ty; ALVO.x = (tx + .5) * TS; ALVO.y = (ty + .5) * TS; ALVO.bom = m.bom; ALVO.texto = m.texto; Q.alvo = ALVO; } }
