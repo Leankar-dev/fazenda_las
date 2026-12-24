@@ -25,12 +25,12 @@ export async function criaModelos(pasta) {
   const solta = cena => { const vistos = new Set(); cena.traverse(o => { if (!o.isMesh) return; vistos.add(o.geometry); for (const m of [].concat(o.material)) { vistos.add(m); for (const k in m) if (m[k] && m[k].isTexture) vistos.add(m[k]); } }); for (const x of vistos) x.dispose(); };
   async function abre(nome) {
     if (!lista[nome]) throw new Error('modelo fora do manifesto: ' + nome);
-    const { scene } = await gltf.loadAsync(pasta + lista[nome].arquivo); if (fim) { solta(scene); throw new Error('3D fechado'); }
+    const { scene, animations } = await gltf.loadAsync(pasta + lista[nome].arquivo); if (fim) { solta(scene); throw new Error('3D fechado'); }
     scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-    const malhas = malhasDe(scene); return { nome, cena: scene, malhas, corpo: corpoDe(malhas) };
+    const malhas = malhasDe(scene); let corpo = null; return { nome, cena: scene, malhas, get corpo() { return corpo ||= corpoDe(malhas); }, clipes: animations, ficha: lista[nome] };
   }
   return {
-    // promessa de { nome, cena, malhas: [{ geo, mat, m4 }], corpo }. Os clones de `cena` dividem geometria e MATERIAL: clone o material antes de mudar cor, brilho ou opacidade de um só
+    // promessa de { nome, cena, malhas: [{ geo, mat, m4 }], corpo, clipes, ficha (a do manifesto) }. Os clones de `cena` dividem geometria e MATERIAL: clone o material antes de mudar cor, brilho ou opacidade de um só
     carrega(nome) { if (!cache.has(nome)) cache.set(nome, abre(nome)); return cache.get(nome); },
     descarta() { fim = true; for (const p of cache.values()) p.then(m => solta(m.cena), () => { }); cache.clear(); },
   };

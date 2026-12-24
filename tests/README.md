@@ -14,6 +14,7 @@ node tests/camera3d.test.js            #    a mira do 3D: tela → tile e tile �
 node tests/construcoes3d.test.js       #    o contato no 3D: em cada peça sólida, o jogador para encostado no que se vê (15 cm); cercas e portões — Node puro, com os GLB de verdade
 node tests/vegetacao3d.test.js         #    a vegetação do 3D: quem entra em cada lista (perto, longe, frutos, sombra), a árvore cortada, o clique no tronco e o shader — Node puro
 node tests/lavoura3d.test.js           #    a lavoura do 3D: o texel de cada tile, a planta certa em cada estágio, sede, colheita e recarga — Node puro, com os GLB de verdade
+node tests/personagem3d.test.js        #    o jogador do 3D: pés que não patinam, a mão no cabo das sete ferramentas, o golpe no instante da ação e a troca de pessoa — Node puro, com os GLB de verdade
 node tests/retrato.test.js             #    os dados que o 3D recebe (retrato() de animais, pesca e fauna) — Node puro, roda também no deploy
 node tests/build.test.js               #    build do site + lógica do service worker (Node puro, segundos) — roda também no deploy
 node tests/pwa.js                      # 4) PWA NO NAVEGADOR REAL (opt-in, ~1 min): instala o SW, abre OFFLINE (servidor derrubado), novo deploy sem perder o save

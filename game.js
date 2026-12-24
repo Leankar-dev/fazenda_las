@@ -2984,7 +2984,7 @@
   });
   const QUADRO = {
     tempo: 0, hora: 0, noite: 0, chuva: false, estacao: null,
-    jogador: { x: 0, y: 0, alt: 0, dir: 0, quem: '', acao: 'parado', t: 0, ferramenta: '', montado: false, passo: 0 },
+    jogador: { x: 0, y: 0, alt: 0, dir: 0, quem: '', acao: 'parado', detalhe: '', t: 0, ferramenta: '', montado: false, passo: 0 },
     bichos: [], cultivos: [], solo: null, arvores: [], obstaculos: [], estruturas: [], pesca: { peixes: [], linha: null }, particulas: null, alvo: null,
   };
   const ALVO = { tx: 0, ty: 0, x: 0, y: 0, bom: false, texto: '' };
@@ -3002,6 +3002,7 @@
     J.x = P.x; J.y = P.y; J.dir = P.dir; J.quem = CHAR.id; J.montado = Animals.isRiding(); J.ferramenta = TOOLS[S.tool].id; J.passo = P.walkT;
     J.alt = P.hop > 0 ? Math.sin(P.hop / .3 * Math.PI) * 14 : 0;
     J.acao = act ? act.tool : cast ? 'pesca' : P.moving ? (keys['shift'] ? 'corre' : 'anda') : 'parado';      // usando ferramenta: o id dela, com t = 0..1; pescando: t da fase; senão t = relógio do jogo
+    J.detalhe = act ? act.k : '';      // o que a ferramenta está fazendo: 'till', 'refill', 'milk', 'pickTree'...
     J.t = act ? clamp(act.t / act.dur, 0, 1) : cast ? cast.t : time;
 
     Q.bichos.length = 0; Animals.retrato(Q.bichos, S); if (fauna) Fauna.retrato(Q.bichos, fauna);
@@ -3057,7 +3058,7 @@
     if (!temWebGL2()) { sai3d('Este navegador não oferece o visual 3D (WebGL2).'); return; }
     r3dAbrindo = true;
     try {
-      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media', mapa: mapa3d() });
+      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media', mapa: mapa3d(), quem: CHAR.id });
       if (!quer3d()) { v.descarta(); return; }      // desligaram enquanto baixava
       r3d = v; mostra3d(true); r3d.redimensiona();
     } catch (e) { console.error(e); sai3d('Não foi possível abrir o visual 3D.'); }

@@ -1,21 +1,14 @@
 'use strict';
 /* Testes UNITÁRIOS da lavoura do 3D (r3d/lavoura.js), em Node puro, com os GLB de verdade:   node tests/lavoura3d.test.js
    Cobra que o que se vê bate com o estado do jogo: o texel de cada tile, a planta e o estágio certos, a sede, a colheita, e que nada se refaz sem motivo. */
-const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), { pathToFileURL } = require('url');
-const R = path.join(__dirname, '..'), abre = f => import(pathToFileURL(path.join(R, 'r3d', f)).href), LISTA = JSON.parse(fs.readFileSync(path.join(R, 'assets3d/manifesto.json'), 'utf8')).modelos, cache = {};
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), { R, abre, glb } = require('./glb.js'), cache = {};
 const px = t => (t + .5) * 64, M = 1.1 / 64;
 const ficha = (tx, ty, o = {}) => ({ id: 'c' + tx + ',' + ty, especie: 'cenoura', tx, ty, x: px(tx), y: px(ty), estagio: 0, molhado: true, pulso: 1, novo: false, ...o });
 
 // o GLB sem texturas: o Node não tem imagem, mas o material `folhas` precisa de um mapa qualquer
 async function malhas(nome) {
   if (cache[nome]) return cache[nome];
-  const { GLTFLoader } = await abre('vendor/GLTFLoader.js'), { MeshoptDecoder } = await abre('vendor/meshopt_decoder.module.js'), { malhasDe } = await abre('modelos.js'), T = await abre('vendor/three.module.js');
-  const b = fs.readFileSync(path.join(R, 'assets3d', LISTA[nome].arquivo)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(20 + n);
-  delete j.textures; delete j.images; delete j.samplers; j.materials = j.materials.map(({ name, doubleSided, pbrMetallicRoughness: { baseColorFactor, roughnessFactor } = {} }) => ({ name, doubleSided, pbrMetallicRoughness: { baseColorFactor, roughnessFactor } })); j.extensionsUsed = j.extensionsUsed.filter(e => !/texture|materials/.test(e)); j.extensionsRequired = (j.extensionsRequired || []).filter(e => !/texture|materials/.test(e));
-  let t = Buffer.from(JSON.stringify(j)); t = Buffer.concat([t, Buffer.alloc((4 - t.length % 4) % 4, 32)]);
-  const cab = Buffer.alloc(20); cab.writeUInt32LE(0x46546c67, 0); cab.writeUInt32LE(2, 4); cab.writeUInt32LE(20 + t.length + bin.length, 8); cab.writeUInt32LE(t.length, 12); cab.writeUInt32LE(0x4e4f534a, 16);
-  const g = new GLTFLoader(); g.setMeshoptDecoder(MeshoptDecoder); const tudo = Buffer.concat([cab, t, bin]);
-  const l = malhasDe((await g.parseAsync(tudo.buffer.slice(tudo.byteOffset, tudo.byteOffset + tudo.length), '')).scene); for (const p of l) if (p.mat.name === 'folhas') p.mat.map = new T.Texture(); return cache[nome] = l;
+  const { malhasDe } = await abre('modelos.js'), T = await abre('vendor/three.module.js'), l = malhasDe((await glb(nome)).scene); for (const p of l) if (p.mat.name === 'folhas') p.mat.map = new T.Texture(); return cache[nome] = l;
 }
 async function cena() {
   const L = await abre('lavoura.js'), T = await abre('vendor/three.module.js'), uT = { value: 0 }, lav = await L.criaLavoura({ carrega: async n => ({ malhas: await malhas(n) }) }, uT);

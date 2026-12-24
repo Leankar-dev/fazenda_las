@@ -38,6 +38,7 @@ jobs:
           node tests/construcoes3d.test.js
           node tests/vegetacao3d.test.js
           node tests/lavoura3d.test.js
+          node tests/personagem3d.test.js
           node tests/build.test.js
       - name: Montar o site
         run: node tools/build-site.js --out=_site
