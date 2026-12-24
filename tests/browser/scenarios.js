@@ -397,6 +397,22 @@
   /* Os DOIS personagens com sprite sheet (walk_sheet.png: 5 quadros x 4 direções): a sheet carrega e é fatiada em 20 quadros com pés na base; o chapéu aparece em todos os quadros
      do laço (a fazendeira de costas ganhou o chapéu por composição; o quadro sem chapéu do fazendeiro fica fora); o ciclo percorre o `loop` na ordem; parado usa o repouso; o cavaleiro,
      o retrato e as ferramentas carregam; trocar de personagem restaura as imagens certas */
+  S_['arquivo-local'] = {
+    seed() { T.reset(); },
+    async run() {
+      await bootReady(); ok('o carregamento termina e libera o Novo jogo', !$('btnNew').disabled);
+      $('btnNew').click(); await wait(200); document.querySelectorAll('.charCard')[0].click(); const G = await gameReady();
+      let lanca = false; try { G.IMGS.walk.up[0].getContext('2d').getImageData(0, 0, 1, 1); } catch (e) { lanca = e.name === 'SecurityError'; }
+      ok('(o teste vale) aqui o navegador proíbe mesmo ler os pixels', lanca);
+      for (const id of ['fazendeiro', 'fazendeira', 'leandro']) { G.setCharacter(id); const J = G.WALKERS[id].justo, t = c => c.width + 'x' + c.height;
+        ok(id + ': os sprites do cavaleiro saem com o recorte justo', t(G.IMGS.back) === J.up.slice(2).join('x') && t(G.IMGS.left_stand) === J.right.slice(2).join('x'), t(G.IMGS.back) + ' ' + t(G.IMGS.left_stand)); }
+      G.setCharacter('fazendeiro'); G.S.milk = 1; const srcs = [];
+      for (const k of ['cenoura', 'tomate', 'milho', 'abobora']) { G.S.selSeed = k; steps(G, 12, .05); srcs.push($('slotimg2').src); }
+      ok('cada semente tem o seu ícone', new Set(srcs).size === 4 && srcs.every(s => s.startsWith('data:image/png')), srcs.map(s => s.slice(0, 30)).join());
+      await wait(300); const imgs = [...document.querySelectorAll('#hud img')]; ok('todas as imagens do HUD abrem, com o leite no cesto', /Leite/.test($('bag').innerText) && imgs.every(i => i.complete && i.naturalWidth > 0), imgs.filter(i => !i.naturalWidth).map(i => i.src.slice(-40)).join());
+      steps(G, 60); ok('o jogo anda sem erro JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
   S_['personagens-sprites'] = {
     seed() { T.reset(); },
     async run() {
@@ -411,6 +427,7 @@
       };
       for (const id of ['fazendeiro', 'fazendeira', 'leandro']) {
         G.setCharacter(id); const I = G.IMGS, W = G.WALKERS[id], tag = id + ': ', hat = id !== 'leandro';      // (o Leandro não usa chapéu)
+        ok(tag + 'WALKERS.justo (usado em file://) é a caixa real do desenho', ['up', 'right'].every(d => { const c = I.walk[d][W.idle[d]], [x, y, w, h] = W.justo[d], D = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, xs = [], ys = []; for (let i = 0; i < D.length / 4; i++) if (D[i * 4 + 3] > 20) { xs.push(i % c.width); ys.push(Math.floor(i / c.width)); } const lim = a => a.reduce(([m, M], v) => [Math.min(m, v), Math.max(M, v)], [1e9, -1]), [x0, x1] = lim(xs), [y0, y1] = lim(ys); return x === x0 && y === y0 && w === x1 - x0 + 1 && h === y1 - y0 + 1; }));
         ok(tag + 'a sheet foi fatiada em 20 quadros (4 direções x 5) e o personagem é o certo', G.CHAR.id === id && !!I.walk && DIRS.every(d => I.walk[d] && I.walk[d].length === W.cols));
         const all = DIRS.flatMap(d => I.walk[d].map((f, i) => Object.assign(info(f), { d, i })));
         ok(tag + 'todos os quadros têm o personagem (pixels visíveis)', all.every(q => q.n > 3000), JSON.stringify(all.filter(q => q.n <= 3000)));

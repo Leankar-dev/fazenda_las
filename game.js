@@ -49,18 +49,21 @@
       rows: { right: 0, left: 1, down: 2, up: 3 },
       loop: { right: [0, 1, 2, 3], left: [0, 1, 2, 3], down: [0, 1, 2, 3], up: [0, 1, 2, 4] },   // quadros do ciclo (o 5º repete o 1º; costas sem o 4º: sem chapéu na fonte)
       idle: { right: 1, left: 3, down: 0, up: 0 },                             // quadro de repouso (pernas mais juntas)
+      justo: { right: [19, 7, 73, 163], up: [23, 9, 68, 161] },                // caixa [x, y, l, a] do desenho no repouso: só para quando o navegador não deixa ler os pixels (file://)
     },
     fazendeira: {
       cell: [112, 172], cols: 5, ref: 162,
       rows: { right: 0, left: 1, down: 2, up: 3 },
       loop: { right: [0, 1, 2, 3, 4], left: [0, 1, 2, 3, 4], down: [0, 1, 2, 3, 4], up: [0, 1, 2, 3, 4] },   // ciclo real de 5 quadros (nenhum repete o 1º); de costas o chapéu foi composto (a fonte não o tinha)
       idle: { right: 4, left: 4, down: 4, up: 1 },
+      justo: { right: [20, 9, 76, 161], up: [25, 9, 63, 161] },
     },
     leandro: {                                                                  // sem chapéu: óculos, cabelo grisalho, jaqueta cinza e jeans
       cell: [112, 172], cols: 5, ref: 162,
       rows: { right: 0, left: 1, down: 2, up: 3 },
       loop: { right: [0, 1, 2, 3, 4], left: [0, 1, 2, 3, 4], down: [0, 1, 2, 3, 4], up: [0, 1, 2, 3, 4] },   // ciclo real de 5 quadros (nenhum repete o 1º)
       idle: { right: 2, left: 3, down: 0, up: 0 },
+      justo: { right: [12, 8, 81, 162], up: [21, 8, 72, 162] },
     },
   };
   const DIR_NAMES = ['down', 'up', 'left', 'right'];                           // P.dir: 0 baixo · 1 cima · 2 esquerda · 3 direita
@@ -133,13 +136,16 @@
         walk[d].push(c);
       }
     }
-    const tight = c => {        // recorte justo do conteúdo (o desenho do cavaleiro escala pela altura do sprite)
-      const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, x1 = -1, y0 = c.height, y1 = -1;
+    const corta = (c, [x, y, w, h]) => { const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(c, x, y, w, h, 0, 0, w, h); return o; };
+    const tight = dir => {      // recorte justo do conteúdo (o desenho do cavaleiro escala pela altura do sprite)
+      const c = walk[dir][W.idle[dir]]; let d;
+      try { d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; } catch (e) { return corta(c, W.justo[dir]); }      // aberto por file://: o navegador desenha a imagem, mas proíbe ler os pixels
+      let x0 = c.width, x1 = -1, y0 = c.height, y1 = -1;
       for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) if (d[(y * c.width + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       if (x1 < 0) return c;
-      const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
+      return corta(c, [x0, y0, x1 - x0 + 1, y1 - y0 + 1]);
     };
-    ci.walk = walk; ci.back = tight(walk.up[W.idle.up]); ci.left_stand = tight(walk.right[W.idle.right]);
+    ci.walk = walk; ci.back = tight('up'); ci.left_stand = tight('right');
   }
 
   /* ---------------- dados ---------------- */
@@ -3075,17 +3081,25 @@
   /* ---------------- início ---------------- */
   function makeIcons() {
     const mkc = (fn) => Art.mk(48, 48, fn);
+    // ícone feito com uma IMAGEM de arquivo: em file:// o navegador proíbe exportar esse canvas (toDataURL lança) e vale a reserva
+    const exporta = (fn, reserva) => { try { return mkc(fn).toDataURL(); } catch (e) { return reserva(); } };
+    const saco = gg => {                        // reserva do saco de sementes: desenhado por código
+      const gr = gg.createLinearGradient(8, 0, 40, 0); gr.addColorStop(0, '#d9b98a'); gr.addColorStop(1, '#a57c4c'); gg.fillStyle = gr; gg.strokeStyle = '#6b4a28'; gg.lineWidth = 1.5;
+      gg.beginPath(); gg.moveTo(12, 5); gg.lineTo(36, 5); gg.lineTo(34, 12); gg.quadraticCurveTo(41, 28, 37, 43); gg.lineTo(11, 43); gg.quadraticCurveTo(7, 28, 14, 12); gg.closePath(); gg.fill(); gg.stroke();
+      gg.beginPath(); gg.moveTo(14, 12); gg.lineTo(34, 12); gg.stroke();
+    };
     for (const k of CROP_KEYS) {
       const c = Art.crops[k][4]; ICONS[k] = Art.icon(c, 48);
       ICONS_CANVAS[k] = mkc(gg => { const sc = Math.min(44 / c.width, 44 / (c.height * .8)); gg.drawImage(c, 0, 12, c.width, c.height - 12, 24 - c.width * sc / 2, 24 - (c.height - 12) * sc / 2, c.width * sc, (c.height - 12) * sc); });
-      ICONS[k + '_seed'] = mkc(gg => {
+      const small = gg => gg.drawImage(c, 0, 20, 64, 52, 24, 22, 26, 22);
+      ICONS[k + '_seed'] = exporta(gg => {
         const bag = IMGS.seedbag_empty, hh = 40, ww = bag.width * hh / bag.height; gg.drawImage(bag, 24 - ww / 2, 4, ww, hh);
-        const small = Art.crops[k][4]; gg.drawImage(small, 0, 20, 64, 52, 24, 22, 26, 22);
-      }).toDataURL();
+        small(gg);
+      }, () => mkc(gg => { saco(gg); small(gg); }).toDataURL());
     }
     ICONS.can = Art.icon(Art.canIcon, 48);
     const mb = Animals.IMGS.props.milk_bucket;
-    ICONS.milk = mkc(gg => { const sc = Math.min(40 / mb.width, 42 / mb.height); gg.drawImage(mb, 24 - mb.width * sc / 2, 24 - mb.height * sc / 2, mb.width * sc, mb.height * sc); }).toDataURL();
+    ICONS.milk = exporta(gg => { const sc = Math.min(40 / mb.width, 42 / mb.height); gg.drawImage(mb, 24 - mb.width * sc / 2, 24 - mb.height * sc / 2, mb.width * sc, mb.height * sc); }, () => mb.src);
     ICONS_CANVAS.milk = mkc(gg => { const sc = Math.min(40 / mb.width, 42 / mb.height); gg.drawImage(mb, 24 - mb.width * sc / 2, 24 - mb.height * sc / 2, mb.width * sc, mb.height * sc); });
     const trufa = gg => {
       const gr = gg.createRadialGradient(20, 20, 2, 24, 26, 18); gr.addColorStop(0, '#7a5a42'); gr.addColorStop(1, '#2a1a10');

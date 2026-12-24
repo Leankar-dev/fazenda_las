@@ -45,6 +45,9 @@ function buildSite(dest, { files = {}, fixtures = {}, scenarioFile = path.join(_
   return dest;
 }
 
+// cenários que rodam como o jogador que abre o index.html com dois cliques: sem a permissão extra, o navegador proíbe ler os pixels das imagens
+const SEM_ACESSO = ['arquivo-local'];
+
 const decode = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
 // roda um cenário e devolve { tests: [{ok,name,detail}], data }. Tenta até 6 vezes (o headless às vezes devolve o DOM antes do fim).
@@ -52,7 +55,7 @@ function runScenario(chrome, siteDir, scenario, { timeoutMs = 240000, virtualMs 
   const url = pathToFileURL(path.join(siteDir, 'index.html')).href + '?debug#' + scenario;
   const once = () => new Promise(resolve => {
     const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'fazenda-test-'));
-    const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + prof, '--allow-file-access-from-files',
+    const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + prof, ...(SEM_ACESSO.includes(scenario) ? [] : ['--allow-file-access-from-files']),
       '--virtual-time-budget=' + virtualMs, '--dump-dom', url];
     const child = cp.spawn(chrome, args, { stdio: ['ignore', 'pipe', 'ignore'] });
     let out = '';
@@ -79,4 +82,4 @@ async function pool(jobs, n) {
   return res;
 }
 
-module.exports = { ROOT, findChrome, buildSite, runScenario, pool };
+module.exports = { ROOT, findChrome, buildSite, runScenario, pool, SEM_ACESSO };
