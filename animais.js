@@ -728,17 +728,17 @@ const Animals = (() => {
     }
     return out;
   }
-  // cercas (fixas: montadas uma vez), decoração já comprada, montes de tesouro e trufas. x, y = centro da base; w, h = tamanho em tiles; liga = trava para o leste (1) e para o sul (2); alto = poste de portão
+  // cercas (fixas: montadas uma vez), decoração já comprada, montes de tesouro e trufas. x, y = centro da base; w, h = tamanho em tiles; solido = barra o jogador; liga = trava para o leste (1) e para o sul (2); alto = poste de portão
   const CERCAS = [];
   for (const p of PEN_LIST) for (let y = p.area.y0; y <= p.area.y1; y++) for (let x = p.area.x0; x <= p.area.x1; x++) if (isFenceOf(p, x, y)) {
-    CERCAS.push({ id: 'cerca:' + x + ',' + y, tipo: 'cerca_' + p.fence, x: (x + .5) * TS, y: (y + .5) * TS, w: 1, h: 1,
+    CERCAS.push({ id: 'cerca:' + x + ',' + y, tipo: 'cerca_' + p.fence, x: (x + .5) * TS, y: (y + .5) * TS, w: 1, h: 1, solido: true,
       liga: (isFenceOf(p, x + 1, y) ? 1 : 0) | (isFenceOf(p, x, y + 1) ? 2 : 0), alto: isGate(p, x, y + 1) || isGate(p, x, y - 1) });
   }
   let nextItem = 1;
-  const item = (tipo, x, y, w, h) => ({ id: tipo + ':' + nextItem++, tipo, x, y, w, h });
+  const item = (tipo, x, y, w, h, solido = false) => ({ id: tipo + ':' + nextItem++, tipo, x, y, w, h, solido });
   function retratoCenario(out, S) {
     for (const c of CERCAS) out.push(c);
-    for (const p of PEN_LIST) for (const d of p.decor) if (decorOn(d, S)) out.push(ficha(d, () => { const th = d.th || 1; return item(d.k, (d.tx + d.tw / 2) * TS, (d.ty + 1 - th / 2) * TS, d.tw, th); }));
+    for (const p of PEN_LIST) for (const d of p.decor) if (decorOn(d, S)) out.push(ficha(d, () => { const th = d.th || 1; return item(d.k, (d.tx + d.tw / 2) * TS, (d.ty + 1 - th / 2) * TS, d.tw, th, d.solid !== false); }));
     if (S.digs) for (const d of S.digs) out.push(ficha(d, () => item('tesouro', (d[0] + .5) * TS, (d[1] + .5) * TS, 1, 1)));
     if (S.truffleList) for (const t of S.truffleList) out.push(ficha(t, () => item('trufa', t[0], t[1], 0, 0)));
     return out;

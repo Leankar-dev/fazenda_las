@@ -1167,6 +1167,7 @@
     const [tx, ty] = ptile(); return [tx + DX[P.dir], ty + DY[P.dir]];
   }
   function hoverTile() {
+    if (r3d) { const q = r3d.tileEm(mouse.x, mouse.y); return q ? [Math.floor(q.x / TS), Math.floor(q.y / TS)] : [-1, -1]; }      // no céu: um tile que não existe
     return [Math.floor((mouse.x / zoom + cam.x) / TS), Math.floor((mouse.y / zoom + cam.y) / TS)];
   }
   function inReach(tx, ty) {
@@ -1214,6 +1215,7 @@
     if (!P.moving) { P.stepT = 0; return; }
     if (keys['a'] || keys['d'] || keys['w'] || keys['s'] || keys['arrowleft'] || keys['arrowright'] || keys['arrowup'] || keys['arrowdown']) mouseMode = false;
     ax /= Math.max(1, m); ay /= Math.max(1, m);
+    if (r3d) { const a = r3d.giro(), c = Math.cos(a), s = Math.sin(a), x = ax; ax = x * c + ay * s; ay = ay * c - x * s; }      // "para cima" é para longe da câmera; daqui em diante (P.dir, colisão) tudo é do mapa
     const sp = 172 * (keys['shift'] ? 1.5 : 1) * BOOTS[S.up.boots] * (S.energy <= 0 ? .65 : 1) * (Animals.isRiding() ? 1.85 : 1);
     if (Math.abs(ax) > Math.abs(ay) + .01) P.dir = ax < 0 ? 2 : 3; else if (Math.abs(ay) > Math.abs(ax) + .01) P.dir = ay < 0 ? 1 : 0;
     else if (ax !== 0 && (P.dir === 0 || P.dir === 1)) P.dir = ax < 0 ? 2 : 3;
@@ -1819,7 +1821,7 @@
   function drawMap() {
     const cv = $('mapCv'); if (!cv) return; const c = cv.getContext('2d'), Z = mapZ;
     for (let y = MINY; y < MHS; y++) for (let x = 0; x < MW; x++) { c.fillStyle = mapTileColor(x, y); c.fillRect(x * Z, (y - MINY) * Z, Z, Z); }
-    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.strokeRect(cam.x / TS * Z, (cam.y / TS - MINY) * Z, W / zoom / TS * Z, H / zoom / TS * Z);      // o que a tela mostra
+    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; if (!r3d) c.strokeRect(cam.x / TS * Z, (cam.y / TS - MINY) * Z, W / zoom / TS * Z, H / zoom / TS * Z);      // o que a tela mostra
     c.font = Math.max(12, Z * 1.8) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const l of LANDMARKS()) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(l.x * Z, (l.y - MINY) * Z, Z * 1.25, 0, 6.3); c.fill(); c.fillStyle = '#fff'; c.fillText(l.e, l.x * Z, (l.y - MINY) * Z + 1); }
     const px = P.x / TS * Z, py = (P.y / TS - MINY) * Z, pulse = 1 + .25 * Math.sin(mapT * 6);
@@ -2167,19 +2169,29 @@
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
   function bindCanvas() {
+    let direito = null;
     const palco = $('palco');      // o PAI dos dois canvas (#game e #game3d): o clique vale seja qual for o que está à vista
     palco.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; mouseMode = true; });
     palco.addEventListener('mouseleave', () => { mouse.on = false; });
     palco.addEventListener('mousedown', e => {
       if (!running || modalOpen) return; Snd.init();
+      if (r3d && e.button === 2) { direito = [e.clientX, e.clientY]; return; }      // no 3D o botão direito também gira a câmera: só interage ao SOLTAR sem ter arrastado
+      clica(e);
+    });
+    palco.addEventListener('mouseup', e => {
+      const d = direito; if (e.button !== 2 || !d) return; direito = null;
+      if (running && !modalOpen && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 6) clica(e);
+    });
+    const clica = e => {
       mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; mouseMode = true;
       const [tx, ty] = hoverTile();
       if (!inb(tx, ty)) return;
       if (!inReach(tx, ty)) { toast('Muito longe — chegue mais perto', ''); return; }
       if (e.button === 2) interact(tx, ty); else useTool(tx, ty, true);
-    });
+    };
     palco.addEventListener('contextmenu', e => e.preventDefault());
-    palco.addEventListener('wheel', e => { if (!running || modalOpen) return; e.preventDefault(); selectTool((S.tool + (e.deltaY > 0 ? 1 : TOOLS.length - 1)) % TOOLS.length); }, { passive: false });
+    palco.addEventListener('wheel', e => { if (!running || modalOpen || r3d) return;      // no 3D a roda aproxima a câmera (r3d/camera.js)
+      e.preventDefault(); selectTool((S.tool + (e.deltaY > 0 ? 1 : TOOLS.length - 1)) % TOOLS.length); }, { passive: false });
     // toque
     const touch = $('touch'), st = $('stick'), kn = $('knob');
     const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -2427,7 +2439,7 @@
   let zzT = 2;
   function queixadaFx(dt) {                              // poeira de quem corre e os "z" de quem dorme (só o que aparece na tela)
     if (!fauna) return;
-    const vw = W / zoom, vh = H / zoom, seen = m => m.x > cam.x - 40 && m.x < cam.x + vw + 40 && m.y > cam.y - 40 && m.y < cam.y + vh + 80;
+    const vw = W / zoom, vh = H / zoom, seen = m => r3d ? r3d.naTela(m.x, m.y) : m.x > cam.x - 40 && m.x < cam.x + vw + 40 && m.y > cam.y - 40 && m.y < cam.y + vh + 80;
     zzT -= dt; let z = false; if (zzT <= 0) { zzT = rnd(1.6, 3); z = true; }
     for (const m of [...fauna.capivaras, ...fauna.jacares]) if ((m.act === 'walk' || m.act === 'run' || m.act === 'lunge') && seen(m) && Floresta.inWater(Math.floor(m.x / TS), Math.floor(m.y / TS)) && Math.random() < dt * 5) ring(m.x, m.y + 1, 'rgba(225,245,255,.8)', 3, 16, .6);      // marolas de quem anda dentro d'água
     for (const s of fauna.sloths) if ((s.act === 'sleep' || s.act === 'curl') && z && seen(s) && Math.random() < .5) floatText(s.x + (s.act === 'curl' ? s.bx * 14 : s.side === 'left' ? -14 : 14), s.y - s.h - (s.act === 'curl' ? 24 : 20), 'z', '#cfe3ff');
@@ -2957,7 +2969,13 @@
      Posições em px do mundo, no chão (x, y); `alt` = altura do chão em px; `id` estável entre quadros. dir: 0 baixo · 1 cima · 2 esquerda · 3 direita. `anim` = nome do clipe do modelo.
      Bichos: Animals.retrato, Fauna.retrato e, daqui, galinhas, borboletas, pássaros de passagem e vaga-lumes. `solo` e `particulas` são as próprias listas do jogo. `estacao` é null: o jogo ainda não tem estações. */
   const ESTRUTURAS = [['casa', HOUSE], ['emporio', STALL], ['placa', SIGN], ['caixa_vendas', BIN], ['poco', WELL], ['galinheiro', COOP], ['doca', DOCK]]
-    .map(([tipo, r]) => ({ id: tipo, tipo, x: (r.x + r.w / 2) * TS, y: (r.y + r.h / 2) * TS, w: r.w, h: r.h }));
+    .map(([tipo, r]) => ({ id: tipo, tipo, x: (r.x + r.w / 2) * TS, y: (r.y + r.h / 2) * TS, w: r.w, h: r.h, solido: tipo !== 'doca' }));
+  // o mapa que o r3d/ recebe uma vez, ao abrir: as mesmas constantes de buildGround(). Em tiles; x, y = canto (retângulos) ou centro (elipses)
+  const mapa3d = () => ({
+    largura: MW, y0: MINY, y1: MHS, base: MH, lago: POND, doca: DOCK, trilhas: Floresta.TRAILS, clareiras: Floresta.CLEARINGS, aguas: Floresta.WATER,
+    canteiro: { x: PLOT.x0, y: PLOT.y0, w: PLOT.x1 - PLOT.x0 + 1, h: PLOT.y1 - PLOT.y0 + 1 }, caminho: { x: PATH_X0, y: PATH_Y, w: PATH_X1 - PATH_X0 + 1, h: 1 },
+    terra: Animals.PEN_LIST.flatMap(p => p.patches).filter(([n]) => !n.startsWith('grass')).map(([, x, y, rx, ry]) => ({ x, y, rx, ry })),
+  });
   const QUADRO = {
     tempo: 0, hora: 0, chuva: false, estacao: null,
     jogador: { x: 0, y: 0, alt: 0, dir: 0, quem: '', acao: 'parado', t: 0, ferramenta: '', montado: false, passo: 0 },
@@ -3033,7 +3051,7 @@
     if (!temWebGL2()) { sai3d('Este navegador não oferece o visual 3D (WebGL2).'); return; }
     r3dAbrindo = true;
     try {
-      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media' });
+      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media', mapa: mapa3d() });
       if (!quer3d()) { v.descarta(); return; }      // desligaram enquanto baixava
       r3d = v; mostra3d(true); r3d.redimensiona();
     } catch (e) { console.error(e); sai3d('Não foi possível abrir o visual 3D.'); }
@@ -3144,7 +3162,7 @@
     buildGround();
     spawnChickens();
     Animals.bind({ P, blocked, isWater, boxBlocked, shadow: Art.shadow, Snd, heart, takeTruffle, time: () => time, MW, MH, icons: ICONS_CANVAS,
-      onScreen: (x, y) => x > cam.x - 100 && x < cam.x + W / zoom + 100 && y > cam.y - 100 && y < cam.y + H / zoom + 100 });
+      onScreen: (x, y) => r3d ? r3d.naTela(x, y) : x > cam.x - 100 && x < cam.x + W / zoom + 100 && y > cam.y - 100 && y < cam.y + H / zoom + 100 });
     Animals.spawn(S);
     eggs = (S.eggList || []).map(e => ({ x: e[0], y: e[1] }));
     P.x = S.px; P.y = S.py; P.dir = S.dir || 0;

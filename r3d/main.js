@@ -1,24 +1,42 @@
 /* r3d/main.js — a porta de entrada do visual 3D. Módulo ES, sem etapa de build: o game.js o carrega com import() só quando o 3D está ligado (http/https + WebGL2).
    O 3D SÓ LÊ: recebe o quadro de montaQuadro() (game.js) e desenha; nada aqui escreve no estado do jogo.
-   Fase 0: só o contrato e uma tela vazia da cor do céu. A cena (Three.js, chão, câmera) entra na fase 1. */
+   Fase 1: chão, lago, céu, luz do dia e câmera. O resto ainda é caixa (provisorio.js). */
+import * as THREE from './vendor/three.module.js';
+import { HDRLoader } from './vendor/HDRLoader.js';
+import { criaCamera, ligaControles } from './camera.js';
+import { criaTerreno } from './terreno.js';
+import { criaProvisorio } from './provisorio.js';
 
-const CEU = [0.62, 0.79, 0.91];
+const NIVEIS = { baixa: { dpr: 1, sombra: 1024 }, media: { dpr: 1.25, sombra: 2048 }, alta: { dpr: 2, sombra: 4096 } };
+const SOL = new THREE.Vector3(-.55, .72, .42).normalize(), RAIO = 24;      // de onde vem a luz; metade do lado da área com sombra, em m
 
-export async function cria({ canvas }) {
-  const gl = canvas.getContext('webgl2', { alpha: false });
-  if (!gl) throw new Error('WebGL2 indisponível');
-  return {
-    desenha() { gl.clearColor(...CEU, 1); gl.clear(gl.COLOR_BUFFER_BIT); },      // (quadro, dt)
-    tileEm() { return null; },          // (clientX, clientY) → { x, y } em px do mundo, ou null fora do chão
-    naTela() { return true; },          // (x, y) → o ponto do mundo está à vista?
-    projeta() { return null; },         // (x, y, alturaM) → { x, y } em px da tela, ou null atrás da câmera
-    giro() { return 0; },               // ângulo da câmera, para o WASD
-    redimensiona() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(window.innerWidth * dpr); canvas.height = Math.floor(window.innerHeight * dpr);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-    },
-    qualidade() { },                    // (nivel) 'baixa' | 'media' | 'alta'
-    descarta() { },                     // libera o que foi criado; não há nada ainda (o contexto fica: o mesmo canvas é reusado se o 3D voltar)
-  };
+export async function cria({ canvas, manifesto, qualidade, mapa }) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+  r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .72; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+  const lixo = [() => r.dispose()], limpa = () => { while (lixo.length) lixo.pop()(); };      // solta na ordem inversa da criação
+  try {
+    const pasta = new URL('.', new URL(manifesto, document.baseURI)).href, camera = criaCamera(), cena = new THREE.Scene();
+    const [ceu, terreno] = await Promise.all([new HDRLoader().loadAsync(pasta + 'terreno/ceu.hdr'), criaTerreno(mapa, pasta, Math.min(4, r.capabilities.getMaxAnisotropy()))]);
+    lixo.push(() => ceu.dispose(), () => terreno.descarta());
+    ceu.mapping = THREE.EquirectangularReflectionMapping; cena.environment = cena.background = ceu; cena.backgroundBlurriness = .12; cena.environmentIntensity = .55; cena.fog = new THREE.Fog(0xb9c8d0, 60, 170);
+    const sol = new THREE.DirectionalLight(0xfff0d8, 3.1); sol.castShadow = true; sol.shadow.normalBias = .05; sol.shadow.bias = -.0004; Object.assign(sol.shadow.camera, { left: -RAIO, right: RAIO, top: RAIO, bottom: -RAIO, near: 1, far: 120 });
+    const prov = criaProvisorio(); cena.add(sol, sol.target, terreno.grupo, prov.grupo); lixo.push(() => sol.dispose(), () => prov.descarta(), ligaControles(canvas, camera));
+
+    const redimensiona = () => { const w = window.innerWidth, h = window.innerHeight; r.setSize(w, h, false); camera.tamanho(w, h); };      // false: o tamanho em CSS é do style.css
+    const nivel = nome => { const n = NIVEIS[nome] || NIVEIS.media; r.setPixelRatio(Math.min(window.devicePixelRatio || 1, n.dpr)); sol.shadow.mapSize.set(n.sombra, n.sombra); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } redimensiona(); };
+    nivel(qualidade);
+    return {
+      desenha(quadro, dt) {
+        camera.atualiza(quadro.jogador, dt); terreno.atualiza(quadro.tempo); prov.atualiza(quadro, dt, mapa);
+        const passo = 2 * RAIO / sol.shadow.mapSize.x, a = camera.alvo(); sol.target.position.set(Math.round(a.x / passo) * passo, 0, Math.round(a.z / passo) * passo); sol.position.copy(sol.target.position).addScaledVector(SOL, 50);      // a luz anda de texel em texel: a sombra não "ferve"
+        r.render(cena, camera.cam);
+      },
+      tileEm: camera.tileEm,            // (clientX, clientY) → { x, y } em px do mundo, ou null (céu)
+      naTela: camera.naTela,            // (x, y) → o ponto do mundo está à vista?
+      projeta: camera.projeta,          // (x, y, alturaM) → { x, y } em px da tela, ou null atrás da câmera
+      giro: camera.giro,                // ângulo da câmera, para o WASD (0 = o norte do mapa para cima)
+      redimensiona, qualidade: nivel, descarta: limpa,
+      medidas: () => ({ triangulos: r.info.render.triangles, draws: r.info.render.calls, geometrias: r.info.memory.geometries, texturas: r.info.memory.textures }),
+    };
+  } catch (e) { limpa(); throw e; }
 }
