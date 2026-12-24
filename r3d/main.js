@@ -1,6 +1,6 @@
 /* r3d/main.js — a porta de entrada do visual 3D. Módulo ES, sem etapa de build: o game.js o carrega com import() só quando o 3D está ligado (http/https + WebGL2).
    O 3D SÓ LÊ: recebe o quadro de montaQuadro() (game.js) e desenha; nada aqui escreve no estado do jogo.
-   Prontos: chão, lago, céu, câmera, construções e vegetação. O jogador e o alvo ainda são provisórios (provisorio.js). */
+   Prontos: chão, lago, céu, câmera, construções, vegetação e lavoura. O jogador e o alvo ainda são provisórios (provisorio.js). */
 import * as THREE from './vendor/three.module.js';
 import { HDRLoader } from './vendor/HDRLoader.js';
 import { M, criaCamera, ligaControles } from './camera.js';
@@ -9,6 +9,7 @@ import { criaModelos } from './modelos.js';
 import { criaConstrucoes } from './construcoes.js';
 import { criaUniformes, criaVegetacao } from './vegetacao.js';
 import { criaCapim } from './capim.js';
+import { criaLavoura, criaSolo } from './lavoura.js';
 import { criaSuaviza } from './suaviza.js';
 import { criaProvisorio } from './provisorio.js';
 
@@ -21,14 +22,14 @@ export async function cria({ canvas, manifesto, qualidade, mapa }) {
   const lixo = [() => r.dispose()], limpa = () => { while (lixo.length) lixo.pop()(); };      // solta na ordem inversa da criação
   try {
     const pasta = new URL('.', new URL(manifesto, document.baseURI)).href, camera = criaCamera(), cena = new THREE.Scene();
-    const uni = criaUniformes(), modelos = await criaModelos(pasta); lixo.push(() => modelos.descarta());
-    const [ceu, terreno, obras, mata] = await Promise.all([new HDRLoader().loadAsync(pasta + 'terreno/ceu.hdr'), criaTerreno(mapa, pasta, Math.min(4, r.capabilities.getMaxAnisotropy())), criaConstrucoes(modelos), criaVegetacao(modelos, uni)]);
-    lixo.push(() => ceu.dispose(), () => terreno.descarta(), () => obras.descarta(), () => mata.descarta());
+    const uni = criaUniformes(), solo = criaSolo(mapa.largura, mapa.base); lixo.push(() => solo.descarta()); const modelos = await criaModelos(pasta); lixo.push(() => modelos.descarta());
+    const [ceu, terreno, obras, mata, lavoura] = await Promise.all([new HDRLoader().loadAsync(pasta + 'terreno/ceu.hdr'), criaTerreno(mapa, pasta, Math.min(4, r.capabilities.getMaxAnisotropy()), solo.textura), criaConstrucoes(modelos), criaVegetacao(modelos, uni), criaLavoura(modelos, uni.uT)]);
+    lixo.push(() => ceu.dispose(), () => terreno.descarta(), () => obras.descarta(), () => mata.descarta(), () => lavoura.descarta());
     const capim = await criaCapim(modelos, uni, terreno, mapa); lixo.push(() => capim.descarta());
     ceu.mapping = THREE.EquirectangularReflectionMapping; cena.environment = cena.background = ceu; cena.backgroundBlurriness = .12; cena.environmentIntensity = .55; cena.fog = new THREE.Fog(0xb9c8d0, 60, 170);
     const sol = new THREE.DirectionalLight(0xfff0d8, 3.1); sol.castShadow = true; sol.shadow.normalBias = .05; sol.shadow.bias = -.0004; Object.assign(sol.shadow.camera, { left: -RAIO, right: RAIO, top: RAIO, bottom: -RAIO, near: 1, far: 120 });
     const suaviza = criaSuaviza(r); lixo.push(() => suaviza.descarta()); let suave = true;
-    const prov = criaProvisorio(); cena.add(sol, sol.target, terreno.grupo, obras.grupo, mata.grupo, capim.grupo, prov.grupo); lixo.push(() => sol.dispose(), () => prov.descarta(), ligaControles(canvas, camera));
+    const prov = criaProvisorio(); cena.add(sol, sol.target, terreno.grupo, obras.grupo, mata.grupo, capim.grupo, lavoura.grupo, prov.grupo); lixo.push(() => sol.dispose(), () => prov.descarta(), ligaControles(canvas, camera));
 
     const redimensiona = () => { const w = window.innerWidth, h = window.innerHeight; r.setSize(w, h, false); camera.tamanho(w, h); };      // false: o tamanho em CSS é do style.css
     const nivel = nome => { const n = NIVEIS[nome] || NIVEIS.media; suave = !!n.suave; r.setPixelRatio(Math.min(window.devicePixelRatio || 1, n.dpr)); sol.shadow.mapSize.set(n.sombra, n.sombra); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } redimensiona(); };
@@ -43,16 +44,16 @@ export async function cria({ canvas, manifesto, qualidade, mapa }) {
     return {
       desenha(quadro, dt) {
         camera.atualiza(quadro.jogador, dt); terreno.atualiza(quadro.tempo); obras.atualiza(quadro, dt, camera.cam.position); jog = quadro.jogador;
-        ajustaFolhagem(quadro); mata.atualiza(quadro, dt, camera.cam, camera.alvo()); capim.atualiza(quadro, dt, camera.cam); prov.atualiza(quadro);
+        ajustaFolhagem(quadro); mata.atualiza(quadro, dt, camera.cam, camera.alvo()); capim.atualiza(quadro, dt, camera.cam); solo.atualiza(quadro.solo, quadro.tempo); lavoura.atualiza(quadro, dt, camera.cam); prov.atualiza(quadro);
         const passo = 2 * RAIO / sol.shadow.mapSize.x, a = camera.alvo(); sol.target.position.set(Math.round(a.x / passo) * passo, 0, Math.round(a.z / passo) * passo); sol.position.copy(sol.target.position).addScaledVector(SOL, 50);      // a luz anda de texel em texel: a sombra não "ferve"
         r.render(cena, camera.cam); if (suave) suaviza.passa();
       },
-      tileEm(x, y) { const ray = camera.raioDe(x, y), a = obras.acerta(ray), b = mata.acerta(ray, jog); return (a && b ? (a.d < b.d ? a : b) : a || b) || camera.tileEm(x, y); },      // (clientX, clientY) → { x, y } em px do mundo (a construção ou o tronco que está na frente, ou o chão), ou null (céu)
+      tileEm(x, y) { const ray = camera.raioDe(x, y); let r = null; for (const a of [obras.acerta(ray), mata.acerta(ray, jog), lavoura.acerta(ray, jog)]) if (a && (!r || a.d < r.d)) r = a; return r || camera.tileEm(x, y); },      // (clientX, clientY) → { x, y } em px do mundo (a construção, o tronco ou a planta alta que está na frente, ou o chão), ou null (céu)
       naTela: camera.naTela,            // (x, y) → o ponto do mundo está à vista?
       projeta: camera.projeta,          // (x, y, alturaM) → { x, y } em px da tela, ou null atrás da câmera
       giro: camera.giro,                // ângulo da câmera, para o WASD (0 = o norte do mapa para cima)
       redimensiona, qualidade: nivel, descarta: limpa,
-      pecas: obras.pecas, mata, capim, terreno,     // para conferir nos testes o que está em cena
+      pecas: obras.pecas, mata, capim, terreno, solo, lavoura,     // para conferir nos testes o que está em cena
       medidas: () => ({ triangulos: r.info.render.triangles, draws: r.info.render.calls, geometrias: r.info.memory.geometries, texturas: r.info.memory.textures }),
     };
   } catch (e) { limpa(); throw e; }

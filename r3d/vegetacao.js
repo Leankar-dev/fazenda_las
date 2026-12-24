@@ -12,6 +12,12 @@ export const CORTE = 13, FAIXA = 1, FOLGA = 1.6;      // onde o nível troca, me
 const VEZES = 8, ALCANCE_SOMBRA = 23, SOMBRA_MIOLO = 11, TOMBO = .85;
 export const sorte = (x, y, k = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };      // o mesmo tile dá sempre a mesma árvore
 
+// a que distância o raio bate num cilindro em pé no chão (centro x, z; raio R; altura h, em m)? null = não bate
+export function cilindro({ origin: o, direction: v }, cx, cz, R, h) {
+  const a = v.x * v.x + v.z * v.z; if (!a) return null; const x = o.x - cx, z = o.z - cz, b = x * v.x + z * v.z, D = b * b - a * (x * x + z * z - R * R); if (D < 0) return null;
+  const t0 = (-b - Math.sqrt(D)) / a, t1 = (-b + Math.sqrt(D)) / a, y0 = o.y + v.y * t0, y1 = o.y + v.y * t1; return t0 < 0 || y0 < 0 || y1 > h ? null : y0 > h ? (h - o.y) / v.y : t0;
+}
+
 /* ---- o que cada coisa do quadro vira: lista de { modelo, x, z (m, a partir do centro do tile), escala, giro, frutos } ---- */
 const ARVORES = ['arvore_1', 'arvore_2', 'pinheiro'], IDADE = ['_muda', '_jovem', ''];
 export const FRUTEIRAS = ['maca', 'laranja', 'pessego', 'limao'], COM_LOD = new Set([...ARVORES, 'acuri', 'embauba', ...FRUTEIRAS]);
@@ -134,12 +140,10 @@ export async function criaVegetacao(modelos, uni) {
     },
     /* O clique bate num tronco, pedra ou mato perto do jogador antes do chão? Só o tronco conta: a copa taparia os tiles de trás. */
     acerta(ray, j) {
-      let r = null; const { origin: o, direction: v } = ray, a = v.x * v.x + v.z * v.z; if (!a) return null;
+      let r = null;
       for (const { f, arvore } of itens.values()) {
         if (Math.abs(f.x - j.x) > 224 || Math.abs(f.y - j.y) > 224) continue; const R = arvore ? .32 : .42, h = arvore ? (f.estagio ? 1.5 : .9) : .45;
-        const x = o.x - f.x * M, z = o.z - f.y * M, b = x * v.x + z * v.z, D = b * b - a * (x * x + z * z - R * R); if (D < 0) continue;
-        const t0 = (-b - Math.sqrt(D)) / a, t1 = (-b + Math.sqrt(D)) / a, y0 = o.y + v.y * t0, y1 = o.y + v.y * t1; if (t0 < 0 || y0 < 0 || y1 > h) continue;
-        const d = y0 > h ? (h - o.y) / v.y : t0; if (!r || d < r.d) r = { x: f.x, y: f.y, d };
+        const d = cilindro(ray, f.x * M, f.y * M, R, h); if (d !== null && (!r || d < r.d)) r = { x: f.x, y: f.y, d };
       }
       return r;
     },

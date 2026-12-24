@@ -42,21 +42,30 @@ function malha({ largura: W, y0, y1, lago }) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ind); g.computeVertexNormals(); return g;
 }
 
-function materialChao(mapa, tx, cv) {
+function materialChao(mapa, tx, cv, solo) {
   const { largura: W, y0, y1 } = mapa, m = new THREE.CanvasTexture(cv); m.flipY = false;      // com flipY (o padrão) o mapa sairia espelhado no eixo Z
   m.generateMipmaps = false; m.minFilter = THREE.LinearFilter;
   const mt = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .6 });
   mt.onBeforeCompile = h => {
-    Object.assign(h.uniforms, { uM: { value: m }, uA: { value: tx.grama }, uB: { value: tx.caminho }, uC: { value: tx.terra }, uD: { value: tx.mata }, uT: { value: new THREE.Vector4(1 / (W * T), 1 / ((y1 - y0) * T), 0, -y0 / (y1 - y0)) } });
+    Object.assign(h.uniforms, { uM: { value: m }, uA: { value: tx.grama }, uB: { value: tx.caminho }, uC: { value: tx.lama }, uS: { value: solo }, uSt: { value: new THREE.Vector2(W, mapa.base) }, uD: { value: tx.mata }, uT: { value: new THREE.Vector4(1 / (W * T), 1 / ((y1 - y0) * T), 0, -y0 / (y1 - y0)) } });
     h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
-    h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; uniform sampler2D uM, uA, uB, uC, uD; uniform vec4 uT;').replace('#include <map_fragment>', `
+    h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; uniform sampler2D uM, uA, uB, uC, uD; uniform vec4 uT; uniform sampler2D uS; uniform vec2 uSt; float xAra, xAgua, xInc;\nvec2 soloEm(vec2 c) { return c.x < 0. || c.y < 0. || c.x >= uSt.x || c.y >= uSt.y ? vec2(0.) : texelFetch(uS, ivec2(c), 0).rg; }').replace('#include <map_fragment>', `
       vec2 p = vP.xz; vec3 m = texture2D(uM, p * uT.xy + uT.zw).rgb;
       vec3 g1 = texture2D(uA, p * .33).rgb, g2 = texture2D(uA, p * .071 + .3).rgb;                         // duas escalas da mesma grama: quebra a repetição
-      vec3 c = g1 * mix(.75, 1.35, g2.g * 1.6) * vec3(.74, 1.02, .50), b = texture2D(uB, p * .30).rgb, t = texture2D(uC, p.yx * .33).rgb, f = texture2D(uD, p * .28).rgb;
+      vec3 c = g1 * mix(.75, 1.35, g2.g * 1.6) * vec3(.74, 1.02, .50), b = texture2D(uB, p * .30).rgb, t = texture2D(uC, p.yx * .52).rgb, f = texture2D(uD, p * .28).rgb;
       float q = dot(g1, vec3(.33)) - .25;                                                                  // o desenho da grama irregulariza as bordas
-      c = mix(c, f, smoothstep(.25, .75, m.b + q)); c = mix(c, b * vec3(1.12, 1., .85), smoothstep(.3, .7, m.r + q)); c = mix(c, t * vec3(.85, .72, .6), smoothstep(.35, .65, m.g + q));
+      c = mix(c, f, smoothstep(.25, .75, m.b + q)); c = mix(c, b * vec3(1.12, 1., .85), smoothstep(.3, .7, m.r + q)); c = mix(c, t * vec3(1.75, 1.32, .98), smoothstep(.35, .65, m.g + q));      // canteiro sem arar: terra lisa e clara
+      // solo arado e molhado (lavoura.js): 1 texel por tile. A borda só existe onde o vizinho não é igual, e o grão da terra a irregulariza
+      vec2 tl = p / ${T.toFixed(1)}, cl = floor(tl), k = tl - cl; xAra = xAgua = xInc = 0.;
+      vec2 s0 = soloEm(cl); if (s0.r > 0.) {
+        vec2 s1 = soloEm(cl - vec2(1., 0.)), s2 = soloEm(cl + vec2(1., 0.)), s3 = soloEm(cl - vec2(0., 1.)), s4 = soloEm(cl + vec2(0., 1.)); vec4 e = vec4(k.x, 1. - k.x, k.y, 1. - k.y);
+        vec4 ea = max(e, vec4(s1.r, s2.r, s3.r, s4.r)), eg = max(e, vec4(s1.g, s2.g, s3.g, s4.g)); float gr = (t.r - .2) * .35;
+        xAra = s0.r * smoothstep(.0, .09, min(min(ea.x, ea.y), min(ea.z, ea.w)) - .02 + gr * .3); xAgua = xAra * s0.g * smoothstep(.0, .16, min(min(eg.x, eg.y), min(eg.z, eg.w)) + gr * .3);
+        float fs = k.y * 4. * 6.2832 + (t.g - .2) * 1.6, sulco = .5 - .5 * cos(fs); xInc = sin(fs) * .85 * xAra;      // 4 leiras por tile, de oeste a leste como no 2D: 0 = fundo do sulco, 1 = crista
+        vec3 ar = t * vec3(1.30, .90, .62) * mix(.62, 1.35, sulco); ar = mix(ar, ar * vec3(.44, .39, .38), xAgua); c = mix(c, ar, xAra); xAgua *= mix(1., .45, sulco);
+      }
       c *= smoothstep(-1.4, .0, vP.y) * .6 + .4;                                                           // o fundo do lago escurece
-      diffuseColor.rgb = c;`);
+      diffuseColor.rgb = c;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .4, xAgua);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (xAra > 0.) normal = normalize((viewMatrix * vec4(0., 1., -xInc, 0.)).xyz);');
   };
   return { mt, m };
 }
@@ -73,10 +82,10 @@ function geometriaRasa({ x, y, w, h, kind }) {      // retângulo de cantos redo
   return new THREE.ShapeGeometry(s, 6).rotateX(-Math.PI / 2);
 }
 
-export async function criaTerreno(mapa, pasta, anisotropia) {
-  const tl = new THREE.TextureLoader(), nomes = ['grama', 'caminho', 'terra', 'mata'], tx = {};
+export async function criaTerreno(mapa, pasta, anisotropia, solo) {      // solo: a textura de estado de lavoura.js
+  const tl = new THREE.TextureLoader(), nomes = ['grama', 'caminho', 'lama', 'mata'], tx = {};
   await Promise.all(nomes.map(async n => { const t = await tl.loadAsync(pasta + 'terreno/' + n + '_cor.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropia; t.colorSpace = THREE.SRGBColorSpace; tx[n] = t; }));
-  const grupo = new THREE.Group(), cv = mascara(mapa), { mt, m } = materialChao(mapa, tx, cv), chao = new THREE.Mesh(malha(mapa), mt); chao.receiveShadow = true; grupo.add(chao);
+  const grupo = new THREE.Group(), cv = mascara(mapa), { mt, m } = materialChao(mapa, tx, cv, solo), chao = new THREE.Mesh(malha(mapa), mt); chao.receiveShadow = true; grupo.add(chao);
   const { lago } = mapa, on = ondas(), onR = on.clone(); onR.needsUpdate = true; on.repeat.set(5, 4); onR.repeat.set(.35, .35);
   const agua = new THREE.MeshPhysicalMaterial({ color: 0x24484c, roughness: .06, transparent: true, opacity: .88, envMapIntensity: 1.7, normalMap: on, normalScale: new THREE.Vector2(.35, .35) });
   const l = new THREE.Mesh(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), agua); l.scale.set(lago.rx * T * 1.02, 1, lago.ry * T * 1.02); l.position.set(lago.cx * T, NIVEL, lago.cy * T); l.receiveShadow = true; grupo.add(l);
