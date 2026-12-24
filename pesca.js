@@ -257,8 +257,23 @@ const Pesca = (() => {
     return [bx, by];
   }
 
+  /* ---------------- retrato (os DADOS do que há para desenhar: é o que o 3D lê) ----------------
+     Preenche `out` = { peixes, linha } e o devolve. Um objeto por peixe, reaproveitado, com `id` estável; ang = para onde nada (rad, 0 = leste, sentido da tela); linha = null sem lançamento. Quem lê não escreve. */
+  const FICHAS = new WeakMap(); let nextFicha = 1;
+  const LINHA = { fase: '', t: 0, x: 0, y: 0, afunda: 0, vara: '', peixe: '' };
+  function retrato(out, lake, cast) {
+    out.peixes.length = 0;
+    if (lake) for (const f of lake.fish) {
+      let r = FICHAS.get(f); if (!r) FICHAS.set(f, r = { id: 'p' + nextFicha++, especie: f.sp, x: 0, y: 0, ang: 0, anim: 'swim', t: 0, escala: 1, estado: '' });
+      r.x = f.x; r.y = f.y; r.ang = f.ang; r.t = f.ph; r.estado = f.mode; r.anim = f.mode === 'hooked' ? 'flop' : 'swim'; out.peixes.push(r);
+    }
+    if (!cast) { out.linha = null; return out; }
+    const l = out.linha = LINHA; l.fase = cast.phase; l.t = cast.t; l.x = cast.bx; l.y = cast.by; l.afunda = cast.dip; l.vara = cast.fx.rod >= 2 ? 'vara_fly' : 'vara_spinning'; l.peixe = cast.fish ? cast.fish.sp : '';
+    return out;
+  }
+
   return { TS, FISH, FISH_KEYS, GEAR, GEAR_BY, ONCE_KEYS, BAIT_KEYS, ROD_MAX, REEL_MAX, SPRITES, spriteUrl, LAKE_TARGET, REACH, BASE_CAPACITY, FLY_T, FIGHT_T,
     defaults, sanitize, fx, bestBait, fishCount, fishFree, sellPrice, fishValue, eatGain, breakChance, canBuy, buy,
-    createLake, startCast, update, press, cancel, releaseFish, activity, makeTints, drawFish, drawLine };
+    createLake, startCast, update, press, cancel, releaseFish, activity, makeTints, drawFish, drawLine, retrato };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pesca;      // testes em Node: require('../pesca.js')

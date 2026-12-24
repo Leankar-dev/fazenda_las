@@ -599,6 +599,43 @@
     },
   };
 
+  /* ---------- Fase 0 do 3D: montaQuadro() (os dados do que há para desenhar), a configuração `visual` e, em file://, nada de 3D ---------- */
+  S_['quadro'] = {
+    seed() { T.reset(); },
+    async run() {
+      await bootReady(); const G = await startNew(), S = G.S; steps(G, 5);
+      const semCiclo = o => { const v = new WeakSet(); return JSON.stringify(o, (k, x) => { if (x && typeof x === 'object') { if (v.has(x)) return '#'; v.add(x); } return x; }); };
+      const antes = semCiclo([S, G.P, G.Animals.list, G.chickens, G.fauna]), Q = G.montaQuadro(), J = Q.jogador, ids = l => l.map(f => f.id);
+      ok('montar o quadro não muda nada no jogo', semCiclo([S, G.P, G.Animals.list, G.chickens, G.fauna]) === antes);
+      ok('o jogador: posição, direção, personagem e ferramenta', J.x === G.P.x && J.y === G.P.y && J.dir === G.P.dir && J.quem === G.CHAR.id && J.ferramenta === 'forcado' && J.acao === 'parado' && !J.montado, JSON.stringify(J));
+      ok('relógio e tempo: hora do jogo e chuva', Math.abs(Q.hora - S.min / 60) < 1e-9 && Q.chuva === !!S.rain && Q.tempo > 0, Q.hora + ' ' + Q.chuva);
+      const conta = e => Q.bichos.filter(b => b.especie === e).length;
+      ok('os bichos: 6 galinhas, os animais da fazenda e os das matas', conta('galinha') === 6 && G.Animals.list.every(a => conta(a.kind) > 0) && conta('queixada') === G.fauna.queixadas.length && conta('harpia') === 2, [...new Set(Q.bichos.map(b => b.especie))].join(' '));
+      ok('árvores e obstáculos: todos os do mapa, sem perder nem repetir', Q.arvores.length + Q.obstaculos.length === G.trees.length + G.obs.length, Q.arvores.length + '+' + Q.obstaculos.length + ' x ' + G.trees.length + '+' + G.obs.length);
+      ok('as 7 construções entram, uma vez cada', ['casa', 'emporio', 'placa', 'caixa_vendas', 'poco', 'galinheiro', 'doca'].every(t => Q.estruturas.filter(e => e.tipo === t).length === 1));
+      ok('os peixes do lago entram e a linha é null sem lançamento', Q.pesca.peixes.length === G.lake.fish.length && Q.pesca.linha === null);
+      for (const k of ['bichos', 'arvores', 'obstaculos', 'estruturas', 'cultivos']) ok(k + ': ids únicos e posições finitas', new Set(ids(Q[k])).size === Q[k].length && Q[k].every(f => Number.isFinite(f.x + f.y)), Q[k].length);
+      const fixos = [...Q.arvores, ...Q.obstaculos, ...Q.estruturas], um = Q.bichos[0], idAntes = ids(fixos).join(); steps(G, 5); const Q2 = G.montaQuadro();
+      ok('o quadro seguinte reaproveita o objeto, as listas e as fichas, com os mesmos ids', Q2 === Q && Q2.bichos[0] === um && ids([...Q2.arvores, ...Q2.obstaculos, ...Q2.estruturas]).join() === idAntes);
+      // plantar: o cultivo e o alvo da mira
+      const [tx, ty] = [10, 11], cx = (tx + .5) * 64; for (const k of Object.keys(S.crops)) delete S.crops[k]; const o = G.obs.find(q => q.x === tx && q.y === ty); if (o) G.obs.splice(G.obs.indexOf(o), 1);
+      S.soil[G.idx(tx, ty)] = 2; S.crops[tx + ',' + ty] = { t: 'cenoura', age: 0 }; let c = G.montaQuadro().cultivos;
+      ok('cultivo plantado: espécie, estágio 0, molhado e no centro do tile', c.length === 1 && c[0].especie === 'cenoura' && c[0].estagio === 0 && c[0].molhado && c[0].x === cx && c[0].pulso === 1, JSON.stringify(c));
+      S.crops[tx + ',' + ty].age = 99; S.soil[G.idx(tx, ty)] = 1; c = G.montaQuadro().cultivos; ok('maduro e seco: estágio 4, sem água', c[0].estagio === 4 && !c[0].molhado, JSON.stringify(c));
+      G.P.x = cx; G.P.y = (ty - .5) * 64; G.P.dir = 0; const a = G.montaQuadro().alvo, t = G.targetTile();
+      ok('o alvo é o tile da mira, com a etiqueta do 2D', a && a.tx === t[0] && a.ty === t[1] && a.tx === tx && a.ty === ty && a.bom && /^E — /.test(a.texto), JSON.stringify(a));
+      G.selectTool(0); G.useTool(tx, ty + 1, false); steps(G, 1, .05); if (G.act) { const q = G.montaQuadro().jogador; ok('usando a ferramenta: a ação é o id dela e t vai de 0 a 1', q.acao === G.act.tool && q.t > 0 && q.t <= 1, JSON.stringify(q)); } else ok('usando a ferramenta: a ação começou', false);
+      G.openMenu(); ok('com a janela aberta não há alvo', G.montaQuadro().alvo === null); G.closeModal();
+      // a chave do visual
+      ok('o visual padrão é o 2D: o canvas do 3D fica escondido', !G.r3d && $('game3d').hidden && !$('game').hidden && getComputedStyle($('game3d')).display === 'none');
+      G.mudaVisual('3d'); await wait(300); ok('visual "3d" fica gravado junto da música e dos efeitos', T.readCfg().visual === '3d' && T.readCfg().music === true, JSON.stringify(T.readCfg()));
+      ok('em file:// nada muda: nem 3D, nem aviso', location.protocol !== 'file:' || (!G.r3d && $('game3d').hidden && !$('game').hidden && $('saveBanner').classList.contains('hidden')));
+      G.mudaVisual('xx'); ok('valor desconhecido vira 2D', T.readCfg().visual === '2d', JSON.stringify(T.readCfg()));
+      ok('mudar a música não apaga o visual gravado', (G.mudaVisual('3d'), $('btnMusic').click(), T.readCfg().visual === '3d' && T.readCfg().music === false), JSON.stringify(T.readCfg()));
+      ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
+
   /* ---------- 3) falhas de gravação: cota cheia REAL, storage bloqueado ---------- */
   S_['quota-jogo'] = {
     seed() { T.reset(); },

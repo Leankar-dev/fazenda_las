@@ -10,7 +10,11 @@
 </head>
 
 <body>
-  <canvas id="game" role="img" aria-label="Fazenda: área de jogo"></canvas>
+  <!-- dois canvas: um que já deu contexto '2d' não dá WebGL. O #game3d só aparece com o visual 3D ligado (game.js: entra3d) -->
+  <div id="palco">
+    <canvas id="game" role="img" aria-label="Fazenda: área de jogo"></canvas>
+    <canvas id="game3d" role="img" aria-label="Fazenda em 3D: área de jogo" hidden></canvas>
+  </div>
 
   <div id="hud" class="hidden">
     <div id="panelLeft" class="panel">

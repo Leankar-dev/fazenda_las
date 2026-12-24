@@ -584,11 +584,14 @@
     });
   }
 
+  /* ---------------- configurações (do navegador, não do jogo salvo) ---------------- */
+  const cfg = { music: true, sfx: true, visual: '2d' };      // visual: '2d' | '3d'
+  try { Object.assign(cfg, SaveManager.cfg.load()); } catch (e) { /* ignore */ }
+  if (cfg.visual !== '3d') cfg.visual = '2d';
+  const saveCfg = () => SaveManager.cfg.save(cfg);
+
   /* ---------------- som ---------------- */
   const Snd = (() => {
-    let cfg = { music: true, sfx: true };
-    try { Object.assign(cfg, SaveManager.cfg.load()); } catch (e) { /* ignore */ }
-    const saveCfg = () => SaveManager.cfg.save(cfg);
     let ctx = null, master = null, sfxBus = null, musicBus = null, delayIn = null, noiseBuf = null, rainGain = null;
     const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -915,7 +918,7 @@
     locked: { ind: 'bad', tip: () => 'Outra aba está com o jogo — esta aba não salva.' },
   };
   function showBanner(kind, msg) {
-    const b = $('saveBanner'); b.dataset.kind = kind; b.classList.toggle('tip', kind === 'tip');
+    const b = $('saveBanner'); b.dataset.kind = kind; b.classList.toggle('tip', kind === 'tip'); $('sbExport').classList.toggle('hidden', kind === 'visual');      // o aviso do visual 3D não tem a ver com exportar
     $('sbMsg').textContent = msg; $('sbExport').textContent = kind === 'tip' ? 'Exportar' : 'Exportar agora'; b.classList.remove('hidden');
   }
   function hideBanner(kind) { const b = $('saveBanner'); if (!kind || b.dataset.kind === kind) { b.classList.add('hidden'); delete b.dataset.kind; } }
@@ -2164,9 +2167,10 @@
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
   function bindCanvas() {
-    canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; mouseMode = true; });
-    canvas.addEventListener('mouseleave', () => { mouse.on = false; });
-    canvas.addEventListener('mousedown', e => {
+    const palco = $('palco');      // o PAI dos dois canvas (#game e #game3d): o clique vale seja qual for o que está à vista
+    palco.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; mouseMode = true; });
+    palco.addEventListener('mouseleave', () => { mouse.on = false; });
+    palco.addEventListener('mousedown', e => {
       if (!running || modalOpen) return; Snd.init();
       mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; mouseMode = true;
       const [tx, ty] = hoverTile();
@@ -2174,8 +2178,8 @@
       if (!inReach(tx, ty)) { toast('Muito longe — chegue mais perto', ''); return; }
       if (e.button === 2) interact(tx, ty); else useTool(tx, ty, true);
     });
-    canvas.addEventListener('contextmenu', e => e.preventDefault());
-    canvas.addEventListener('wheel', e => { if (!running || modalOpen) return; e.preventDefault(); selectTool((S.tool + (e.deltaY > 0 ? 1 : TOOLS.length - 1)) % TOOLS.length); }, { passive: false });
+    palco.addEventListener('contextmenu', e => e.preventDefault());
+    palco.addEventListener('wheel', e => { if (!running || modalOpen) return; e.preventDefault(); selectTool((S.tool + (e.deltaY > 0 ? 1 : TOOLS.length - 1)) % TOOLS.length); }, { passive: false });
     // toque
     const touch = $('touch'), st = $('stick'), kn = $('knob');
     const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -2590,6 +2594,7 @@
     canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
     g.imageSmoothingQuality = 'high';                 // mudar o tamanho do canvas reseta o contexto
     zoom = clamp(Math.min(W / 1180, H / 720), .62, 1.5);
+    if (r3d) r3d.redimensiona();
   }
 
   function lightColor() {
@@ -2666,9 +2671,17 @@
     }
   }
 
-  function drawIndicator(tx, ty) {
+  // o que a mira diz de um tile: { bom (dá para agir), texto (etiqueta), pesca }. Um objeto só, reaproveitado. O 2D (drawIndicator) e o 3D (montaQuadro) leem daqui
+  const MIRA = { bom: false, texto: '', pesca: false };
+  function infoAlvo(tx, ty) {
     const chk = toolCheck(tx, ty), it = interactAt(tx, ty), fishing = TOOLS[S.tool].id === 'vara' && isWater(tx, ty);      // com a vara, a água é lugar de pescar (não de encher o regador)
-    const good = fishing ? Pesca.fx(S).canFish : (chk.ok || (it && it.type !== 'coop'));
+    MIRA.pesca = fishing; MIRA.bom = !!(fishing ? Pesca.fx(S).canFish : (chk.ok || (it && it.type !== 'coop')));
+    MIRA.texto = it ? it.label : '';
+    if (fishing) MIRA.texto = cast ? (cast.phase === 'bite' ? 'ESPAÇO — Fisgar agora!' : cast.phase === 'wait' ? 'Esperando o peixe… (ESPAÇO recolhe)' : '') : (Pesca.fx(S).canFish ? 'ESPAÇO — Lançar a vara' : 'Compre uma vara no empório (aba Pesca)');
+    return MIRA;
+  }
+  function drawIndicator(tx, ty) {
+    const { bom: good, texto, pesca: fishing } = infoAlvo(tx, ty);
     const x = tx * TS, y = ty * TS, pulse = .75 + Math.sin(time * 6) * .25;
     g.save();
     g.lineWidth = 3; g.strokeStyle = good ? `rgba(255,240,150,${pulse})` : 'rgba(255,255,255,.35)';
@@ -2677,8 +2690,7 @@
     const L = 14; g.beginPath();
     [[x + 3, y + 3, 1, 1], [x + TS - 3, y + 3, -1, 1], [x + 3, y + TS - 3, 1, -1], [x + TS - 3, y + TS - 3, -1, -1]].forEach(([cx, cy, sx, sy]) => { g.moveTo(cx, cy + sy * L); g.lineTo(cx, cy); g.lineTo(cx + sx * L, cy); });
     g.stroke(); g.restore();
-    hint.text = it && it.type !== 'crop' ? it.label : (it && it.type === 'crop' ? it.label : (chk.msg && !chk.ok ? '' : ''));
-    if (fishing) hint.text = cast ? (cast.phase === 'bite' ? 'ESPAÇO — Fisgar agora!' : cast.phase === 'wait' ? 'Esperando o peixe… (ESPAÇO recolhe)' : '') : (Pesca.fx(S).canFish ? 'ESPAÇO — Lançar a vara' : 'Compre uma vara no empório (aba Pesca)');
+    hint.text = texto;
     hint.x = x + TS / 2; hint.y = fishing ? y + TS + 30 : y - 6;      // pescando, o aviso vai para BAIXO do alvo: em cima ele escondia a vara
   }
 
@@ -2940,11 +2952,105 @@
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
   }
 
+  /* ---------------- o quadro: O QUE há para desenhar, sem dizer COMO ----------------
+     montaQuadro() devolve sempre o MESMO objeto, com as mesmas listas e fichas atualizadas (nada é recriado a 60 Hz): vale só até a próxima chamada, e quem lê NÃO escreve nele. O 2D não usa isto: é o que o r3d/ recebe.
+     Posições em px do mundo, no chão (x, y); `alt` = altura do chão em px; `id` estável entre quadros. dir: 0 baixo · 1 cima · 2 esquerda · 3 direita. `anim` = nome do clipe do modelo.
+     Bichos: Animals.retrato, Fauna.retrato e, daqui, galinhas, borboletas, pássaros de passagem e vaga-lumes. `solo` e `particulas` são as próprias listas do jogo. `estacao` é null: o jogo ainda não tem estações. */
+  const ESTRUTURAS = [['casa', HOUSE], ['emporio', STALL], ['placa', SIGN], ['caixa_vendas', BIN], ['poco', WELL], ['galinheiro', COOP], ['doca', DOCK]]
+    .map(([tipo, r]) => ({ id: tipo, tipo, x: (r.x + r.w / 2) * TS, y: (r.y + r.h / 2) * TS, w: r.w, h: r.h }));
+  const QUADRO = {
+    tempo: 0, hora: 0, chuva: false, estacao: null,
+    jogador: { x: 0, y: 0, alt: 0, dir: 0, quem: '', acao: 'parado', t: 0, ferramenta: '', montado: false, passo: 0 },
+    bichos: [], cultivos: [], solo: null, arvores: [], obstaculos: [], estruturas: [], pesca: { peixes: [], linha: null }, particulas: null, alvo: null,
+  };
+  const ALVO = { tx: 0, ty: 0, x: 0, y: 0, bom: false, texto: '' };
+  const FICHAS = new WeakMap(); let nextFicha = 1;
+  const ficha = (obj, novo) => { let f = FICHAS.get(obj); if (!f) FICHAS.set(obj, f = novo('g' + nextFicha++)); return f; };
+  const fichaBicho = (o, especie, y, alt, dir, anim, t, alfa) => {
+    const f = ficha(o, id => ({ id, especie, x: 0, y: 0, alt: 0, dir: 0, anim: '', t: 0, escala: 1, estado: '', alfa: 1 }));
+    f.x = o.x; f.y = y; f.alt = alt; f.dir = dir; f.anim = anim; f.t = t; f.alfa = alfa; QUADRO.bichos.push(f); return f;
+  };
+  const pulso = o => { if (o.pt === undefined) return 1; const u = (time - o.pt) / .55; return u >= 0 && u < 1 ? u : 1; };      // 0..1 da animação de plantar/crescer; 1 = parado
+  const centro = (o, f) => { f.x = (o.x + .5) * TS; f.y = (o.y + .5) * TS; return f; };
+  function montaQuadro() {
+    const Q = QUADRO, J = Q.jogador;
+    Q.tempo = time; Q.hora = S.min / 60; Q.chuva = !!S.rain;
+    J.x = P.x; J.y = P.y; J.dir = P.dir; J.quem = CHAR.id; J.montado = Animals.isRiding(); J.ferramenta = TOOLS[S.tool].id; J.passo = P.walkT;
+    J.alt = P.hop > 0 ? Math.sin(P.hop / .3 * Math.PI) * 14 : 0;
+    J.acao = act ? act.tool : cast ? 'pesca' : P.moving ? (keys['shift'] ? 'corre' : 'anda') : 'parado';      // usando ferramenta: o id dela, com t = 0..1; pescando: t da fase; senão t = relógio do jogo
+    J.t = act ? clamp(act.t / act.dur, 0, 1) : cast ? cast.t : time;
+
+    Q.bichos.length = 0; Animals.retrato(Q.bichos, S); if (fauna) Fauna.retrato(Q.bichos, fauna);
+    for (const c of chickens) fichaBicho(c, 'galinha', c.y, c.hop > 0 ? Math.abs(Math.sin(c.hop / .3 * Math.PI)) * 9 : 0, c.dir > 0 ? 3 : 2, c.moving ? 'walk' : c.peck > 0 ? 'eat' : 'idle', time + c.off, 1);
+    for (const b of butterflies) fichaBicho(b, 'borboleta', b.y, 26 - Math.sin(b.t * 2.3) * 5, Math.cos(b.a) > 0 ? 3 : 2, 'fly', b.t, b.al).estado = b.col;      // estado = a cor da asa
+    for (const b of birds) fichaBicho(b, 'passaro', b.y + 70, 104 - Math.sin(b.t * 2) * 3, b.dir > 0 ? 3 : 2, 'fly', b.t, 1);                                  // (no 2D a sombra fica 70 px abaixo: é o chão dele)
+    for (const f of flies) fichaBicho(f, 'vagalume', f.y, 0, 0, 'fly', f.t, nightness() * Math.max(0, .5 + .5 * Math.sin(f.t * 2.2 + f.ph)));
+
+    Q.solo = S.soil; Q.cultivos.length = 0;
+    for (const key in S.crops) {
+      const c = S.crops[key], f = ficha(c, () => { const i = key.indexOf(','), x = +key.slice(0, i), y = +key.slice(i + 1); return { id: 'c' + key, especie: c.t, tx: x, ty: y, x: (x + .5) * TS, y: (y + .5) * TS, estagio: 0, molhado: false, pulso: 1, novo: false }; });
+      f.estagio = cropStage(c); f.molhado = S.soil[idx(f.tx, f.ty)] === 2; f.pulso = pulso(c); f.novo = c.pk === 'new'; Q.cultivos.push(f);      // estagio 0..4 (4 = maduro)
+    }
+    Q.arvores.length = 0; Q.obstaculos.length = 0;
+    for (const t of trees) {
+      const f = ficha(t, id => centro(t, { id, especie: t.embauba ? 'embauba' : t.acuri ? 'acuri' : 'arvore', v: t.v, x: 0, y: 0, estagio: 2, fruto: false, treme: 0, pulso: 1 }));
+      f.treme = t.shake > 0 ? t.shake : 0; Q.arvores.push(f);
+    }
+    for (const o of obs) {      // frutíferas entram com as árvores (estagio 0 muda · 1 jovem · 2 adulta); pedra, toco e mato são obstáculos
+      const fruta = o.type === 'ftree', f = ficha(o, id => centro(o, fruta ? { id, especie: TREE_KEYS[o.v], v: 0, x: 0, y: 0, estagio: 0, fruto: false, treme: 0, pulso: 1 } : { id, tipo: o.type === 'rock' ? 'pedra' : o.type === 'stump' ? 'toco' : 'mato', v: o.v, x: 0, y: 0, treme: 0 }));
+      f.treme = o.shake > 0 ? o.shake : 0;
+      if (fruta) { f.estagio = treeStage(o); f.fruto = !!o.fruit; f.pulso = pulso(o); Q.arvores.push(f); } else Q.obstaculos.push(f);
+    }
+    Q.estruturas.length = 0; for (const e of ESTRUTURAS) Q.estruturas.push(e);
+    Animals.retratoCenario(Q.estruturas, S); if (fauna) Fauna.retratoCenario(Q.estruturas, fauna);
+    for (const e of eggs) Q.estruturas.push(ficha(e, id => ({ id, tipo: 'ovo', x: e.x, y: e.y, w: 0, h: 0 })));
+    Pesca.retrato(Q.pesca, lake, cast); Q.particulas = parts;
+
+    Q.alvo = null;
+    if (!modalOpen) { const [tx, ty] = targetTile(); if (inb(tx, ty)) { const m = infoAlvo(tx, ty); ALVO.tx = tx; ALVO.ty = ty; ALVO.x = (tx + .5) * TS; ALVO.y = (ty + .5) * TS; ALVO.bom = m.bom; ALVO.texto = m.texto; Q.alvo = ALVO; } }
+    return Q;
+  }
+
+  /* ---------------- o 3D (r3d/), opcional ----------------
+     Só é baixado quando o visual pedido é '3d', a página veio por http(s) (módulo ES não abre por file://) e há WebGL2. Qualquer falha — ao baixar, ao criar ou no meio do jogo — avisa na faixa e volta ao 2D.
+     São DOIS canvas porque um que já deu contexto '2d' nunca dá 'webgl2'. `?3d=1` (ou `?3d=0`) na URL vale só para esta visita: não muda a configuração. */
+  let r3d = null, r3dAbrindo = false;
+  const url3d = /[?&]3d=([01])\b/.exec(location.search);
+  const quer3d = () => url3d ? url3d[1] === '1' : cfg.visual === '3d';
+  function temWebGL2() {
+    const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return false;
+    const solta = gl.getExtension('WEBGL_lose_context'); if (solta) solta.loseContext();      // o navegador limita quantos contextos existem
+    return true;
+  }
+  function mostra3d(on) { $('game').hidden = on; $('game3d').hidden = !on; }
+  function sai3d(motivo) {      // volta ao 2D; com motivo, avisa (sem cobrir o aviso de que o jogo não está salvando, que é mais grave)
+    const v = r3d; r3d = null; mostra3d(false);
+    if (v) try { v.descarta(); } catch (e) { console.error(e); }
+    if (motivo && saveState !== 'fail') showBanner('visual', '⚠ ' + motivo + ' O jogo continua em 2D.');
+  }
+  async function entra3d() {
+    if (r3d || r3dAbrindo || !quer3d() || !/^https?:$/.test(location.protocol)) return;
+    if (!temWebGL2()) { sai3d('Este navegador não oferece o visual 3D (WebGL2).'); return; }
+    r3dAbrindo = true;
+    try {
+      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media' });
+      if (!quer3d()) { v.descarta(); return; }      // desligaram enquanto baixava
+      r3d = v; mostra3d(true); r3d.redimensiona();
+    } catch (e) { console.error(e); sai3d('Não foi possível abrir o visual 3D.'); }
+    finally { r3dAbrindo = false; }
+  }
+  function mudaVisual(v) { cfg.visual = v === '3d' ? '3d' : '2d'; saveCfg(); if (!running) return; if (quer3d()) entra3d(); else sai3d(); }
+  $('game3d').addEventListener('webglcontextlost', () => { if (r3d) sai3d('A placa de vídeo interrompeu o visual 3D.'); });
+
   /* ---------------- laço principal ---------------- */
   let last = 0;
+  function desenha(dt) {
+    if (!r3d) { render(); return; }
+    try { r3d.desenha(montaQuadro(), dt); } catch (e) { console.error(e); sai3d('O visual 3D parou de funcionar.'); render(); }
+  }
   function frame(ts) {
     const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
-    if (running) { update(dt); render(); }
+    if (running) { update(dt); desenha(dt); }
     requestAnimationFrame(frame);
   }
 
@@ -3058,8 +3164,9 @@
       if (prev.raw !== null && !SaveManager.copies.add(prev.raw, 'replaced') && !eraseForced) toast('⚠ Não foi possível guardar cópia do jogo anterior (sem espaço no navegador).', 'bad');
       SaveManager.session.startNew(prev); save();
     }
+    entra3d();      // (sem esperar: enquanto o 3D baixa, ou se ele não vier, o jogo aparece em 2D)
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, SLIMGS, HAIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, QIMGS, SLIMGS, HAIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, montaQuadro, mudaVisual, get r3d() { return r3d; }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {

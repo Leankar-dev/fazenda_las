@@ -13,8 +13,8 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1c2a14; font-family: var(--font); color: var(--cream); user-select: none; -webkit-user-select: none; touch-action: none; }
-canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: auto; cursor: crosshair; }
-.hidden { display: none !important; }
+canvas#game, canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: auto; cursor: crosshair; }
+.hidden, #palco canvas[hidden] { display: none !important; }
 
 /* ---------- painéis ---------- */
 .panel {

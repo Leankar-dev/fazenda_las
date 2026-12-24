@@ -704,6 +704,46 @@ const Animals = (() => {
     }
   }
 
+  /* ---------------- retrato (os DADOS do que há para desenhar, sem desenhar: é o que o 3D lê) ----------------
+     Cada coisa tem UM objeto de retrato, reaproveitado quadro a quadro (nada é criado a 60 Hz) e com `id` estável. x, y = px do mundo, no chão. Quem lê não escreve.
+     dir: 0 baixo · 1 cima · 2 esquerda · 3 direita · anim: nome do clipe do modelo (idle, walk, run, eat, sleep) · estado: '' | 'montado' | 'tosquiada' | 'pronto' (balão de produto) · alt: altura do chão, px */
+  const FICHAS = new WeakMap();
+  const ficha = (obj, novo) => { let f = FICHAS.get(obj); if (!f) FICHAS.set(obj, f = novo()); return f; };
+  function animOf(a, K, S) {
+    if (a.moving) return a.gait === 'run' || (a === horse && riding) || a.flee > 0 ? 'run' : 'walk';
+    if (resting(K, S)) return 'sleep';
+    return a.graze > 0 || a.mode === 'eat' ? 'eat' : 'idle';
+  }
+  function estadoOf(a, K, S) {
+    if (a === horse && riding) return 'montado';
+    if (a.kind === 'ovelha' && !Rebanho.woolReady(S, a.idx)) return 'tosquiada';
+    return K.balloon && S.min < 18 * 60 && K.balloon(S, a) ? 'pronto' : '';
+  }
+  function retrato(out, S) {
+    for (const a of list) {
+      const K = KINDS[a.kind], f = ficha(a, () => ({ id: 'a' + a.id, especie: a.kind, x: 0, y: 0, alt: 0, dir: 0, anim: 'idle', t: 0, escala: 1, estado: '', alfa: 1 }));
+      f.x = a.x; f.y = a.y; f.dir = a.dir; f.t = a.t; f.anim = animOf(a, K, S); f.estado = estadoOf(a, K, S);
+      f.alt = a.hop > 0 ? Math.sin(a.hop / .25 * Math.PI) * 9 : 0;
+      out.push(f);
+    }
+    return out;
+  }
+  // cercas (fixas: montadas uma vez), decoração já comprada, montes de tesouro e trufas. x, y = centro da base; w, h = tamanho em tiles; liga = trava para o leste (1) e para o sul (2); alto = poste de portão
+  const CERCAS = [];
+  for (const p of PEN_LIST) for (let y = p.area.y0; y <= p.area.y1; y++) for (let x = p.area.x0; x <= p.area.x1; x++) if (isFenceOf(p, x, y)) {
+    CERCAS.push({ id: 'cerca:' + x + ',' + y, tipo: 'cerca_' + p.fence, x: (x + .5) * TS, y: (y + .5) * TS, w: 1, h: 1,
+      liga: (isFenceOf(p, x + 1, y) ? 1 : 0) | (isFenceOf(p, x, y + 1) ? 2 : 0), alto: isGate(p, x, y + 1) || isGate(p, x, y - 1) });
+  }
+  let nextItem = 1;
+  const item = (tipo, x, y, w, h) => ({ id: tipo + ':' + nextItem++, tipo, x, y, w, h });
+  function retratoCenario(out, S) {
+    for (const c of CERCAS) out.push(c);
+    for (const p of PEN_LIST) for (const d of p.decor) if (decorOn(d, S)) out.push(ficha(d, () => { const th = d.th || 1; return item(d.k, (d.tx + d.tw / 2) * TS, (d.ty + 1 - th / 2) * TS, d.tw, th); }));
+    if (S.digs) for (const d of S.digs) out.push(ficha(d, () => item('tesouro', (d[0] + .5) * TS, (d[1] + .5) * TS, 1, 1)));
+    if (S.truffleList) for (const t of S.truffleList) out.push(ficha(t, () => item('trufa', t[0], t[1], 0, 0)));
+    return out;
+  }
+
   return {
     PENS, PEN_LIST, KINDS, SHEETS, IMGS, CLEAR, LEGACY,
     // compatibilidade com o que o jogo já usava (curral = o recinto principal; inArea/inIn/isFence valem para QUALQUER recinto)
@@ -711,9 +751,10 @@ const Animals = (() => {
     inArea: inAnyPen, inIn: inAnyIn, isFence, isGate: (x, y) => PEN_LIST.some(p => isGate(p, x, y)),
     inAnyPen, keepClear, penOf, penTile, inLegacyArea: legacyIn, shopCatalog, pickRow, REST_FROM,
     syncGear, workshopAt, spinWorkshop, decorOn,
-    load, bind, markSolid, markSolidLegacy, relayout, drawGround, spawn, update, at, collect, drawMounted,
+    load, bind, markSolid, markSolidLegacy, relayout, drawGround, spawn, update, at, collect, drawMounted, retrato, retratoCenario,
     mount, dismount, isRiding, resetMorning, cows, pigs, dog, dogs, freeSpot, add, callDog, dogFollowing, meatReady, MIDDAY,
     get horse() { return horse; },
     get list() { return list; },
   };
 })();
+if (typeof module !== 'undefined' && module.exports) module.exports = Animals;      // testes em Node: require('../animais.js')
