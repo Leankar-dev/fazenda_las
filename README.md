@@ -10,7 +10,7 @@ Para adicionar outro personagem: crie `assets/<pasta>/` com os mesmos 16 sprites
 
 ## Controles
 - **WASD / setas** mover · **Shift** correr
-- **Visual 3D** (☰ → 🎨 Visual, em construção): botão direito ou **Z**/**X** gira · roda ou **V** aproxima · **R** volta para trás do personagem · no toque, um dedo gira e dois aproximam
+- **Visual 3D** (☰ → 🎨 Visual; computadores que aguentam já começam nele, e lá também se baixa o 3D para jogar offline): botão direito ou **Z**/**X** gira · roda ou **V** aproxima · **R** volta para trás do personagem · no toque, um dedo gira e dois aproximam
 - **1–7** ferramentas (Forcado, Regador, Sementes, Luvas, Picareta, Machado, **Vara de pesca**) ou roda do mouse
 - **Espaço** ou **clique** usa a ferramenta · **E** (ou botão direito) interage · **Q** troca a semente · **C** chama os cachorros · **F** comer peixe · **G** mapa da fazenda (ou o botão 🗺) · **M** música · **N** efeitos sonoros · **Esc** pausa
 
@@ -82,6 +82,8 @@ Os jogos ficam **só neste navegador** (`localStorage`): limpar os dados do site
 - O deploy é automático: cada **push na `main`** roda `.github/workflows/pages.yml` (testes rápidos → `node tools/build-site.js` → GitHub Pages). **Uma vez**, em *Settings → Pages → Build and deployment → Source*, escolha **GitHub Actions**.
 - `node tools/build-site.js [--out=_site]` monta o site: publica só `index.html`, `style.css`, os `.js`, `manifest.webmanifest`, `pwa/` e `assets/` (nada de `docs/`, `tests/`, `tools/`, `.jpeg`), acrescenta `?v=<hash>` nos scripts/estilo (quebra o cache da CDN), liga o manifesto e gera o `service-worker.js` com o mesmo hash. **Igual conteúdo = igual versão.** O `index.html` do repositório continua abrindo por `file://`, sem service worker.
 - Estratégia do service worker (`tools/service-worker.template.js`): **página = rede primeiro** (4 s de limite, depois o cache); **scripts/estilo = só a versão exata (`?v=`)**; **imagens = cache primeiro**. A instalação é tudo-ou-nada, e só os caches `fazenda-las-*` são apagados (o `github.io` é compartilhado com outros projetos).
+- **O 3D** vai junto, mas fora da lista do service worker: quem joga em 2D não baixa nada dele. `r3d/` é publicado como `r3d-<hash>/` (módulos novos e antigos nunca se misturam) e cada arquivo de `assets3d/` é pedido com o hash dele (só o que mudou é baixado de novo). O cache `fazenda3d` guarda o que for usado; **Baixar 3D para jogar offline** (☰ → 🎨 Visual) guarda tudo, cerca de 34 MB. Um deploy que só mexe no 3D não faz ninguém baixar o 2D de novo.
+- **Voltar atrás:** `PADRAO_3D = false` no `game.js` faz o 2D voltar a ser o padrão, com o 3D como opção "beta".
 - **Novo asset?** Ele entra sozinho no cache (o build lista `assets/` inteiro). Confira a **caixa do nome do arquivo** (o Pages é case-sensitive; o Windows não) — `tests/build.test.js` confere que os assets publicados são exatamente os do repositório.
 - Ícones do PWA: `python tools/make-icons.py` (Pillow) regenera `pwa/icon-*.png` a partir dos sprites.
 
@@ -111,7 +113,7 @@ Os jogos ficam **só neste navegador** (`localStorage`): limpar os dados do site
 - `art.js` – arte procedural complementar (plantações, empório, árvores, galinhas...)
 - `save.js` – persistência (`SaveManager`): salvar/carregar, cópias de segurança, exportar/importar, proteção contra duas abas (aviso por `rev` + bloqueio de jogo por Web Locks), sonda do storage, `persist()` e configuração de áudio
 - `game.js` – lógica, renderização, UI e áudio (WebAudio)
-- `r3d/` – visual **3D** (em construção, desligado por padrão): módulo ES que o `game.js` só baixa por http(s), com WebGL2, quando `cfg.visual` é `3d` (menu Visual) ou a URL tem `?3d=1`. Hoje tem chão, lago, céu, câmera, construções, recintos, árvores, capim, lavoura, os bichos da fazenda e da mata, a pesca, o jogador com as ferramentas, a hora do dia (sol, lua e lâmpadas), a chuva, as partículas, o alvo com contorno e as etiquetas; abre em duas etapas (casa e jogador, depois a mata). Três níveis de qualidade e um modo Auto que mede e escolhe (`r3d/qualidade.js`); `?3d=1&perf=1` mostra o custo de cada quadro. Ainda não vai para o site publicado, e lá o menu mostra a opção desligada. Three.js fica em `r3d/vendor/`
+- `r3d/` – visual **3D**: módulo ES que o `game.js` só baixa por http(s), com WebGL2. É o padrão para quem nunca escolheu um visual e tem um computador que aguenta (`PADRAO_3D` no `game.js`); a escolha no menu Visual manda sempre, e `?3d=1` / `?3d=0` valem para uma visita. Tem chão, lago, céu, câmera, construções, recintos, árvores, capim, lavoura, os bichos da fazenda e da mata, a pesca, o jogador com as ferramentas, a hora do dia (sol, lua e lâmpadas), a chuva, as partículas, o alvo com contorno e as etiquetas; abre em duas etapas (casa e jogador, depois a mata). Três níveis de qualidade e um modo Auto que mede e escolhe (`r3d/qualidade.js`); `?3d=1&perf=1` mostra o custo de cada quadro. Ainda não vai para o site publicado, e lá o menu mostra a opção desligada. Three.js fica em `r3d/vendor/`
 - `manifest.webmanifest`, `pwa/` – app instalável (nome, cores, ícones) · `tools/` – build do site e do service worker · `.github/workflows/pages.yml` – deploy
 
 ## Música e animações

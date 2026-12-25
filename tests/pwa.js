@@ -7,15 +7,18 @@
      3) NOVO DEPLOY (v2, com um marcador no game.js): servidor de volta com a v2 → recarrega: o HTML novo chega apesar do max-age (rede primeiro), o SW v2 assume,
         apaga o cache da v1 e deixa um cache de OUTRO projeto em paz → o jogo carregado é o código novo e o SAVE continua igual (o SW nunca toca o localStorage)
      4) offline de novo, agora na v2
+     5) VISUAL 3D: até aqui nada dele foi baixado; o botão "Baixar 3D" guarda tudo; com o servidor derrubado o 3D abre
+     6) deploy só do 3D: a aba aberta ainda abre o 3D dela; a página nova completa sozinha o que mudou e abre offline
+     7) "Apagar" esvazia; aba antiga que nunca baixou o 3D, depois de um deploy, recebe o aviso de recarregar e segue em 2D
+   Os passos 5 a 7 precisam de WebGL2 (sem placa de vídeo o Chrome desenha por software, bem mais devagar).
    Código de saída 0 = passou. Limpa o perfil e os sites temporários ao terminar. */
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), cp = require('child_process');
 const lib = require('./lib');
 const { build } = require('../tools/build-site.js');
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const { sleep, TYPES, attach } = require('./cdp');
 const PORT = 9300 + Math.floor(Math.random() * 400), HTTP_PORT = PORT + 500;
 let pass = 0, fail = 0; const ok = (name, cond, detail) => { cond ? pass++ : fail++; console.log((cond ? 'ok     ' : 'FALHOU ') + name + (cond || detail === undefined ? '' : '  → ' + detail)); };
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 /* servidor trocável: `site.dir` aponta para o deploy no ar; `down()`/`up()` derrubam e sobem de verdade (sem servidor = sem rede) */
 function makeServer(site) {
@@ -33,14 +36,6 @@ function makeServer(site) {
   };
 }
 async function cdpJson(p, method) { for (let i = 0; i < 60; i++) { try { const r = await fetch('http://127.0.0.1:' + PORT + p, { method: method || 'GET' }); return await r.json(); } catch (e) { await sleep(200); } } throw new Error('Chrome não respondeu'); }
-async function attach(target) {
-  const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-  let id = 0; const pend = {}; ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; } };
-  const send = (method, params) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
-  const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300)); return r.result.result.value; };
-  const until = async (expr, ms = 20000) => { const t0 = Date.now(); for (;;) { try { if (await ev(expr)) return true; } catch (e) { /* página carregando */ } if (Date.now() - t0 > ms) return false; await sleep(150); } };
-  return { send, ev, until, close: () => ws.close() };
-}
 const cacheNames = tab => tab.ev(`caches.keys().then(k => k.sort())`);
 
 async function main() {
@@ -48,13 +43,17 @@ async function main() {
   const chrome = lib.findChrome(chromeArg), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'fazenda-pwa-prof-')), work = fs.mkdtempSync(path.join(os.tmpdir(), 'fazenda-pwa-site-'));
   const v1 = build(path.join(work, 'v1'), { version: 'v1' }), v2 = build(path.join(work, 'v2'), { version: 'v2' });
   fs.appendFileSync(path.join(v2.outDir, 'game.js'), '\n;window.__deploy = "v2";\n');           // o "código novo" do deploy 2
+  const v3 = build(path.join(work, 'v3'), { version: 'v2', version3d: 'nova' }), v4 = build(path.join(work, 'v4'), { version: 'v2', version3d: 'quarta' });      // deploys que só mudam o 3D
+  fs.appendFileSync(path.join(v3.outDir, 'game.js'), '\n;window.__deploy = "v2";\n'); fs.appendFileSync(path.join(v3.outDir, 'r3d-nova', 'main.js'), '\n;window.__r3d = "nova";\n');
   const site = { dir: v1.outDir }, server = makeServer(site), URL = 'http://127.0.0.1:' + HTTP_PORT + '/index.html?debug';
   await server.up();
-  const child = cp.spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + prof, '--remote-debugging-port=' + PORT, 'about:blank'], { stdio: 'ignore' });
+  const child = cp.spawn(chrome, ['--headless=new', '--enable-unsafe-swiftshader', '--window-size=1000,700', '--no-first-run', '--user-data-dir=' + prof, '--remote-debugging-port=' + PORT, 'about:blank'], { stdio: 'ignore' });
   let tab = null;
   try {
     await cdpJson('/json/version');
-    tab = await attach(await cdpJson('/json/new?' + URL, 'PUT')); await tab.send('Page.enable', {});
+    tab = await attach((await cdpJson('/json/new?about:blank', 'PUT')).webSocketDebuggerUrl); await tab.send('Page.enable', {});
+    await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `if (!localStorage.getItem('fazenda_las:v2:cfg')) localStorage.setItem('fazenda_las:v2:cfg', '{"visual":"2d"}')` });      // quem joga em 2D: é dele a promessa de não baixar nada do 3D
+    await tab.send('Page.navigate', { url: URL });
     const boot = () => tab.until(`!document.getElementById('btnNew').disabled`, 40000);
     const reload = async () => { await tab.send('Page.reload', { ignoreCache: false }); await sleep(300); };
 
@@ -97,6 +96,33 @@ async function main() {
     /* ---- 4) offline na v2 ---- */
     await server.down(); await reload();
     ok('OFFLINE v2: abre, é o código novo e o save está lá', await boot() && await tab.ev(`window.__deploy`) === 'v2' && await tab.ev(`!document.getElementById('btnContinue').classList.contains('hidden')`));
+
+    /* ---- 5) baixar o 3D e jogar offline ---- */
+    const e3d = () => server.hits.filter(h => /^(r3d-|assets3d\/)/.test(h)), joga = async () => { await boot(); await tab.ev(`document.getElementById('btnContinue').click()`); return tab.until(`!!window.__game`, 30000); };
+    const visual = () => tab.ev(`(() => { __game.closeModal(); __game.openMenu(); document.querySelector('#modalBox [data-a=visual]').click(); })()`), texto = () => tab.ev(`(document.getElementById('baixaTxt') || {}).textContent`), clica = a => tab.ev(`document.querySelector('#modalBox [data-a=${a}]').click()`);
+    const modo = v => tab.ev(`(() => { const o = document.querySelector('#modalBox input[name=visual][value="${v}"]'); o.checked = true; o.dispatchEvent(new Event('input', { bubbles: true })); })()`), abriu = () => tab.until(`!!__game.r3d`, 60000);
+    ok('2D: instalar, jogar offline e atualizar não baixou nenhum arquivo do 3D', e3d().length === 0, e3d().slice(0, 3).join(' '));
+    await server.up(); await reload(); await joga(); await visual();
+    ok('3D: a janela Visual mostra o tamanho antes de baixar', await tab.until(`/^Ocupa \\d+ MB/.test(document.getElementById('baixaTxt').textContent)`), await texto());
+    await clica('baixa3d');
+    ok('3D: "Baixar 3D" guardou tudo e o botão virou "Apagar"', await tab.until(`/^Pronto/.test(document.getElementById('baixaTxt').textContent) && !!document.querySelector('#modalBox [data-a=apaga3d]')`, 60000), await texto());
+    const n3 = v2.files3d.length - 2; ok('3D: cada arquivo foi pedido uma vez só, e o cache tem todos', e3d().length === n3 && await tab.ev(`caches.open('fazenda3d').then(c => c.keys()).then(k => k.length)`) === n3, e3d().length + ' pedidos, ' + n3 + ' arquivos');
+    await server.down(); await reload(); await joga(); await visual(); await modo('3d');
+    ok('OFFLINE: o 3D abre com o servidor derrubado', await abriu(), await tab.ev(`document.body.innerText.slice(0, 200)`));
+    ok('OFFLINE: a mata e os bichos também chegaram', await tab.until(`document.getElementById('carga3d').classList.contains('hidden') && __game.r3d.bichos && __game.r3d.bichos.vivos.size > 0`, 60000)); await modo('2d');
+
+    /* ---- 6) deploy só do 3D, com a aba aberta ---- */
+    site.dir = v3.outDir; await server.up(); server.hits.length = 0; await modo('3d');
+    ok('DEPLOY do 3D: a aba aberta ainda abre a versão dela', await abriu() && await tab.ev(`!window.__r3d`)); await modo('2d'); await reload(); await boot();
+    ok('DEPLOY do 3D: o service worker e o cache do 2D não mudaram', !server.hits.some(h => h.startsWith('assets/')) && (await cacheNames(tab)).includes('fazenda-las-v2'));
+    ok('DEPLOY do 3D: quem tinha baixado recebe a versão nova sozinho, e só o que mudou', await tab.until(`caches.open('fazenda3d').then(c => c.keys()).then(k => k.filter(r => r.url.includes('/r3d-nova/')).length === ${Object.keys(v3.lista3d.codigo).length + 1})`, 30000) && !server.hits.some(h => h.startsWith('assets3d/')));
+    await server.down(); await reload(); await joga(); await visual(); await modo('3d'); ok('OFFLINE: abre a versão nova do 3D', await abriu() && await tab.ev(`window.__r3d`) === 'nova'); await modo('2d');
+
+    /* ---- 7) apagar; aba antiga sem o 3D ---- */
+    await server.up(); await clica('apaga3d'); ok('3D: "Apagar" libera o espaço', await tab.until(`caches.has('fazenda3d').then(t => !t)`) && await tab.until(`!!document.querySelector('#modalBox [data-a=baixa3d]:not(:disabled)')`), await texto());
+    await reload(); await joga(); site.dir = v4.outDir; await tab.ev(`caches.delete('fazenda3d')`); await visual(); await tab.until(`!/Vendo/.test(document.getElementById('baixaTxt').textContent)`);
+    ok('aba antiga: o botão avisa para recarregar', /recarregue/.test(await texto()), await texto()); await modo('3d');
+    ok('aba antiga: pedir o 3D avisa para recarregar e o jogo segue em 2D', await tab.until(`/recarregue a página/.test(document.body.innerText)`) && await tab.ev(`!__game.r3d && __game.S.gold === 4400`), await tab.ev(`document.body.innerText.slice(0, 200)`));
   } catch (e) { ok('EXCEÇÃO no teste', false, e && e.stack || e); }
   try { tab && tab.close(); } catch (e) { /* ignora */ }
   child.kill(); await server.down(); await sleep(800);

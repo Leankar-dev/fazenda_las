@@ -20,6 +20,12 @@ test('Auto: liso a 60 por segundo, não desce; 10% de quadros lentos em duas jan
   for (let k = 0; k < 6; k++) assert.deepStrictEqual([janela(33), janela(16.7)], [false, false], 'tropeços soltos não somam'); assert.deepStrictEqual([janela(33), janela(33)], [false, true]);
   assert.strictEqual(criaAuto('xx').nivel(), 'baixa');
 });
+test('Auto: o veredito para quem não escolheu o 3D', async () => {
+  const { criaAuto } = await abre('qualidade.js'), v = (inicio, s, ms, o) => { const a = criaAuto(inicio); joga(a, s, ms, o); return a.veredito(); };
+  assert.strictEqual(v('media', 55, 16.7), null, 'cedo demais'); assert.strictEqual(v('media', 70, 16.7), 'sim'); assert.strictEqual(v('baixa', 14, 40), null, 'duas janelas ruins ainda não'); assert.strictEqual(v('baixa', 19, 40), 'nao');
+  assert.strictEqual(v('alta', 26, 40), null, 'lento acima da Baixa: primeiro desce'); assert.strictEqual(v('alta', 60, 40), 'nao'); assert.strictEqual(v('baixa', 70, 40, { trabalho: 4 }), 'sim', 'o navegador é que segura os quadros: não é culpa do 3D');
+  const a = criaAuto('baixa'); joga(a, 70, 16.7); assert.strictEqual(a.veredito(), 'sim'); joga(a, 200, 50); assert.strictEqual(a.veredito(), 'sim', 'vale o primeiro');
+});
 test('Auto: só sobe depois de 60 s SEGUIDOS de folga', async () => {
   const { criaAuto } = await abre('qualidade.js'); let a = criaAuto('baixa'), r = joga(a, 70, 16.7); assert.strictEqual(r.length, 1); assert.ok(r[0][0] >= 60 && r[0][0] <= 68, r.join()); assert.strictEqual(a.nivel(), 'media');
   a = criaAuto('baixa'); assert.deepStrictEqual([...joga(a, 50, 16.7), ...joga(a, 6, 20.5), ...joga(a, 50, 16.7)], [], 'um trecho menos liso recomeça a conta');

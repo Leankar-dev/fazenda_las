@@ -19,7 +19,7 @@ const built = (opts) => { const d = tmp(); dirs.push(d); return Object.assign(bu
 /* ============================ build ============================ */
 test('build: publica só o necessário (nada de docs, tests, tools, .github, .jpeg, README) e todos os assets', () => {
   const b = built(), all = listAll(b.dir);
-  for (const f of all) assert.ok(/^(index\.html|style\.css|art\.js|animais\.js|pesca\.js|rebanho\.js|floresta.js|fauna.js|save.js|game\.js|manifest\.webmanifest|service-worker\.js|pwa\/[^/]+|assets\/.+)$/.test(f), 'arquivo inesperado publicado: ' + f);
+  for (const f of all) assert.ok(/^(index\.html|style\.css|art\.js|animais\.js|pesca\.js|rebanho\.js|floresta.js|fauna.js|save.js|game\.js|manifest\.webmanifest|service-worker\.js|pwa\/[^/]+|assets\/.+|r3d-[0-9a-f]{12}\/.+|assets3d\/.+)$/.test(f), 'arquivo inesperado publicado: ' + f);
   assert.ok(!all.some(f => /\.jpe?g$/i.test(f)), 'nenhum .jpeg');
   const src = listAll(path.join(ROOT, 'assets')); assert.deepStrictEqual(all.filter(f => f.startsWith('assets/')).map(f => f.slice(7)), src, 'os assets publicados são exatamente os do repositório (caixa dos nomes incluída)');
   for (const f of ['index.html', 'service-worker.js', 'manifest.webmanifest', 'pwa/icon-192.png', 'pwa/icon-512.png', 'pwa/icon-maskable-512.png', 'pwa/icon-180.png']) assert.ok(all.includes(f), 'falta ' + f);
@@ -48,7 +48,7 @@ test('build: manifesto válido — ícones existem e têm o tamanho declarado; s
 test('service worker: marcadores trocados, lista de arquivos == o que foi publicado (nenhum a mais, nenhum a menos) e o código vai com ?v=', () => {
   const b = built({ version: 'v1' }), sw = fs.readFileSync(path.join(b.dir, 'service-worker.js'), 'utf8');
   assert.ok(sw.includes("const VERSION = 'v1';") && !/__VERSION__|__PRECACHE__/.test(sw));
-  const files = listAll(b.dir).filter(f => f !== 'service-worker.js'), pre = b.precache.map(u => u.split('?')[0]).sort();
+  const files = listAll(b.dir).filter(f => f !== 'service-worker.js' && !b.files3d.includes(f)), pre = b.precache.map(u => u.split('?')[0]).sort();
   assert.deepStrictEqual(pre, files); assert.strictEqual(new Set(b.precache).size, b.precache.length, 'sem duplicados');
   for (const f of ['style.css', 'art.js', 'animais.js', 'pesca.js', 'rebanho.js', 'floresta.js', 'fauna.js', 'save.js', 'game.js']) assert.ok(b.precache.includes(f + '?v=v1'));
   assert.ok(b.precache.includes('index.html') && !b.precache.includes('service-worker.js'), 'o SW não guarda a si mesmo');
@@ -60,11 +60,40 @@ test('build: falha (código 1) se o index.html deixar de citar um arquivo de có
   const proj = path.join(d, 'p'); fs.mkdirSync(proj); fs.cpSync(path.join(ROOT, 'tools'), path.join(proj, 'tools'), { recursive: true });
   for (const f of ['style.css', 'art.js', 'animais.js', 'pesca.js', 'rebanho.js', 'floresta.js', 'fauna.js', 'save.js', 'game.js', 'manifest.webmanifest']) fs.copyFileSync(path.join(ROOT, f), path.join(proj, f));
   fs.cpSync(path.join(ROOT, 'pwa'), path.join(proj, 'pwa'), { recursive: true }); fs.mkdirSync(path.join(proj, 'assets')); fs.copyFileSync(path.join(ROOT, 'assets', 'tile_bare.png'), path.join(proj, 'assets', 'tile_bare.png'));
+  for (const f of ['r3d/main.js', 'assets3d/manifesto.json']) { fs.mkdirSync(path.join(proj, path.dirname(f))); fs.copyFileSync(path.join(ROOT, f), path.join(proj, f)); }
   fs.writeFileSync(path.join(proj, 'index.html'), html.replace('<script src="game.js"></script>', ''));
   const r = cp.spawnSync(process.execPath, [path.join(proj, 'tools', 'build-site.js'), '--out=_site'], { encoding: 'utf8' });
   assert.strictEqual(r.status, 1, r.stdout + r.stderr); assert.match(r.stderr, /8 de 9/);
   fs.writeFileSync(path.join(proj, 'index.html'), html); const ok = cp.spawnSync(process.execPath, [path.join(proj, 'tools', 'build-site.js'), '--out=_site'], { encoding: 'utf8' });
   assert.strictEqual(ok.status, 0, ok.stderr);
+});
+
+/* ============================ o visual 3D no site (fase 11) ============================ */
+test('3D: vai ao ar numa pasta com a versão no nome, com os créditos, e NADA dele entra no que o 2D baixa', () => {
+  const b = built(), all = listAll(b.dir); assert.match(b.pasta3d, /^r3d-[0-9a-f]{12}$/); assert.ok(!all.some(f => f.startsWith('r3d/')), 'r3d/ sem versão misturaria módulos novos e antigos');
+  assert.ok(!b.precache.some(u => /3d/i.test(u)), 'o 3D não entra no precache'); assert.ok(!b.files.some(f => /3d/i.test(f)));
+  assert.deepStrictEqual(all.filter(f => /^(r3d-|assets3d\/)/.test(f)), [...b.files3d].sort());
+  for (const f of [b.pasta3d + '/vendor/LICENSE-three.txt', 'assets3d/CREDITOS.md']) assert.ok(all.includes(f), 'a licença tem de ir junto: ' + f);
+  assert.ok(fs.readFileSync(path.join(b.dir, 'index.html'), 'utf8').includes('<meta name="fazenda-3d" content="' + b.pasta3d + '">')); assert.ok(!fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').includes('fazenda-3d'));
+});
+test('3D: lista.json bate com os arquivos publicados (nome, tamanho e hash) e cabe com folga no limite do cache', () => {
+  const b = built(), l = JSON.parse(fs.readFileSync(path.join(b.dir, b.pasta3d, 'lista.json'), 'utf8')), le = f => fs.readFileSync(path.join(b.dir, f));
+  for (const [f, n] of Object.entries(l.codigo)) assert.strictEqual(le(b.pasta3d + '/' + f).length, n, f);
+  for (const [f, [h, n]] of Object.entries(l.assets)) { const d = le('assets3d/' + f); assert.strictEqual(d.length, n, f); assert.strictEqual(require('crypto').createHash('sha256').update(d).digest('hex').slice(0, 12), h, f); }
+  const n = Object.keys(l.codigo).length, a = Object.keys(l.assets).length; assert.strictEqual(n + a + 1 + 2, b.files3d.length, 'só a lista e os 2 textos ficam de fora');
+  const lim = +fs.readFileSync(path.join(b.dir, 'service-worker.js'), 'utf8').match(/LIMITE_3D = (\d+)/)[1]; assert.ok(a + 2 * (n + 1) < lim * .75, 'aumente o LIMITE_3D: ' + (a + 2 * (n + 1)) + ' de ' + lim);
+});
+test('3D: todo import e todo asset citado existe com a MESMA caixa de letras (o Pages diferencia maiúsculas; o Windows não)', () => {
+  const cod = new Set(listAll(path.join(ROOT, 'r3d'))), as = new Set(listAll(path.join(ROOT, 'assets3d'))); let n = 0;
+  for (const f of cod) if (f.endsWith('.js')) for (const m of fs.readFileSync(path.join(ROOT, 'r3d', f), 'utf8').matchAll(/^(?:import|export|\}).*?from\s+'(\.[^']+)'/gm)) { n++; const alvo = path.posix.join(path.posix.dirname(f), m[1]); assert.ok(cod.has(alvo), f + ' importa ' + m[1]); }
+  assert.ok(n > 60, 'imports lidos: ' + n);
+  for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'assets3d/manifesto.json'), 'utf8')).modelos)) assert.ok(as.has(v.arquivo), k + ': ' + v.arquivo);
+  for (const k of fs.readFileSync(path.join(ROOT, 'r3d/terreno.js'), 'utf8').match(/nomes = \[([^\]]+)\]/)[1].match(/\w+/g)) for (const s of ['_cor', '_normal']) assert.ok(as.has('terreno/' + k + s + '.webp'), k + s);
+  assert.ok(as.has('terreno/ceu.hdr'));
+});
+test('3D: mudar só o 3D muda a pasta dele, mas não a versão do site nem o service worker (quem joga em 2D não baixa tudo de novo)', () => {
+  const a = built(), b = built({ version3d: 'outra' }); assert.strictEqual(b.pasta3d, 'r3d-outra'); assert.strictEqual(a.version, b.version); assert.strictEqual(a.pasta3d, built().pasta3d, 'determinístico');
+  const sw = x => fs.readFileSync(path.join(x.dir, 'service-worker.js'), 'utf8'); assert.strictEqual(sw(a), sw(b));
 });
 
 /* ============================ sprites do cavalo (sheet) ============================ */
@@ -190,23 +219,26 @@ test('assets: toda imagem citada por literal no código existe com a CAIXA exata
 /* ============================ service worker (sandbox) ============================ */
 const ORIGIN = 'https://leankar-dev.github.io', BASE = ORIGIN + '/fazenda_las/';
 class Req { constructor(u, init = {}) { this.url = new URL(u, BASE).href; this.method = init.method || 'GET'; this.mode = init.mode || 'cors'; this.cache = init.cache || 'default'; } }
-class Res { constructor(body, init = {}) { this.body = body; this.ok = init.ok !== false; this.type = init.type || 'basic'; this.status = this.ok ? 200 : 404; } text() { return Promise.resolve(this.body); } clone() { return new Res(this.body, { ok: this.ok, type: this.type }); } }
+class Res { constructor(body, init = {}) { this.body = body; this.ok = init.ok !== false; this.type = init.type || 'basic'; this.status = this.ok ? 200 : 404; } text() { return Promise.resolve(this.body); } async json() { return JSON.parse(this.body); } async arrayBuffer() { return new TextEncoder().encode(this.body).buffer; } clone() { return new Res(this.body, { ok: this.ok, type: this.type }); } }
 const stripQ = u => u.split('?')[0];
 class FakeCache {
   constructor() { this.m = new Map(); }
   key(r) { return typeof r === 'string' ? new URL(r, BASE).href : r.url; }
   async addAll(reqs) { for (const r of reqs) { const res = await fakeNet(r); if (!res.ok) throw new Error('addAll: ' + r.url + ' → ' + res.status); this.m.set(r.url, res); } }
   async put(r, res) { this.m.set(this.key(r), res); }
+  async keys() { return [...this.m.keys()].map(url => ({ url })); }
+  async delete(r) { return this.m.delete(this.key(r)); }
   async match(r, o = {}) { const k = this.key(r); if (this.m.has(k)) return this.m.get(k); if (o.ignoreSearch) for (const [u, v] of this.m) if (stripQ(u) === stripQ(k)) return v; }
 }
 let net, caches, netLog;
 async function fakeNet(r) { netLog.push(r.url); const h = net(r); if (h instanceof Error) throw h; return h; }
 
 /* monta um SW da versão `ver` (build real) dentro de uma sandbox que compartilha `caches` e a "rede" `net(req)` */
+const prontos = {};      // montar o site copia 40 MB: uma vez por versão
 function loadSW(ver, htmlFor) {
-  const b = built({ version: ver }), src = fs.readFileSync(path.join(b.dir, 'service-worker.js'), 'utf8'), handlers = {};
+  const b = prontos[ver] ||= built({ version: ver }), src = fs.readFileSync(path.join(b.dir, 'service-worker.js'), 'utf8'), handlers = {};
   const self = { location: new URL('service-worker.js', BASE), addEventListener: (t, fn) => { handlers[t] = fn; }, skipWaiting: async () => { self.skipped = true; }, clients: { claim: async () => { self.claimed = true; } } };
-  const ctx = vm.createContext({ self, caches, Request: Req, Response: Res, URL, Promise, setTimeout, clearTimeout, fetch: (r, o) => fakeNet(Object.assign(r instanceof Req ? r : new Req(r), o || {})) });
+  const ctx = vm.createContext({ self, caches, Request: Req, Response: Res, URL, Promise, setTimeout, clearTimeout, crypto: globalThis.crypto, Uint8Array, fetch: (r, o) => fakeNet(Object.assign(r instanceof Req ? r : new Req(r), o || {})) });
   vm.runInContext(src, ctx);
   const fire = async (type, ev) => { const ps = []; ev.waitUntil = p => ps.push(p); ev.respondWith = p => { ev.response = p; }; handlers[type](ev); await Promise.all(ps); return ev.response; };
   return { b, self, install: () => fire('install', {}), activate: () => fire('activate', {}), fetch: (req) => fire('fetch', { request: req }) };
@@ -265,6 +297,39 @@ test('SW: rede travada (sem resposta) cai no cache depois do limite, em vez de d
   net = r => (r.mode === 'navigate' ? new Promise(() => { /* nunca responde */ }) : srv.handler(r));
   const t0 = Date.now(); const res = await a.fetch(new Req(BASE, { mode: 'navigate' })); const dt = Date.now() - t0;
   assert.ok((await res.text()).includes('jogo v1')); assert.ok(dt >= 3500 && dt < 8000, 'esperou ~4 s: ' + dt);
+});
+
+/* ---- o cache do 3D: lista falsa pequena, para as regras ficarem à vista ---- */
+const h12 = t => require('crypto').createHash('sha256').update(t).digest('hex').slice(0, 12);
+const site3d = () => { const s = { ver: 'a', assets: { 'x.glb': 'vaca 1' }, online: true, velho: null, cheio: false };
+  s.lista = () => ({ codigo: { 'main.js': 1 }, assets: Object.fromEntries(Object.entries(s.assets).map(([f, t]) => [f, [h12(t), t.length]])) });
+  s.url = f => 'assets3d/' + f + '?v=' + h12(s.assets[f]);
+  s.net = r => { if (!s.online) return new Error('offline'); const p = stripQ(r.url).slice(BASE.length), nao = new Res('', { ok: false });
+    if (p.startsWith('r3d-')) return !p.startsWith('r3d-' + s.ver + '/') ? nao : new Res(p.endsWith('lista.json') ? JSON.stringify(s.lista()) : 'codigo ' + s.ver);
+    const f = p.slice(9); return !(f in s.assets) ? nao : new Res(s.velho !== null && r.cache !== 'reload' ? s.velho : s.assets[f]); };
+  return s; };
+const guardados = async () => (await (await caches.open('fazenda3d')).keys()).map(r => r.url.slice(BASE.length)).sort();
+const pede = async (sw, u) => (await sw.fetch(new Req(u))).text();
+test('SW 3D: guarda conforme o uso, num cache à parte que o activate não apaga, e depois serve sem rede', async () => {
+  const s = site3d(); reset(s.net); const a = loadSW('v1'); assert.strictEqual(await pede(a, 'r3d-a/main.js'), 'codigo a'); assert.strictEqual(await pede(a, s.url('x.glb')), 'vaca 1');
+  await a.activate(); assert.deepStrictEqual(await guardados(), [s.url('x.glb'), 'r3d-a/main.js'].sort());
+  s.online = false; assert.strictEqual(await pede(a, 'r3d-a/main.js'), 'codigo a'); assert.strictEqual(await pede(a, s.url('x.glb')), 'vaca 1'); await assert.rejects(a.fetch(new Req('r3d-a/outro.js')), /offline/);
+});
+test('SW 3D: a lista de uma versão nova limpa o que ela não cita, mas poupa a pasta de código anterior (aba aberta) e os assets iguais', async () => {
+  const s = site3d(); s.assets['y.glb'] = 'porco'; reset(s.net); const a = loadSW('v1'), abre = async () => { for (const u of ['r3d-' + s.ver + '/lista.json', 'r3d-' + s.ver + '/main.js', ...Object.keys(s.assets).map(s.url)]) await pede(a, u); };
+  await abre(); const vaca1 = s.url('x.glb'), porco = s.url('y.glb'); s.ver = 'b'; s.assets['x.glb'] = 'vaca 2'; netLog = []; await abre();
+  assert.ok(!netLog.some(u => u.includes('y.glb')), 'o porco não mudou: não baixa de novo'); let g = await guardados(); assert.ok(!g.includes(vaca1) && g.includes(porco) && g.includes(s.url('x.glb')));
+  assert.strictEqual(await pede(a, 'r3d-a/main.js'), 'codigo a', 'a aba aberta com a versão a ainda abre o 3D'); s.ver = 'c'; await abre(); g = await guardados();
+  assert.ok(!g.some(u => u.startsWith('r3d-a/')) && g.includes('r3d-b/main.js') && g.includes('r3d-c/main.js'), g.join(' '));
+});
+test('SW 3D: conteúdo que não bate com o hash (CDN atrasada depois do deploy) é pedido de novo; se continuar errado, serve mas não guarda', async () => {
+  const s = site3d(); s.velho = 'vaca 0'; reset(s.net); const a = loadSW('v1'); assert.strictEqual(await pede(a, s.url('x.glb')), 'vaca 1', 'a segunda tentativa pula o cache HTTP'); assert.strictEqual((await guardados()).length, 1);
+  reset(s.net); const u = s.url('x.glb'); s.assets['x.glb'] = 'vaca 9'; assert.strictEqual(await pede(loadSW('v1'), u), 'vaca 9'); assert.deepStrictEqual(await guardados(), []);
+});
+test('SW 3D: 404 não é guardado; sem espaço o jogo segue pela rede; passou do limite, saem os mais antigos', async () => {
+  const s = site3d(); reset(s.net); const a = loadSW('v1'); assert.strictEqual((await a.fetch(new Req('r3d-velha/main.js'))).ok, false); assert.deepStrictEqual(await guardados(), []);
+  const c = await caches.open('fazenda3d'), put = c.put; c.put = async () => { throw new Error('QuotaExceededError'); }; assert.strictEqual(await pede(a, s.url('x.glb')), 'vaca 1'); c.put = put;
+  for (let i = 0; i < 405; i++) await pede(a, 'r3d-a/m' + i + '.js'); const g = await guardados(); assert.strictEqual(g.length, 400); assert.ok(!g.includes('r3d-a/m4.js') && g.includes('r3d-a/m5.js') && g.includes('r3d-a/m404.js'));
 });
 
 (async () => {

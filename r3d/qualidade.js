@@ -13,17 +13,19 @@ export const percentil = (l, f) => { const o = [...l].sort((a, b) => a - b); ret
    · um tropeço passageiro (um bicho novo chegando, outro programa) enche uma janela só: para descer são precisas duas seguidas. Muito ruim (45 ms), basta uma;
    · se subiu e teve de descer de novo, espera o dobro antes da próxima tentativa: sem isso o jogo engasgaria de minuto em minuto, para sempre;
    · quadro lento nem sempre é culpa do 3D (o navegador economizando bateria trava em 30 por segundo). Quando dá para cronometrar e o trabalho é pequeno, descer não ajudaria: fica. */
-export const JANELA = 5000, LENTO = 22, PESSIMO = 45, LISO = 19, FOLGA = 60000, FOLGA_MAX = 960000, ASSENTA = 2000, SOBRA = { media: 10.5, alta: 6.5 }, LEVE = 9;      // SOBRA: com quanto trabalho ainda cabe subir para cada nível (a alta custa ~1,3 vez a média, e mais ainda em tela densa)
+export const JANELA = 5000, LENTO = 22, PESSIMO = 45, LISO = 19, FOLGA = 60000, FOLGA_MAX = 960000, ASSENTA = 2000, SOBRA = { media: 10.5, alta: 6.5 }, LEVE = 9, REPROVA = 30, PROVA = 60000;      // SOBRA: com quanto trabalho ainda cabe subir para cada nível (a alta custa ~1,3 vez a média, e mais ainda em tela densa)
+/* Veredito, para quem não escolheu o 3D: 'nao' se 3 janelas seguidas na Baixa têm 1 quadro em 20 acima de 30 ms; 'sim' com 60 s bons somados. Vale o primeiro que vier */
 export function criaAuto(inicio) {
-  let i = Math.max(0, ORDEM.indexOf(inicio)), l = [], soma = 0, ignora = ASSENTA, folga = 0, espera = FOLGA, subiu = false, ruins = 0; const zera = () => { l = []; soma = 0; };
+  let i = Math.max(0, ORDEM.indexOf(inicio)), l = [], soma = 0, ignora = ASSENTA, folga = 0, espera = FOLGA, subiu = false, ruins = 0, bom = 0, mau = 0, veredito = null; const zera = () => { l = []; soma = 0; };
   const muda = d => { i += d; subiu = d > 0; folga = ruins = 0; ignora = ASSENTA; return ORDEM[i]; };
+  const julga = (p, ms, leve) => { if (!i && p > REPROVA && !leve) { if (++mau === 3) veredito ||= 'nao'; } else if (!i || p <= LENTO) { mau = 0; bom += ms; if (bom >= PROVA) veredito ||= 'sim'; } };
   return {
-    nivel: () => ORDEM[i], espera: () => espera,
+    veredito: () => veredito, nivel: () => ORDEM[i], espera: () => espera,
     /* ms = desde o quadro anterior · trabalho = ms que o 3D gastou de fato (o maior entre processador e placa), ou null se não dá para saber. Devolve o nível novo, ou null */
     quadro(ms, trabalho = null) {
       if (ms > 1000) { zera(); ignora = ASSENTA; return null; }      // a aba estava escondida
       if (ignora > 0) { ignora -= ms; return null; }
-      l.push(ms); soma += ms; if (soma < JANELA) return null; const p = percentil(l, .95); folga += soma; zera();
+      l.push(ms); soma += ms; if (soma < JANELA) return null; const p = percentil(l, .95); folga += soma; julga(p, soma, trabalho !== null && trabalho < LEVE); zera();
       if (p > LENTO) { folga = 0; if (!i || trabalho !== null && trabalho < LEVE) return null; if (++ruins < 2 && p < PESSIMO) return null; if (subiu) espera = Math.min(FOLGA_MAX, espera * 2); return muda(-1); }
       ruins = 0; if (i === ORDEM.length - 1 || p > LISO || trabalho !== null && trabalho > SOBRA[ORDEM[i + 1]]) folga = 0; else if (folga >= espera) return muda(1);
       return null;

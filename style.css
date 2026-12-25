@@ -312,7 +312,8 @@ button.big.red { background: linear-gradient(#e0654a, #a8301a); border-color: #6
 .opcao.off { opacity: .6; cursor: default; }
 .opcao input[type="radio"], .opcao input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #4d8a2a; }
 .opcao small { display: block; line-height: 1.25; }
-.opcao.faixa { grid-column: 1 / -1; }
+.opcao.faixa, .opcao.baixa { grid-column: 1 / -1; }
+.opcao.baixa { justify-content: space-between; cursor: default; }
 .opcao input[type="range"] { flex: 1; min-width: 0; height: 30px; accent-color: #4d8a2a; touch-action: pan-x; }
 .opcao output { width: 44px; text-align: right; font-weight: bold; }
 

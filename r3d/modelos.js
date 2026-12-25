@@ -2,7 +2,7 @@
    Os GLB são comprimidos com quantização: a escala está no NÓ. Por isso cada malha vem com a sua matriz `m4` (nó → modelo), que quem instancia tem de multiplicar. */
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
-import { Vector3 } from './vendor/three.module.js';
+import { DefaultLoadingManager, Vector3 } from './vendor/three.module.js';
 
 /* O "corpo": a caixa do que o jogador toca, só entre `baixo` e `alto` metros do chão (beiral de telhado não conta). Corta as arestas nessas alturas: uma parede é um triângulo grande, sem vértice no meio. */
 export function corpoDe(malhas, baixo = .05, alto = 1.3) {
@@ -20,7 +20,7 @@ export function corpoDe(malhas, baixo = .05, alto = 1.3) {
 export const malhasDe = cena => { const l = []; cena.updateMatrixWorld(true); cena.traverse(o => { if (o.isMesh) { let no = o; while (no.parent && no.parent !== cena) no = no.parent; l.push({ geo: o.geometry, mat: o.material, m4: o.matrixWorld.clone(), no: no.name }); } }); return l; };      // no = o nó do GLB (`frutos`, `estagio_2`...)
 
 export async function criaModelos(pasta) {
-  const r = await fetch(pasta + 'manifesto.json'); if (!r.ok) throw new Error('assets3d/manifesto.json: ' + r.status);
+  const r = await fetch(DefaultLoadingManager.resolveURL(pasta + 'manifesto.json')); if (!r.ok) throw new Error('assets3d/manifesto.json: ' + r.status);
   const lista = (await r.json()).modelos, gltf = new GLTFLoader(), cache = new Map(); gltf.setMeshoptDecoder(MeshoptDecoder); let fim = false;
   const solta = cena => { const vistos = new Set(); cena.traverse(o => { if (!o.isMesh) return; vistos.add(o.geometry); for (const m of [].concat(o.material)) { vistos.add(m); for (const k in m) if (m[k] && m[k].isTexture) vistos.add(m[k]); } }); for (const x of vistos) x.dispose(); };
   async function abre(nome) {

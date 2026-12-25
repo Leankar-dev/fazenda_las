@@ -32,8 +32,8 @@ import { criaPerf, quer as querPerf } from './perf.js';
 export const ARQUIVOS = [39, 39];
 
 /* textos, rotulos = camadas em HTML · quadro = o de montaQuadro(), que é sempre o mesmo objeto atualizado · opcoes = { qualidade ('auto' ou um nível), inicio (o nível em que o Auto começa), sombras, capim, sens, invX, invY, calmo }
-   progresso(fração, etapa 1|2) · falhou(erro) = a segunda etapa quebrou, com o 3D já aberto · mudouNivel(nivel) = o Auto trocou de nível */
-export async function cria({ canvas, textos, rotulos, manifesto, opcoes, mapa, quadro, progresso = () => { }, falhou = () => { }, mudouNivel = () => { } }) {
+   progresso(fração, etapa 1|2) · falhou(erro) = a segunda etapa quebrou, com o 3D já aberto · mudouNivel(nivel) = o Auto trocou de nível · julgou('sim' | 'nao') = o Auto já sabe se este aparelho dá conta (uma vez) */
+export async function cria({ canvas, textos, rotulos, manifesto, versoes = null, opcoes, mapa, quadro, progresso = () => { }, falhou = () => { }, mudouNivel = () => { }, julgou = () => { } }) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
   r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .72; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.debug.checkShaderErrors = /[?&]debug\b/.test(location.search) && !querPerf();      // conferir o shader obriga a esperar a placa terminar de compilar
   const lixo = [() => r.dispose(), () => SOMBRA_LOTE.dispose()];      // o SOMBRA_LOTE é do módulo, e vive mais que este renderizador: sem isso ele o seguraria na memória
@@ -44,7 +44,9 @@ export async function cria({ canvas, textos, rotulos, manifesto, opcoes, mapa, q
   const anda = f => { if (f > feito && !fim) progresso(feito = f, etapa); };
   carga.onProgress = url => { if (url.startsWith('blob:') || url.startsWith('data:')) return; vistos.add(url); anda(Math.min(.99, (vistos.size - antes) / ARQUIVOS[etapa - 1])); };
   try {
-    progresso(0, 1); const pasta = new URL('.', new URL(manifesto, document.baseURI)).href, camera = criaCamera(), cena = new THREE.Scene();
+    progresso(0, 1); const pasta = new URL('.', new URL(manifesto, document.baseURI)).href;
+    if (versoes) carga.setURLModifier(u => { const a = u.startsWith(pasta) && versoes[u.slice(pasta.length)]; return a ? u + '?v=' + a[0] : u; });      // site publicado: cada asset é pedido pelo hash dele (é a chave do cache offline)
+    const camera = criaCamera(), cena = new THREE.Scene();
     const uni = criaUniformes(), solo = guarda(criaSolo(mapa.largura, mapa.base)), modelos = guarda(await criaModelos(pasta));
     const [ceu, terreno, obras, lavoura, ferramentas] = await Promise.all([new HDRLoader().loadAsync(pasta + 'terreno/ceu.hdr'), criaTerreno(mapa, pasta, Math.min(4, r.capabilities.getMaxAnisotropy()), solo.textura).then(guarda), criaConstrucoes(modelos).then(guarda), criaLavoura(modelos, uni.uT, uni.uVento).then(guarda), criaFerramentas(modelos).then(guarda)]);
     guarda({ descarta: () => ceu.dispose() }); ceu.mapping = THREE.EquirectangularReflectionMapping; cena.environment = cena.background = ceu; cena.backgroundBlurriness = .12;
@@ -117,7 +119,7 @@ export async function cria({ canvas, textos, rotulos, manifesto, opcoes, mapa, q
       l.forEach((x, i) => solto.children[i].matrixWorld.copy(x.m4)); contorno.passa(solto, camera.cam, true);
     }
 
-    let jog = { x: 0, y: 0 }, antesDe = 0, uso = 0, volta = 0;
+    let jog = { x: 0, y: 0 }, antesDe = 0, uso = 0, volta = 0, julgado = false;
     return {
       desenha(quadro, dt) {
         const agora = performance.now(), hora = document.timeline.currentTime, ms = hora - antesDe; antesDe = hora;      // o horário do QUADRO: o do relógio treme com o que rodou antes, e acusa atraso que ninguém vê
@@ -128,6 +130,7 @@ export async function cria({ canvas, textos, rotulos, manifesto, opcoes, mapa, q
         if (aquece) { const o = aquece.l.pop(); if (o) esquenta(o, aquece.vai); else { const { z } = aquece; aquece = null; z(); } }
         if (++volta % n.cada === 0) r.shadowMap.needsUpdate = true; alvo.atualiza(quadro, op.calmo); r.render(cena, cam); if (n.suave) suaviza.passa(); contorna(quadro); etiquetas.atualiza(quadro, op.calmo);
         if (auto || perf) { crono.termina(); const cpu = performance.now() - agora, gpu = crono.ms(); uso += (cpu - uso) * .05; if (perf) perf.quadro(ms, cpu, gpu, this.medidas(), 'qualidade ' + nivel() + (auto ? ' (auto)' : '')); if (auto && completo && !trocando && auto.quadro(ms, gpu === null ? null : Math.max(gpu, uso))) trocaNivel().catch(e => console.error(e)); }
+        const v = !julgado && auto && auto.veredito(); if (v) { julgado = true; setTimeout(() => { if (!fim) julgou(v); }); }      // depois do quadro: quem ouve pode fechar o 3D
         if (!comecou) { comecou = true; resto().catch(e => { if (!fim) falhou(e); }); }      // depois do primeiro quadro: o jogo já apareceu
       },
       tileEm(x, y) { const ray = camera.raioDe(x, y); let r = null; for (const a of [obras.acerta(ray), mata && mata.acerta(ray, jog), lavoura.acerta(ray, jog), bichos && bichos.acerta(ray)]) if (a && (!r || a.d < r.d)) r = a; return r || camera.tileEm(x, y); },      // (clientX, clientY) → { x, y } em px do mundo (a construção, o tronco, a planta alta ou o bicho que está na frente, ou o chão), ou null (céu)

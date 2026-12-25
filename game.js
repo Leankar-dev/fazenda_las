@@ -20,6 +20,8 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  // sorteios dos EFEITOS (poeira, faíscas, "z" de sono): alguns só acontecem com o bicho à vista, e a vista do 2D não é a do 3D. Num gerador à parte, eles não mexem nos sorteios do jogo: a mesma semente dá o mesmo jogo nos dois
+  let semFx = 1 + Date.now() % 2147483645; const acasoFx = () => (semFx = semFx * 48271 % 2147483647) / 2147483647, rndFx = (a, b) => a + acasoFx() * (b - a);
   const DX = [0, 0, -1, 1], DY = [1, 0 - 1, 0, 0];   // 0 baixo, 1 cima, 2 esq, 3 dir
   const idx = (x, y) => y >= 0 ? y * MW + x : (MHS + NORTH + y) * MW + x;
   const inb = (x, y) => x >= 0 && x < MW && y >= MINY && y < MHS;
@@ -599,9 +601,10 @@
   }
 
   /* ---------------- configurações (do navegador, não do jogo salvo) ---------------- */
-  const cfg = { music: true, sfx: true, visual: '2d', qualidade: 'auto', auto3d: '', sombras: true, capim: true, camSens: 1, camInvX: false, camInvY: false };      // visual: '2d' | '3d'; o resto só vale no 3D. auto3d: em que nível o modo Auto parou da última vez
+  const cfg = { music: true, sfx: true, visual: 'auto', prova3d: '', qualidade: 'auto', auto3d: '', sombras: true, capim: true, camSens: 1, camInvX: false, camInvY: false, baixou3d: false };      // visual: 'auto' (ninguém escolheu: decide o quer3d()) | '2d' | '3d'; o resto só vale no 3D. prova3d: o que o modo Auto achou deste aparelho ('' ainda não sabe | 'sim' | 'nao'). auto3d: em que nível o modo Auto parou da última vez. baixou3d: quer o 3D guardado para jogar offline
   try { Object.assign(cfg, SaveManager.cfg.load()); } catch (e) { /* ignore */ }
-  if (cfg.visual !== '3d') cfg.visual = '2d';
+  if (!['2d', '3d'].includes(cfg.visual)) cfg.visual = 'auto';
+  if (!['sim', 'nao'].includes(cfg.prova3d)) cfg.prova3d = '';
   if (!['auto', 'baixa', 'media', 'alta'].includes(cfg.qualidade)) cfg.qualidade = 'auto';
   if (!['baixa', 'media', 'alta'].includes(cfg.auto3d)) cfg.auto3d = '';
   cfg.camSens = Number.isFinite(cfg.camSens) ? Math.max(.3, Math.min(2.5, cfg.camSens)) : 1;
@@ -881,9 +884,9 @@
   const nasce = (p, h = 0, alto = 0) => { p.y0 = p.y; p.h = h; p.alto = alto; parts.push(p); return p; };
   function burst(x, y, n, cols, o = {}) {
     for (let i = 0; i < n; i++) {
-      const a = o.dir !== undefined ? o.dir + rnd(-.8, .8) : rnd(0, 6.283), sp = rnd(o.min || 30, o.max || 110);
+      const a = o.dir !== undefined ? o.dir + rndFx(-.8, .8) : rndFx(0, 6.283), sp = rndFx(o.min || 30, o.max || 110);
       nasce({ k: o.kind || 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (o.up || 40), g: o.g === undefined ? 380 : o.g,
-        life: 0, max: rnd(.35, .7) * (o.life || 1), r: rnd(o.r0 || 2, o.r1 || 4), c: pick(cols), rot: rnd(0, 6) }, o.h, o.alto);
+        life: 0, max: rndFx(.35, .7) * (o.life || 1), r: rndFx(o.r0 || 2, o.r1 || 4), c: cols[Math.floor(acasoFx() * cols.length)], rot: rndFx(0, 6) }, o.h, o.alto);
     }
   }
   function ring(x, y, c, r, grow, max) { parts.push({ k: 'ring', x, y, vx: 0, vy: 0, g: 0, life: 0, max, r, grow, c }); }
@@ -1972,12 +1975,13 @@
     const escolha = (nome, valor, atual, titulo, info, off) => `<label class="opcao${off ? ' off' : ''}"><input type="radio" name="${nome}" data-cfg="${nome}" value="${valor}" ${atual === valor ? 'checked' : ''} ${off ? 'disabled' : ''}><span><b>${titulo}</b>${info ? `<small>${info}</small>` : ''}</span></label>`;
     const liga = (nome, titulo, info) => `<label class="opcao"><input type="checkbox" data-cfg="${nome}" ${cfg[nome] ? 'checked' : ''}><span><b>${titulo}</b>${info ? `<small>${info}</small>` : ''}</span></label>`;
     setModal(`<h2>🎨 Visual</h2>
-      <fieldset class="opcoes"><legend>Modo</legend>${escolha('visual', '2d', v, '2D', 'O visual original, leve em qualquer aparelho')}${escolha('visual', '3d', v, '3D', pode || 'Experimental. O jogo continua de onde está', !!pode)}</fieldset>
+      <fieldset class="opcoes"><legend>Modo</legend>${escolha('visual', '2d', v, '2D', 'O visual original, leve em qualquer aparelho')}${escolha('visual', '3d', v, PADRAO_3D ? '3D' : '3D (beta)', pode || 'O jogo continua de onde está', !!pode)}</fieldset>
       <fieldset class="opcoes"><legend>Qualidade do 3D</legend>${escolha('qualidade', 'auto', cfg.qualidade, 'Auto', '<span id="nivelTxt"></span>')}${escolha('qualidade', 'baixa', cfg.qualidade, 'Baixa')}${escolha('qualidade', 'media', cfg.qualidade, 'Média')}${escolha('qualidade', 'alta', cfg.qualidade, 'Alta', 'Pede placa de vídeo')}</fieldset>
       <fieldset class="opcoes"><legend>Cena do 3D</legend>${liga('sombras', 'Sombras', 'Na qualidade Baixa, viram discos no chão')}${liga('capim', 'Capim', 'A qualidade Baixa fica sem')}</fieldset>
       <fieldset class="opcoes"><legend>Câmera do 3D</legend><label class="opcao faixa"><span><b>Sensibilidade</b></span><input type="range" min="0.3" max="2.5" step="0.1" value="${cfg.camSens}" data-cfg="camSens"><output id="sensTxt">${cfg.camSens.toFixed(1).replace('.', ',')}×</output></label>${liga('camInvX', 'Inverter horizontal')}${liga('camInvY', 'Inverter vertical')}</fieldset>
+      ${meta3d && !pode ? '<fieldset class="opcoes"><legend>3D sem internet</legend><div class="opcao baixa"><span><b>Baixar 3D para jogar offline</b><small id="baixaTxt" role="status">Vendo o tamanho…</small></span><button class="mb alt" id="baixaBtn" data-a="baixa3d" disabled>Baixar</button></div></fieldset>' : ''}
       <div class="modalBtns"><button class="mb alt" data-a="menu">Voltar</button><button class="mb" data-a="close">Jogar</button></div>`);
-    mostraNivel(); confere3d();
+    mostraNivel(); mostraBaixa();
   }
   function mostraNivel() { const o = $('nivelTxt'); if (o) o.textContent = 'Mede e ajusta sozinho' + (r3d && cfg.qualidade === 'auto' ? ' · agora: ' + { baixa: 'Baixa', media: 'Média', alta: 'Alta' }[r3d.nivel()] : ''); }
   $('modalBox').addEventListener('input', e => {
@@ -2012,6 +2016,8 @@
     const a = b.dataset.a;
     if (a === 'close') closeModal();
     else if (a === 'visual') openVisual();
+    else if (a === 'baixa3d') baixa3d();
+    else if (a === 'apaga3d') apaga3d();
     else if (a === 'volta3d') { closeModal(); mudaVisual('3d'); }
     else if (a === 'fica2d') { closeModal(); mudaVisual('2d'); }
     else if (a === 'menu') openMenu();
@@ -2529,13 +2535,13 @@
   function queixadaFx(dt) {                              // poeira de quem corre e os "z" de quem dorme (só o que aparece na tela)
     if (!fauna) return;
     const vw = W / zoom, vh = H / zoom, seen = m => r3d ? r3d.naTela(m.x, m.y) : m.x > cam.x - 40 && m.x < cam.x + vw + 40 && m.y > cam.y - 40 && m.y < cam.y + vh + 80;
-    zzT -= dt; let z = false; if (zzT <= 0) { zzT = rnd(1.6, 3); z = true; }
-    for (const m of [...fauna.capivaras, ...fauna.jacares]) if ((m.act === 'walk' || m.act === 'run' || m.act === 'lunge') && seen(m) && Floresta.inWater(Math.floor(m.x / TS), Math.floor(m.y / TS)) && Math.random() < dt * 5) ring(m.x, m.y + 1, 'rgba(225,245,255,.8)', 3, 16, .6);      // marolas de quem anda dentro d'água
-    for (const s of fauna.sloths) if ((s.act === 'sleep' || s.act === 'curl') && z && seen(s) && Math.random() < .5) floatText(s.x + (s.act === 'curl' ? s.bx * 14 : s.side === 'left' ? -14 : 14), s.y - s.h - (s.act === 'curl' ? 24 : 20), 'z', '#cfe3ff', s.h + (s.act === 'curl' ? 24 : 20)).alto = s.act === 'curl' ? 157 - s.h : 0;      // (no 3D o galho fica mais alto: mata.js, GALHO)
+    zzT -= dt; let z = false; if (zzT <= 0) { zzT = rndFx(1.6, 3); z = true; }
+    for (const m of [...fauna.capivaras, ...fauna.jacares]) if ((m.act === 'walk' || m.act === 'run' || m.act === 'lunge') && seen(m) && Floresta.inWater(Math.floor(m.x / TS), Math.floor(m.y / TS)) && acasoFx() < dt * 5) ring(m.x, m.y + 1, 'rgba(225,245,255,.8)', 3, 16, .6);      // marolas de quem anda dentro d'água
+    for (const s of fauna.sloths) if ((s.act === 'sleep' || s.act === 'curl') && z && seen(s) && acasoFx() < .5) floatText(s.x + (s.act === 'curl' ? s.bx * 14 : s.side === 'left' ? -14 : 14), s.y - s.h - (s.act === 'curl' ? 24 : 20), 'z', '#cfe3ff', s.h + (s.act === 'curl' ? 24 : 20)).alto = s.act === 'curl' ? 157 - s.h : 0;      // (no 3D o galho fica mais alto: mata.js, GALHO)
     for (const m of fauna.queixadas) {
       if (!seen(m)) continue;
-      if (m.act === 'run' && Math.random() < dt * 9) burst(m.x - Math.cos(m.ang) * 14, m.y - 2, 1, ['#b8a07a', '#9a8460', '#cdb98f'], { h: 2, min: 8, max: 26, up: 22, r0: 1.6, r1: 3.4, life: .8, g: 60 });
-      else if (m.act === 'sleep' && z && Math.random() < .5) floatText(m.x + (m.side === 'left' ? -14 : 14), m.y - 22, 'z', '#cfe3ff', 22);
+      if (m.act === 'run' && acasoFx() < dt * 9) burst(m.x - Math.cos(m.ang) * 14, m.y - 2, 1, ['#b8a07a', '#9a8460', '#cdb98f'], { h: 2, min: 8, max: 26, up: 22, r0: 1.6, r1: 3.4, life: .8, g: 60 });
+      else if (m.act === 'sleep' && z && acasoFx() < .5) floatText(m.x + (m.side === 'left' ? -14 : 14), m.y - 22, 'z', '#cfe3ff', 22);
     }
   }
   function drawAztecas(t) {                              // as formigas Azteca subindo e descendo o tronco da embaúba (desenhadas dentro do balanço da árvore)
@@ -3161,20 +3167,68 @@
      São DOIS canvas porque um que já deu contexto '2d' nunca dá 'webgl2'. `?3d=1` (ou `?3d=0`) na URL vale só para esta visita: não muda a configuração. */
   let r3d = null, r3dAbrindo = false;
   let url3d = /[?&]3d=([01])\b/.exec(location.search);
-  const quer3d = () => url3d ? url3d[1] === '1' : cfg.visual === '3d';
+  /* A virada: quem nunca escolheu um visual joga em 3D, SE o aparelho parece dar conta (computador, placa de vídeo de verdade, internet que não é a do celular). A prova é o próprio jogo: o modo Auto mede,
+     e se nem na qualidade Baixa anda bem, volta ao 2D e lembra (cfg.prova3d). Quem escolheu 2D ou 3D no menu manda sempre. Para desfazer a virada: PADRAO_3D = false (o 3D vira opção "beta"). */
+  const PADRAO_3D = true; let apto = null;
+  function aparelhoApto() {
+    if (apto !== null) return apto; const c = navigator.connection || {}; if (pode3d() || fraco() || c.saveData || c.type === 'cellular' || /[23]g/.test(c.effectiveType || '')) return apto = false;
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }), solta = gl && gl.getExtension('WEBGL_lose_context'); if (solta) solta.loseContext(); return apto = !!gl;      // recusa o desenho por software
+  }
+  const quer3d = () => url3d ? url3d[1] === '1' : cfg.visual === '3d' || cfg.visual === 'auto' && PADRAO_3D && cfg.prova3d !== 'nao' && aparelhoApto();
+  function julgou(v) {      // o modo Auto deu o veredito
+    if (url3d || cfg.visual !== 'auto' || cfg.prova3d) return; cfg.prova3d = v; saveCfg(); if (v === 'nao') sai3d('O 3D ficou lento neste aparelho. Para tentar de novo: ☰ → 🎨 Visual.');
+  }
   function temWebGL2() {
     const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return false;
     const solta = gl.getExtension('WEBGL_lose_context'); if (solta) solta.loseContext();      // o navegador limita quantos contextos existem
     return true;
   }
-  let tem3d = null, publicado3d = null;      // publicado3d: a pasta r3d/ veio com este site? null = ainda não perguntou
+  let tem3d = null;
   // '' se o 3D pode abrir aqui; senão, por que não
-  function pode3d() { if (!/^https?:$/.test(location.protocol)) return 'Só funciona no site, não ao abrir o arquivo direto'; if (tem3d === null) tem3d = temWebGL2(); return !tem3d ? 'Este navegador não oferece o visual 3D (WebGL2)' : publicado3d === false ? 'Ainda não faz parte desta versão do site' : ''; }
-  // o build publicado ainda não leva o r3d/ (fase 11): o menu pergunta antes de oferecer. Sem rede não dá para saber, e a opção fica
-  async function confere3d() {
-    if (publicado3d !== null || pode3d()) return; try { const r = await fetch('r3d/main.js', { method: 'HEAD' }); publicado3d = r.ok && /javascript/.test(r.headers.get('content-type') || ''); } catch (e) { return; }
-    if (!publicado3d && currentModal === 'visual' && modalOpen) openVisual();
+  function pode3d() { if (!/^https?:$/.test(location.protocol)) return 'Só funciona no site, não ao abrir o arquivo direto'; if (tem3d === null) tem3d = temWebGL2(); return tem3d ? '' : 'Este navegador não oferece o visual 3D (WebGL2)'; }
+
+  /* O 3D no site publicado: o build diz a pasta do código (com a versão no nome) numa <meta>, e a lista.json de lá traz tamanhos e hashes. No repositório não há meta: vale r3d/ e nada disto aparece.
+     Quem guarda os arquivos é o service worker, no cache `fazenda3d`, à medida que são pedidos. "Baixar 3D" só pede todos de uma vez. */
+  const meta3d = document.querySelector('meta[name="fazenda-3d"]'), pasta3d = meta3d ? meta3d.content + '/' : 'r3d/', CACHE_3D = 'fazenda3d'; let lista3d = null, baixando3d = null;
+  async function pegaLista3d() {
+    if (!meta3d || lista3d) return lista3d;
+    const r = await fetch(pasta3d + 'lista.json'); if (!r.ok) throw Object.assign(new Error('lista.json: ' + r.status), { velha: r.status === 404 });      // 404: saiu um deploy novo com esta aba aberta, e a pasta antiga não existe mais
+    return lista3d = await r.json();
   }
+  const VELHA = 'Saiu uma versão nova do jogo: recarregue a página para usar o 3D.', porque3d = (e, geral) => e && e.velha ? VELHA : !navigator.onLine ? 'Sem internet, e o 3D ainda não foi todo baixado.' : geral;
+  const todos3d = l => [[pasta3d + 'lista.json', 0], ...Object.entries(l.codigo).map(([f, b]) => [pasta3d + f, b]), ...Object.entries(l.assets).map(([f, [h, b]]) => ['assets3d/' + f + '?v=' + h, b])];
+  const soma3d = l => l.reduce((t, x) => t + x[1], 0), mb3d = b => Math.max(1, Math.round(b / 1e6)) + ' MB';
+  async function falta3d() {      // [url, bytes] do que ainda não está guardado
+    const l = todos3d(await pegaLista3d()); if (!await caches.has(CACHE_3D)) return l;
+    const tem = new Set((await (await caches.open(CACHE_3D)).keys()).map(r => r.url)); return l.filter(([u]) => !tem.has(new URL(u, document.baseURI).href));
+  }
+  const guarda3d = () => 'serviceWorker' in navigator && !!navigator.serviceWorker.controller && 'caches' in window;
+  async function mostraBaixa(aviso) {
+    const o = () => $('baixaTxt'); if (!o()) return; let txt = aviso, a = 'baixa3d', rotulo = 'Baixar', off = false;
+    if (baixando3d) { txt = 'Baixando… ' + Math.floor(100 * baixando3d.feito / baixando3d.total) + '%. Pode continuar jogando'; off = true; }
+    else if (!guarda3d()) { txt = 'Recarregue a página para liberar'; off = true; }
+    else try {
+      const falta = await falta3d(), total = soma3d(todos3d(lista3d)), resta = soma3d(falta); if (baixando3d) return;
+      if (!falta.length) { txt = aviso || 'Pronto: abre sem internet. Ocupa ' + mb3d(total); a = 'apaga3d'; rotulo = 'Apagar'; }
+      else if (!aviso) txt = resta < total ? 'Faltam ' + mb3d(resta) + ' de ' + mb3d(total) : 'Ocupa ' + mb3d(total) + ' neste aparelho';
+    } catch (e) { txt = aviso || porque3d(e, 'Não foi possível ver o tamanho agora'); }
+    if (!o()) return; if (o().textContent !== txt) o().textContent = txt; const b = $('baixaBtn'); b.textContent = rotulo; b.dataset.a = a; b.disabled = off;
+  }
+  // baixa o que falta, 4 por vez. Interrompido, continua de onde parou. cfg.baixou3d: a pessoa quer o 3D guardado, então cada versão nova completa sozinha (sem isso ele deixaria de abrir offline)
+  async function baixa3d() {
+    if (baixando3d || !guarda3d()) return; baixando3d = { feito: 0, total: 1 }; mostraBaixa(); let erro = null;
+    try {
+      const fila = await falta3d(); baixando3d.total = Math.max(1, soma3d(fila)); cfg.baixou3d = true; saveCfg();
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });      // pede ao navegador para não apagar sozinho
+      const tira = async () => { for (let x; !erro && (x = fila.shift());) try { const r = await fetch(x[0]); if (!r.ok) throw Object.assign(new Error(x[0] + ': ' + r.status), { velha: r.status === 404 }); await r.arrayBuffer(); baixando3d.feito += x[1]; mostraBaixa(); } catch (e) { erro = erro || e; } };
+      await Promise.all([tira(), tira(), tira(), tira()]);
+      if (!erro && (await falta3d()).length) erro = new Error('o navegador não guardou tudo');
+    } catch (e) { erro = e; }
+    baixando3d = null; if (erro) console.warn('baixar 3D:', erro);
+    mostraBaixa(!erro ? '' : erro.velha ? VELHA : /guardou/.test(erro.message) ? 'Não coube tudo: libere espaço no aparelho e tente de novo' : 'A internet caiu. Toque em Baixar para continuar de onde parou');
+  }
+  async function apaga3d() { cfg.baixou3d = false; saveCfg(); try { await caches.delete(CACHE_3D); } catch (e) { console.error(e); } mostraBaixa(); }
+  if (meta3d) addEventListener('load', () => setTimeout(() => { const c = navigator.connection; if (cfg.baixou3d && navigator.onLine && !(c && c.saveData)) falta3d().then(l => { if (l.length) baixa3d(); }, e => console.warn('3D offline:', e)); }, 8000));
   const calmo = matchMedia('(prefers-reduced-motion: reduce)'), fraco = () => matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
   const opcoes3d = () => ({ qualidade: cfg.qualidade, inicio: cfg.auto3d || (fraco() ? 'baixa' : 'media'), sombras: cfg.sombras, capim: cfg.capim, sens: cfg.camSens, invX: cfg.camInvX, invY: cfg.camInvY, calmo: calmo.matches });
   calmo.addEventListener('change', () => { if (r3d) r3d.ajusta(opcoes3d()); });
@@ -3198,12 +3252,13 @@
     if (!temWebGL2()) { sai3d('Este navegador não oferece o visual 3D (WebGL2).'); return; }
     r3dAbrindo = true; perdeu3d = false; barra3d(0, 1);
     try {
-      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), textos: $('textos3d'), rotulos: $('rotulos3d'), manifesto: 'assets3d/manifesto.json', opcoes: opcoes3d(), mapa: mapa3d(), quadro: montaQuadro(), progresso: (f, etapa) => { if (r3d || r3dAbrindo) barra3d(f, etapa); }, falhou: e => { console.error(e); sai3d('O visual 3D não terminou de carregar.'); }, mudouNivel: n => { cfg.auto3d = n; saveCfg(); mostraNivel(); } });
+      const lista = await pegaLista3d(), mod = await import('./' + pasta3d + 'main.js'), v = await mod.cria({ versoes: lista && lista.assets, canvas: $('game3d'), textos: $('textos3d'), rotulos: $('rotulos3d'), manifesto: 'assets3d/manifesto.json', opcoes: opcoes3d(), mapa: mapa3d(), quadro: montaQuadro(), progresso: (f, etapa) => { if (r3d || r3dAbrindo) barra3d(f, etapa); }, falhou: e => { console.error(e); sai3d('O visual 3D não terminou de carregar.'); }, mudouNivel: n => { cfg.auto3d = n; saveCfg(); mostraNivel(); }, julgou });
       if (perdeu3d) { v.descarta(); throw new Error('a placa de vídeo caiu durante a abertura'); }
       if (!quer3d()) { v.descarta(); barra3d(null); return; }      // desligaram enquanto baixava
       r3d = v; mostra3d(true); r3d.ajusta(opcoes3d()); updateHud(true);
+      if (cfg.visual === 'auto' && !cfg.prova3d && !url3d) toast('A fazenda agora é em 3D! Prefere o 2D? ☰ → 🎨 Visual', 'good');
       if (!avisou3d) { avisou3d = true; toast(dedo ? 'Câmera: arraste um dedo para girar, dois para aproximar' : 'Câmera: botão direito gira, a roda aproxima, R volta para trás de você'); }
-    } catch (e) { console.error(e); sai3d('Não foi possível abrir o visual 3D.'); }
+    } catch (e) { console.error(e); sai3d(cfg.visual === 'auto' && !url3d && !navigator.onLine ? '' : porque3d(e, 'Não foi possível abrir o visual 3D.')); }
     finally { r3dAbrindo = false; if (perdeu3d) canvasNovo(); }
   }
   function mudaVisual(v) { url3d = null; cfg.visual = v === '3d' ? '3d' : '2d'; saveCfg();      // a escolha no menu vale mais que a da URL
@@ -3354,7 +3409,7 @@
     }
     entra3d();      // (sem esperar: enquanto o 3D baixa, ou se ele não vier, o jogo aparece em 2D)
     if (loadIt) openMenu();      // Continuar: o jogo começa PAUSADO (menu aberto): nenhum tempo de jogo se perde e o clique serve de gesto para o áudio
-    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), get fauna() { return fauna; }, Fauna, ESIMGS, MAIMGS, QIMGS, SLIMGS, HAIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, montaQuadro, mudaVisual, get r3d() { return r3d; }, get obs() { return obs; }, TS, blocked, MW, MH };
+    if (/[?&]debug\b/.test(location.search)) window.__game = { tick: dt => update(dt), desenha, get fauna() { return fauna; }, Fauna, ESIMGS, MAIMGS, QIMGS, SLIMGS, HAIMGS, PAIMGS, CAPIMGS, JACIMGS, BRIMGS, closeModal, openMenu, openMap, Rebanho, openWorkshop, solid, S, P, get act() { return act; }, useTool, interact, toast, endDay, sleepSequence, cropStage, targetTile, facingTile, chickens, get eggs() { return eggs; }, save, openShop, selectTool, startGame, setCharacter, get CHAR() { return CHAR; }, get IMGS() { return IMGS; }, WALKERS, PIMGS, DOCK, POND, get lake() { return lake; }, get cast() { return cast; }, fishStart, fishPress, openEatFish, openShop, deepWater, sellAll, Animals, get trees() { return trees; }, treeGrid, idx, inb, MINY, MHS, MHT, Floresta, cam, getZoom: () => zoom, step: (dt) => { update(dt); render(); }, montaQuadro, mudaVisual, get r3d() { return r3d; }, get obs() { return obs; }, TS, blocked, MW, MH };
   }
 
   async function boot() {
