@@ -36,7 +36,7 @@ test('build: index.html publicado — ?v= em TODO css/js, manifesto, ícone, met
   for (const s of ['rel="manifest" href="manifest.webmanifest"', 'rel="apple-touch-icon"', 'name="theme-color"', 'name="fazenda-build" content="v9"', 'serviceWorker.register("service-worker.js")']) assert.ok(html.includes(s), 'falta ' + s);
   assert.ok(!/serviceWorker|manifest|fazenda-build/.test(repo), 'o index.html do repositório (file://) não deve registrar SW nem citar manifesto');
 });
-test('build: manifesto válido — ícones existem e têm o tamanho declarado; start_url/scope relativos (o site mora em /fazenda_las/)', () => {
+test('build: manifesto válido — ícones existem e têm o tamanho declarado; start_url/scope relativos (o site funciona na raiz do domínio ou numa subpasta)', () => {
   const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.strictEqual(m.start_url, './'); assert.strictEqual(m.scope, './'); assert.ok(m.name && m.short_name && /^#[0-9a-f]{6}$/i.test(m.theme_color) && /^#[0-9a-f]{6}$/i.test(m.background_color));
   assert.ok(m.icons.some(i => i.sizes === '192x192' && i.purpose === 'any') && m.icons.some(i => i.sizes === '512x512' && i.purpose === 'any') && m.icons.some(i => i.purpose === 'maskable'));
@@ -217,7 +217,7 @@ test('assets: toda imagem citada por literal no código existe com a CAIXA exata
 });
 
 /* ============================ service worker (sandbox) ============================ */
-const ORIGIN = 'https://leankar-dev.github.io', BASE = ORIGIN + '/fazenda_las/';
+const ORIGIN = 'https://fazendalas.leankar.dev', BASE = ORIGIN + '/';
 class Req { constructor(u, init = {}) { this.url = new URL(u, BASE).href; this.method = init.method || 'GET'; this.mode = init.mode || 'cors'; this.cache = init.cache || 'default'; } }
 class Res { constructor(body, init = {}) { this.body = body; this.ok = init.ok !== false; this.type = init.type || 'basic'; this.status = this.ok ? 200 : 404; } text() { return Promise.resolve(this.body); } async json() { return JSON.parse(this.body); } async arrayBuffer() { return new TextEncoder().encode(this.body).buffer; } clone() { return new Res(this.body, { ok: this.ok, type: this.type }); } }
 const stripQ = u => u.split('?')[0];
@@ -255,7 +255,7 @@ test('SW install: guarda TUDO da lista; um arquivo que falha impede a instalaç�
   reset(srv.handler); srv.down.add(BASE + 'assets/tile_bare.png'); const b = loadSW('v2');
   await assert.rejects(b.install(), /addAll/); assert.ok(!b.self.skipped, 'não assume o controle com instalação incompleta');
 });
-test('SW activate: apaga só os caches fazenda-las-* antigos — nunca o de outro projeto da mesma origem github.io', async () => {
+test('SW activate: apaga só os caches fazenda-las-* antigos — nunca o de outro projeto da mesma origem', async () => {
   const srv = serverOf(); reset(srv.handler); await caches.open('fazenda-las-v0'); await caches.open('outro-projeto-v1'); await caches.open('workbox-precache');
   const a = loadSW('v1'); await a.install(); await a.activate();
   assert.deepStrictEqual([...caches.store.keys()].sort(), ['fazenda-las-v1', 'outro-projeto-v1', 'workbox-precache']); assert.ok(a.self.claimed);

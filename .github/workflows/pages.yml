@@ -1,4 +1,4 @@
-# Publica o FAZENDA LAS no GitHub Pages (https://leankar-dev.github.io/fazenda_las/).
+# Publica o FAZENDA LAS no GitHub Pages (https://fazendalas.leankar.dev/).
 # Requer, UMA vez: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 # Só vai para o ar o que o tools/build-site.js monta (sem docs/, tests/, tools/, .jpeg); antes disso rodam os testes rápidos (Node, sem navegador).
 name: Publicar no GitHub Pages

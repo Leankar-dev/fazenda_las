@@ -3,7 +3,7 @@
    Objetivo: depois da 1ª visita o jogo abre SEM rede, e um deploy novo chega sem perder o save (o save mora no localStorage, que o SW nunca toca).
    • VERSION = hash do conteúdo de tudo o que foi publicado: muda a cada deploy com mudança, e só então. O cache se chama `fazenda-las-<VERSION>`.
    • install: baixa TUDO (`cache:'reload'`, sem passar pelo cache HTTP da CDN) e só então vale — se um arquivo falhar, o SW novo não instala e o antigo continua.
-   • activate: apaga só os caches `fazenda-las-*` antigos (a origem github.io é compartilhada com outros projetos: nunca mexer em cache alheio).
+   • activate: apaga só os caches `fazenda-las-*` antigos (nunca mexer em cache alheio, se outro projeto dividir a origem).
    • página (navegação): REDE PRIMEIRO (com limite de 4 s) → cópia guardada se estiver sem rede. O HTML novo aponta para `game.js?v=<novo>`, então o código novo
      chega sozinho. A cópia só é atualizada se o HTML for DESTA versão (senão ela citaria scripts que este cache não tem).
    • visual 3D (`r3d-<versão>/` e `assets3d/…?v=<hash>`): fica FORA da lista acima e num cache só dele, `fazenda3d`, que atravessa os deploys. Guarda o que for pedido (jogando em 3D ou pelo
