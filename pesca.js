@@ -107,6 +107,12 @@ const Pesca = (() => {
   const fishValue = S => FISH_KEYS.reduce((a, k) => a + (S.fish[k] | 0) * sellPrice(S, k), 0);
   const eatGain = (S, sp) => Math.round(FISH[sp].energy * fx(S).eatMul);
   const breakChance = (S, sp) => clamp(FISH[sp].brk - fx(S).breakAdj, 0, 1);
+  // o que a compra leva AGORA: { n, cost, name }. Perto do limite o pacote vem menor e custa só o que cabe (19/20 = 1 unidade, 1/5 do preço)
+  function offer(S, id) {
+    const g = GEAR_BY[id]; if (g.kind !== 'bait') return { n: 1, cost: g.cost, name: g.name };
+    const n = clamp(fx(S).baitCap - (S.bait[id] | 0), 0, g.pack) || g.pack;      // cheio: mostra o pacote inteiro (canBuy recusa)
+    return { n, cost: Math.ceil(g.cost * n / g.pack), name: g.name.replace('×' + g.pack, '×' + n) };
+  }
   // quanto o jogador pode comprar/ter: devolve { ok, why } (why = mensagem curta para o aviso)
   function canBuy(S, id) {
     const g = GEAR_BY[id]; if (!g) return { ok: false, why: 'item desconhecido' };
@@ -116,14 +122,14 @@ const Pesca = (() => {
       if (have < g.lvl - 1) return { ok: false, why: 'compre ' + (g.key === 'reel' ? 'o ' : 'a ') + GEAR.find(x => x.key === g.key && x.lvl === g.lvl - 1).name.toLowerCase() + ' antes' };
     } else if (g.kind === 'once') { if (S.gear[id]) return { ok: false, why: 'já comprado' }; }
     else if ((S.bait[id] | 0) >= fx(S).baitCap) return { ok: false, why: 'sua caixa de iscas está cheia' };
-    if (S.gold < g.cost) return { ok: false, why: 'ouro insuficiente' };
+    if (S.gold < offer(S, id).cost) return { ok: false, why: 'ouro insuficiente' };
     return { ok: true };
   }
   function buy(S, id) {          // aplica a compra (o game.js cuida de som, aviso e salvar)
     const c = canBuy(S, id); if (!c.ok) return c;
-    const g = GEAR_BY[id]; S.gold -= g.cost;
-    if (g.kind === 'level') S.up[g.key] = g.lvl; else if (g.kind === 'once') S.gear[id] = 1; else S.bait[id] = Math.min(fx(S).baitCap, (S.bait[id] | 0) + g.pack);
-    return { ok: true };
+    const g = GEAR_BY[id], o = offer(S, id); S.gold -= o.cost;
+    if (g.kind === 'level') S.up[g.key] = g.lvl; else if (g.kind === 'once') S.gear[id] = 1; else S.bait[id] = (S.bait[id] | 0) + o.n;
+    return { ok: true, ...o };
   }
 
   /* ---------------- o lago: peixes de verdade ----------------
@@ -273,7 +279,7 @@ const Pesca = (() => {
   }
 
   return { TS, FISH, FISH_KEYS, GEAR, GEAR_BY, ONCE_KEYS, BAIT_KEYS, ROD_MAX, REEL_MAX, SPRITES, spriteUrl, LAKE_TARGET, REACH, BASE_CAPACITY, FLY_T, FIGHT_T,
-    defaults, sanitize, fx, bestBait, fishCount, fishFree, sellPrice, fishValue, eatGain, breakChance, canBuy, buy,
+    defaults, sanitize, fx, bestBait, fishCount, fishFree, sellPrice, fishValue, eatGain, breakChance, offer, canBuy, buy,
     createLake, startCast, update, press, cancel, releaseFish, activity, makeTints, drawFish, drawLine, retrato };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Pesca;      // testes em Node: require('../pesca.js')

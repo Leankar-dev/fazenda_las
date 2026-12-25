@@ -56,6 +56,13 @@ test('compra: nível exige o anterior; acessório é uma vez; isca respeita a ca
   Pesca.buy(S, 'caixa'); assert.ok(Pesca.buy(S, 'cera').ok); assert.strictEqual(S.bait.cera, 20); assert.strictEqual(Pesca.canBuy(S, 'xyz').ok, false);
   for (const g of Pesca.GEAR) { const T = newS({ gold: 5000, up: { rod: 2, reel: 1 } }); if (g.kind === 'level') T.up[g.key] = g.lvl - 1; const r = Pesca.buy(T, g.id); assert.ok(r.ok, g.id + ' ' + r.why); assert.strictEqual(T.gold, 5000 - g.cost, g.id + ' cobrou o preço do catálogo'); }
 });
+test('perto do limite: a isca vem só no que cabe e custa só isso (com 15 ou 40 de limite); acima do limite recusa sem cobrar', () => {
+  for (const caixa of [0, 1]) for (const [id, un] of [['cera', 4], ['viva', 9]]) for (let falta = 1; falta <= 7; falta++) {
+    const S = newS(), cap = caixa ? 40 : 15, n = Math.min(5, falta); S.gear.caixa = caixa; S.bait[id] = cap - falta; S.gold = n * un - 1; assert.strictEqual(Pesca.buy(S, id).why, 'ouro insuficiente');
+    S.gold = n * un; const r = Pesca.buy(S, id); assert.ok(r.ok, r.why); assert.deepStrictEqual([S.gold, S.bait[id]], [0, cap - falta + n], id + ' faltando ' + falta); assert.ok(r.name.endsWith('×' + n), r.name);
+  }
+  const S = newS({ gold: 500 }); S.bait.cera = 99; assert.match(Pesca.buy(S, 'cera').why, /cheia/); assert.deepStrictEqual([S.gold, S.bait.cera], [500, 99]);
+});
 test('cesto de pesca, venda e comida: capacidade, preço com balança, energia com multiferramenta', () => {
   const S = newS({ up: { rod: 1, reel: 0 } }); assert.strictEqual(Pesca.fishFree(S), 8);
   S.fish.perca = 3; S.fish.achiga = 2; assert.strictEqual(Pesca.fishCount(S), 5); assert.strictEqual(Pesca.fishFree(S), 3);

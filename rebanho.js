@@ -123,6 +123,12 @@ const Rebanho = (() => {
   }
 
   /* ---------------- compra ---------------- */
+  // o que a compra leva AGORA: { n, cost, name }. Perto do limite o pacote vem menor e custa só o que cabe (19/20 = 1 unidade, 1/5 do preço)
+  function offer(S, id) {
+    const g = GEAR_BY[id]; if (g.kind !== 'feed') return { n: 1, cost: g.cost, name: g.name };
+    const n = clamp(FEED_CAP - (S.reb.feed[id] | 0), 0, g.pack) || g.pack;      // cheio: mostra o pacote inteiro (canBuy recusa)
+    return { n, cost: Math.ceil(g.cost * n / g.pack), name: g.name.replace('×' + g.pack, '×' + n) };
+  }
   function canBuy(S, id, opts) {
     const g = GEAR_BY[id]; if (!g) return { ok: false, why: 'item desconhecido' };
     for (const n of g.needs || []) {
@@ -132,22 +138,22 @@ const Rebanho = (() => {
     if (g.kind === 'once' && have(S, id)) return { ok: false, why: 'já comprado' };
     if (g.kind === 'count' && (S.reb[g.key] | 0) >= g.max) return { ok: false, why: 'no limite (' + g.max + ')' };
     if (g.kind === 'feed' && (S.reb.feed[id] | 0) >= FEED_CAP) return { ok: false, why: 'estoque cheio' };
-    if (!(opts && opts.ignoreGold) && S.gold < g.cost) return { ok: false, why: 'ouro insuficiente' };
+    if (!(opts && opts.ignoreGold) && S.gold < offer(S, id).cost) return { ok: false, why: 'ouro insuficiente' };
     return { ok: true };
   }
   function buy(S, id) {                 // aplica a compra (o game.js cuida de som, aviso e salvar)
     const c = canBuy(S, id); if (!c.ok) return c;
-    const g = GEAR_BY[id]; S.gold -= g.cost;
+    const g = GEAR_BY[id], o = offer(S, id); S.gold -= o.cost;
     if (g.kind === 'once') S.reb.gear[id] = 1;
     else if (g.kind === 'count') S.reb[g.key] = (S.reb[g.key] | 0) + 1;
-    else S.reb.feed[id] = Math.min(FEED_CAP, (S.reb.feed[id] | 0) + g.pack);
-    return { ok: true };
+    else S.reb.feed[id] = (S.reb.feed[id] | 0) + o.n;
+    return { ok: true, ...o };
   }
-  // ração também pode ser feita com 5 cenouras colhidas (S.harvest.cenoura), sem gastar ouro
+  // ração também pode ser feita com cenouras colhidas (S.harvest.cenoura), sem gastar ouro: 1 cenoura por ração, até 5 por vez
   function buyFeedWithCarrots(S) {
-    const g = GEAR_BY.racao, c = canBuy(S, 'racao', { ignoreGold: true }); if (!c.ok) return c;
-    const need = g.pack; if (((S.harvest && S.harvest.cenoura) | 0) < need) return { ok: false, why: 'precisa de ' + need + ' cenouras colhidas' };
-    S.harvest.cenoura -= need; S.reb.feed.racao = Math.min(FEED_CAP, (S.reb.feed.racao | 0) + g.pack); return { ok: true };
+    const c = canBuy(S, 'racao', { ignoreGold: true }); if (!c.ok) return c;
+    const need = offer(S, 'racao').n; if (((S.harvest && S.harvest.cenoura) | 0) < need) return { ok: false, why: 'precisa de ' + need + (need === 1 ? ' cenoura colhida' : ' cenouras colhidas') };
+    S.harvest.cenoura -= need; S.reb.feed.racao = (S.reb.feed.racao | 0) + need; return { ok: true, n: need };
   }
 
   function canBuyAnimal(S, kind) {
@@ -240,7 +246,7 @@ const Rebanho = (() => {
   return {
     ANIMALS, KINDS, PRODUCTS, PRODUCT_KEYS, GEAR, GEAR_BY, RECIPES, SPRITES, OWNED_DEFAULT,
     WOOL_DAYS, WOOL_DAYS_FED, WOOL_CAP, WOOL_CAP_BAG, SPARE_EVERY, HUTCH_SLOTS, HUTCH_MAX, FEED_CAP, FEED_PER,
-    spriteUrl, iconUrl, defaults, sanitize, fx, canBuy, buy, buyFeedWithCarrots, canBuyAnimal, buyAnimal,
+    spriteUrl, iconUrl, defaults, sanitize, fx, offer, canBuy, buy, buyFeedWithCarrots, canBuyAnimal, buyAnimal,
     woolReady, canShear, shear, canCollectRabbit, collectRabbit, rabbitKind, ready, dailyTick, canCraft, craft, productValue, productCount, takeProducts,
   };
 })();

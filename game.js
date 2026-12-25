@@ -1437,11 +1437,11 @@
     let group = '';
     for (const g of Rebanho.GEAR) {
       if (g.group !== group) { group = g.group; html += `<h3>${group}</h3>`; }
-      const c = Rebanho.canBuy(S, g.id), owned = g.kind === 'once' && !!S.reb.gear[g.id], full = g.kind === 'count' && (S.reb[g.key] | 0) >= g.max;
+      const c = Rebanho.canBuy(S, g.id), o = Rebanho.offer(S, g.id), owned = g.kind === 'once' && !!S.reb.gear[g.id], full = g.kind === 'count' && (S.reb[g.key] | 0) >= g.max;
       const have = g.kind === 'count' ? ` <small>(${S.reb[g.key] | 0}/${g.max})</small>` : g.kind === 'feed' ? ` <small>(você tem ${S.reb.feed[g.id] | 0}/${Rebanho.FEED_CAP})</small>` : '';
-      let btn = owned ? '<small>✓ comprado</small>' : full ? '<small>no limite</small>' : `<button class="mb" data-a="reb" data-k="${g.id}" ${c.ok ? '' : 'disabled'} title="${c.ok ? '' : c.why}">${g.cost} ◎</button>${why(c)}`;
-      if (g.id === 'racao') { const cc = Rebanho.canBuy(S, 'racao', { ignoreGold: true }), has = S.harvest.cenoura | 0; btn += ` <button class="mb alt" data-a="rebcarrot" data-k="racao" ${cc.ok && has >= g.pack ? '' : 'disabled'} title="Gasta ${g.pack} cenouras colhidas (você tem ${has})">${g.pack} 🥕</button>`; }
-      html += `<div class="item"><img src="${Rebanho.spriteUrl(g.img)}"><div class="txt"><b>${g.name}${have}</b><small>${g.info}</small></div><div class="btns">${btn}</div></div>`;
+      let btn = owned ? '<small>✓ comprado</small>' : full ? '<small>no limite</small>' : `<button class="mb" data-a="reb" data-k="${g.id}" ${c.ok ? '' : 'disabled'} title="${c.ok ? '' : c.why}">${o.cost} ◎</button>${why(c)}`;
+      if (g.id === 'racao') { const cc = Rebanho.canBuy(S, 'racao', { ignoreGold: true }), has = S.harvest.cenoura | 0; btn += ` <button class="mb alt" data-a="rebcarrot" data-k="racao" ${cc.ok && has >= o.n ? '' : 'disabled'} title="Gasta ${o.n} ${o.n === 1 ? 'cenoura colhida' : 'cenouras colhidas'} (você tem ${has})">${o.n} 🥕</button>`; }
+      html += `<div class="item"><img src="${Rebanho.spriteUrl(g.img)}"><div class="txt"><b>${o.name}${have}</b><small>${g.info}</small></div><div class="btns">${btn}</div></div>`;
     }
     return html;
   }
@@ -1460,10 +1460,10 @@
     html += `<p>Pesque no lago (de preferência da doca): os peixes <b>vendem</b> na caixa de vendas ou <b>alimentam</b> você (F). Cesto de pesca: <b>${Pesca.fishCount(S)}/${fx.capacity}</b> · iscas: ${S.bait.cera} de cera, ${S.bait.viva} vivas.</p>`;
     for (const g of Pesca.GEAR) {
       if (g.group !== group) { group = g.group; html += `<h3>${group}</h3>`; }
-      const c = Pesca.canBuy(S, g.id), owned = g.kind === 'level' ? (S.up[g.key] | 0) >= g.lvl : g.kind === 'once' ? !!S.gear[g.id] : false;
+      const c = Pesca.canBuy(S, g.id), o = Pesca.offer(S, g.id), owned = g.kind === 'level' ? (S.up[g.key] | 0) >= g.lvl : g.kind === 'once' ? !!S.gear[g.id] : false;
       const have = g.kind === 'bait' ? ' <small>(você tem ' + (S.bait[g.id] | 0) + '/' + fx.baitCap + ')</small>' : '';
-      const btn = owned ? '<small>✓ comprado</small>' : `<button class="mb" data-a="gear" data-k="${g.id}" ${c.ok ? '' : 'disabled'} title="${c.ok ? '' : c.why}">${g.cost} ◎</button>${!c.ok && c.why !== 'ouro insuficiente' ? '<small class="why">' + c.why + '</small>' : ''}`;
-      html += `<div class="item"><img src="${Pesca.spriteUrl(g.img)}"><div class="txt"><b>${g.name}${have}</b><small>${g.info}</small></div><div class="btns">${btn}</div></div>`;
+      const btn = owned ? '<small>✓ comprado</small>' : `<button class="mb" data-a="gear" data-k="${g.id}" ${c.ok ? '' : 'disabled'} title="${c.ok ? '' : c.why}">${o.cost} ◎</button>${!c.ok && c.why !== 'ouro insuficiente' ? '<small class="why">' + c.why + '</small>' : ''}`;
+      html += `<div class="item"><img src="${Pesca.spriteUrl(g.img)}"><div class="txt"><b>${o.name}${have}</b><small>${g.info}</small></div><div class="btns">${btn}</div></div>`;
     }
     return html;
   }
@@ -2057,10 +2057,10 @@
       else { toast(r.why.charAt(0).toUpperCase() + r.why.slice(1), 'bad'); Snd.error(); }
     }
     else if (a === 'reb' || a === 'rebcarrot') {
-      const id = b.dataset.k, g = Rebanho.GEAR_BY[id], r = a === 'reb' ? Rebanho.buy(S, id) : Rebanho.buyFeedWithCarrots(S);
+      const id = b.dataset.k, r = a === 'reb' ? Rebanho.buy(S, id) : Rebanho.buyFeedWithCarrots(S);
       if (r.ok) {
         Animals.syncGear(solid, MW, S); Snd.level();
-        toast(a === 'reb' ? 'Comprou: ' + g.name + ' (−' + g.cost + ' ◎)' + (id === 'portao' ? ' — o pasto está aberto: compre ovelhas!' : id === 'coelheira' ? ' — instalada na coelheira (' + S.reb.coelheiras + '/' + Rebanho.HUTCH_MAX + ')' : id === 'oficina' ? ' — fica no pasto: use E nela' : '') : 'Ração feita com 5 cenouras (+5)', 'good');
+        toast(a === 'reb' ? 'Comprou: ' + r.name + ' (−' + r.cost + ' ◎)' + (id === 'portao' ? ' — o pasto está aberto: compre ovelhas!' : id === 'coelheira' ? ' — instalada na coelheira (' + S.reb.coelheiras + '/' + Rebanho.HUTCH_MAX + ')' : id === 'oficina' ? ' — fica no pasto: use E nela' : '') : 'Ração feita com ' + r.n + (r.n === 1 ? ' cenoura' : ' cenouras') + ' (+' + r.n + ')', 'good');
         requestSave(); openShop();
       } else { toast(r.why.charAt(0).toUpperCase() + r.why.slice(1), 'bad'); Snd.error(); }
     }
@@ -2070,8 +2070,8 @@
       else { toast(r.why.charAt(0).toUpperCase() + r.why.slice(1), 'bad'); Snd.error(); }
     }
     else if (a === 'gear') {
-      const id = b.dataset.k, g = Pesca.GEAR_BY[id], r = Pesca.buy(S, id);
-      if (r.ok) { Snd.level(); toast('Comprou: ' + g.name + ' (−' + g.cost + ' ◎)' + (id === 'rod1' ? ' — selecione a vara (7) e pesque no lago!' : ''), 'good'); requestSave(); openShop(); } else { Snd.error(); toast('Não deu: ' + r.why, 'bad'); }
+      const id = b.dataset.k, r = Pesca.buy(S, id);
+      if (r.ok) { Snd.level(); toast('Comprou: ' + r.name + ' (−' + r.cost + ' ◎)' + (id === 'rod1' ? ' — selecione a vara (7) e pesque no lago!' : ''), 'good'); requestSave(); openShop(); } else { Snd.error(); toast('Não deu: ' + r.why, 'bad'); }
     }
     else if (a === 'eatfish_open') { closeModal(); openEatFish(); }
     else if (a === 'eatfish') {

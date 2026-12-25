@@ -58,6 +58,15 @@ test('buy: cobra o preço exato, aplica o efeito e recusa sem mexer no ouro; pac
   S.gold = 1000; buyAll(S, ['cocho', 'feno']); assert.strictEqual(S.reb.feed.feno, 5); assert.strictEqual(S.gold, 1000 - 120 - 25);
   buyAll(S, ['coelheira']); assert.strictEqual(S.reb.coelheiras, 1);
 });
+test('perto do limite: feno e ração vêm só no que cabe e custam só isso, com ouro ou com cenouras', () => {
+  const S = newS({ gold: 1000 }); buyAll(S, ['portao', 'cocho', 'coelheira', 'tigela']);
+  for (const [id, un] of [['feno', 5], ['racao', 6]]) for (let falta = 1; falta <= 7; falta++) {
+    const n = Math.min(5, falta); S.reb.feed[id] = Rebanho.FEED_CAP - falta; S.gold = n * un - 1; assert.strictEqual(Rebanho.buy(S, id).why, 'ouro insuficiente', id + ' faltando ' + falta);
+    S.gold = n * un; const r = Rebanho.buy(S, id); assert.ok(r.ok, r.why); assert.deepStrictEqual([S.gold, S.reb.feed[id]], [0, Rebanho.FEED_CAP - falta + n], id + ' faltando ' + falta); assert.ok(r.name.endsWith('×' + n), r.name);
+  }
+  S.reb.feed.racao = 19; S.harvest.cenoura = 0; assert.strictEqual(Rebanho.buyFeedWithCarrots(S).why, 'precisa de 1 cenoura colhida');
+  S.harvest.cenoura = 7; assert.ok(Rebanho.buyFeedWithCarrots(S).ok); assert.deepStrictEqual([S.harvest.cenoura, S.reb.feed.racao], [6, 20]); assert.strictEqual(Rebanho.buyFeedWithCarrots(S).why, 'estoque cheio'); assert.strictEqual(S.harvest.cenoura, 6);
+});
 test('ração: pode ser comprada com ouro ou feita com 5 cenouras colhidas (sem ouro); sem cenouras suficientes diz quantas faltam', () => {
   const S = newS({ gold: 0 }); buyAll(Object.assign(S, { gold: 1000 }), ['coelheira', 'tigela']); S.gold = 0;
   assert.strictEqual(Rebanho.canBuy(S, 'racao').why, 'ouro insuficiente');

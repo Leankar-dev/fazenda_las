@@ -348,6 +348,8 @@
       ok('comprar a vara spinning: nível 1, cobra 150 ◎, slot destrancado', S.up.rod === 1 && S.gold === g0 - 150 && !document.querySelectorAll('.slot')[6].classList.contains('locked') && !document.querySelector('[data-a=gear][data-k=rod1]'), S.up.rod + ' ' + (g0 - S.gold));
       ok('depois da vara, a vara de fly libera', !document.querySelector('[data-a=gear][data-k=rod2]').disabled);
       document.querySelector('[data-a=gear][data-k=viva]').click(); await wait(30); ok('comprar isca viva: pacote de 5 (cobra 45)', S.bait.viva === 5 && S.gold === g0 - 150 - 45, S.bait.viva);
+      S.bait.viva = 14; G.openShop(); document.querySelector('[data-a=shoptab][data-k=pesca]').click(); await wait(30); const gIsca = S.gold, bv = document.querySelector('[data-a=gear][data-k=viva]'), rot = bv.closest('.item').textContent + ''; bv.click(); await wait(30);
+      ok('com 14/15 a loja mostra "Isca viva ×1" por 9 ◎ e cobra 9', /Isca viva ×1 /.test(rot) && /9 ◎/.test(rot) && !/45 ◎/.test(rot) && S.bait.viva === 15 && S.gold === gIsca - 9, rot + ' ' + (gIsca - S.gold)); S.bait.viva = 5;
       document.querySelector('[data-a=shoptab][data-k=farm]').click(); await wait(30); ok('voltar à aba Fazenda mostra as sementes', /Sementes/.test($('modalBox').innerText)); G.closeModal();
       // pescar: uma perca (nunca se solta) perto da boia; os outros peixes longe
       const park = keep => { for (const f of L.fish) if (f !== keep) { f.x = 36 * 64; f.y = 12.6 * 64; f.mode = 'wander'; } };      // (36; 12,6) fica a ~5,8 tiles da boia (a boia cai perto de x=41): bem fora do alcance de 3,2 tiles      // afasta os OUTROS peixes (senão voltam a nadar para perto da boia e a espécie sorteada varia: teste instável)
@@ -1616,6 +1618,10 @@
       // ração: com ouro ou com 5 cenouras colhidas
       await click('reb', 'tigela'); S.harvest.cenoura = 7; G.openShop(); tab('rebanho'); await wait(30);
       const gold1 = S.gold; await click('rebcarrot', 'racao'); ok('ração com 5 cenouras: +5 ração, -5 cenouras, sem gastar ouro', S.reb.feed.racao === 5 && S.harvest.cenoura === 2 && S.gold === gold1, JSON.stringify([S.reb.feed.racao, S.harvest.cenoura]));
+      S.reb.feed.racao = 19; G.openShop(); tab('rebanho'); await wait(30); const rot = btn('reb', 'racao').closest('.item').textContent + '', gold2 = S.gold;
+      ok('com 19/20 a loja mostra "Ração de cenoura ×1" por 6 ◎ ou 1 cenoura', /Ração de cenoura ×1 /.test(rot) && /6 ◎/.test(rot) && /1 🥕/.test(rot) && !btn('rebcarrot', 'racao').disabled, rot);
+      await click('rebcarrot', 'racao'); const cen = S.harvest.cenoura; S.reb.feed.racao = 19; G.openShop(); tab('rebanho'); await wait(30); await click('reb', 'racao');
+      ok('e cobra só isso: 1 cenoura, depois 6 ◎', cen === 1 && S.gold === gold2 - 6 && S.reb.feed.racao === 20, JSON.stringify([cen, gold2 - S.gold, S.reb.feed.racao])); S.reb.feed.racao = 5;
       G.closeModal();
       // tosquiar e vender na caixa: o preço da lã é o do rebanho.js
       const a1 = sh[0]; a1.x = 50 * 64 + 32; a1.y = 22 * 64 + 40; a1.moving = false; a1.wait = 99; S.min = 8 * 60; const t = [Math.floor(a1.x / 64), Math.floor(a1.y / 64)];
