@@ -17,6 +17,7 @@ node tests/lavoura3d.test.js           #    a lavoura do 3D: o texel de cada til
 node tests/personagem3d.test.js        #    o jogador do 3D: pés que não patinam, a mão no cabo das sete ferramentas, o golpe no instante da ação e a troca de pessoa — Node puro, com os GLB de verdade
 node tests/bichos3d.test.js            #    os bichos do 3D: estado da IA → clipe, passo com a distância, reaproveitamento, tosquia, custo por nível e a montaria — Node puro, com os GLB de verdade
 node tests/mata3d.test.js              #    a mata e a pesca em 3D: poleiro na copa de verdade, voo sem saltos, a caçada da harpia, preguiça, nado, insetos e a pesca das quatro espécies — Node puro, com a fauna.js, a pesca.js e os GLB de verdade
+node tests/clima3d.test.js             #    dia, noite, chuva e partículas do 3D: a luz de cada hora sem saltos, a sombra na grade, as lâmpadas, onde cada partícula aparece e os textos em HTML — Node puro
 node tests/retrato.test.js             #    os dados que o 3D recebe (retrato() de animais, pesca e fauna) — Node puro, roda também no deploy
 node tests/build.test.js               #    build do site + lógica do service worker (Node puro, segundos) — roda também no deploy
 node tests/pwa.js                      # 4) PWA NO NAVEGADOR REAL (opt-in, ~1 min): instala o SW, abre OFFLINE (servidor derrubado), novo deploy sem perder o save

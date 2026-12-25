@@ -45,11 +45,11 @@ function malha({ largura: W, y0, y1, lago }) {
 function materialChao(mapa, tx, cv, solo) {
   const { largura: W, y0, y1 } = mapa, m = new THREE.CanvasTexture(cv); m.flipY = false;      // com flipY (o padrão) o mapa sairia espelhado no eixo Z
   m.generateMipmaps = false; m.minFilter = THREE.LinearFilter;
-  const mt = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .6 });
+  const mt = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .6 }), molha = { value: 0 };
   mt.onBeforeCompile = h => {
-    Object.assign(h.uniforms, { uM: { value: m }, uA: { value: tx.grama }, uB: { value: tx.caminho }, uC: { value: tx.lama }, uS: { value: solo }, uSt: { value: new THREE.Vector2(W, mapa.base) }, uD: { value: tx.mata }, uT: { value: new THREE.Vector4(1 / (W * T), 1 / ((y1 - y0) * T), 0, -y0 / (y1 - y0)) } });
+    Object.assign(h.uniforms, { uMolha: molha, uM: { value: m }, uA: { value: tx.grama }, uB: { value: tx.caminho }, uC: { value: tx.lama }, uS: { value: solo }, uSt: { value: new THREE.Vector2(W, mapa.base) }, uD: { value: tx.mata }, uT: { value: new THREE.Vector4(1 / (W * T), 1 / ((y1 - y0) * T), 0, -y0 / (y1 - y0)) } });
     h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
-    h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; uniform sampler2D uM, uA, uB, uC, uD; uniform vec4 uT; uniform sampler2D uS; uniform vec2 uSt; float xAra, xAgua, xInc;\nvec2 soloEm(vec2 c) { return c.x < 0. || c.y < 0. || c.x >= uSt.x || c.y >= uSt.y ? vec2(0.) : texelFetch(uS, ivec2(c), 0).rg; }').replace('#include <map_fragment>', `
+    h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; uniform sampler2D uM, uA, uB, uC, uD; uniform vec4 uT; uniform sampler2D uS; uniform vec2 uSt; uniform float uMolha; float xAra, xAgua, xInc, xPoca;\nvec2 soloEm(vec2 c) { return c.x < 0. || c.y < 0. || c.x >= uSt.x || c.y >= uSt.y ? vec2(0.) : texelFetch(uS, ivec2(c), 0).rg; }').replace('#include <map_fragment>', `
       vec2 p = vP.xz; vec3 m = texture2D(uM, p * uT.xy + uT.zw).rgb;
       vec3 g1 = texture2D(uA, p * .33).rgb, g2 = texture2D(uA, p * .071 + .3).rgb;                         // duas escalas da mesma grama: quebra a repetição
       vec3 c = g1 * mix(.75, 1.35, g2.g * 1.6) * vec3(.74, 1.02, .50), b = texture2D(uB, p * .30).rgb, t = texture2D(uC, p.yx * .52).rgb, f = texture2D(uD, p * .28).rgb;
@@ -65,9 +65,10 @@ function materialChao(mapa, tx, cv, solo) {
         vec3 ar = t * vec3(1.30, .90, .62) * mix(.62, 1.35, sulco); ar = mix(ar, ar * vec3(.44, .39, .38), xAgua); c = mix(c, ar, xAra); xAgua *= mix(1., .45, sulco);
       }
       c *= smoothstep(-1.4, .0, vP.y) * .6 + .4;                                                           // o fundo do lago escurece
-      diffuseColor.rgb = c;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .4, xAgua);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (xAra > 0.) normal = normalize((viewMatrix * vec4(0., 1., -xInc, 0.)).xyz);');
+      xPoca = uMolha * smoothstep(.45, .75, m.r + q) * smoothstep(.42, .30, g2.g + b.g * .25);                 // na terra batida a água junta em manchas
+      diffuseColor.rgb = c * (1. - .36 * uMolha) * (1. - .25 * xPoca);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(roughnessFactor, .62, uMolha), .4, xAgua), .16, xPoca);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (xAra > 0.) normal = normalize((viewMatrix * vec4(0., 1., -xInc, 0.)).xyz);');
   };
-  return { mt, m };
+  return { mt, m, molha };
 }
 
 // ondas: um mapa de normais que se repete, feito de senos (sem baixar textura)
@@ -85,7 +86,7 @@ function geometriaRasa({ x, y, w, h, kind }) {      // retângulo de cantos redo
 export async function criaTerreno(mapa, pasta, anisotropia, solo) {      // solo: a textura de estado de lavoura.js
   const tl = new THREE.TextureLoader(), nomes = ['grama', 'caminho', 'lama', 'mata'], tx = {};
   await Promise.all(nomes.map(async n => { const t = await tl.loadAsync(pasta + 'terreno/' + n + '_cor.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropia; t.colorSpace = THREE.SRGBColorSpace; tx[n] = t; }));
-  const grupo = new THREE.Group(), cv = mascara(mapa), { mt, m } = materialChao(mapa, tx, cv, solo), chao = new THREE.Mesh(malha(mapa), mt); chao.receiveShadow = true; grupo.add(chao);
+  const grupo = new THREE.Group(), cv = mascara(mapa), { mt, m, molha: umido } = materialChao(mapa, tx, cv, solo), chao = new THREE.Mesh(malha(mapa), mt); chao.receiveShadow = true; grupo.add(chao);
   const { lago } = mapa, on = ondas(), onR = on.clone(); onR.needsUpdate = true; on.repeat.set(5, 4); onR.repeat.set(.35, .35);
   const agua = new THREE.MeshPhysicalMaterial({ color: 0x24484c, roughness: .06, transparent: true, depthWrite: false, opacity: .88, envMapIntensity: 1.7, normalMap: on, normalScale: new THREE.Vector2(.35, .35) });
   const l = new THREE.Mesh(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), agua); l.scale.set(lago.rx * T * 1.02, 1, lago.ry * T * 1.02); l.position.set(lago.cx * T, NIVEL, lago.cy * T); l.receiveShadow = true; grupo.add(l);
@@ -101,7 +102,7 @@ export async function criaTerreno(mapa, pasta, anisotropia, solo) {      // solo
   };
   return {
     chaoEm,
-    grupo, atualiza(tempo) { on.offset.set(tempo * .012 % 1, tempo * .02 % 1); onR.offset.set(tempo * .015 % 1, -tempo * .05 % 1); },
+    grupo, umido, atualiza(tempo, chuva = 0) { umido.value = chuva; on.offset.set(tempo * .012 % 1, tempo * .02 % 1); onR.offset.set(tempo * .015 % 1, -tempo * .05 % 1); },
     descarta() { grupo.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); for (const x of [mt, agua, rasa, m, on, onR, ...Object.values(tx)]) x.dispose(); },
   };
 }

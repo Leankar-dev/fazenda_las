@@ -110,7 +110,7 @@ Os jogos ficam **só neste navegador** (`localStorage`): limpar os dados do site
 - `art.js` – arte procedural complementar (plantações, empório, árvores, galinhas...)
 - `save.js` – persistência (`SaveManager`): salvar/carregar, cópias de segurança, exportar/importar, proteção contra duas abas (aviso por `rev` + bloqueio de jogo por Web Locks), sonda do storage, `persist()` e configuração de áudio
 - `game.js` – lógica, renderização, UI e áudio (WebAudio)
-- `r3d/` – visual **3D** (em construção, desligado por padrão): módulo ES que o `game.js` só baixa por http(s), com WebGL2, quando `cfg.visual` é `3d` ou a URL tem `?3d=1`. Hoje tem chão, lago, céu, câmera, construções, recintos, árvores, capim, lavoura, os bichos da fazenda e da mata, a pesca e o jogador com as ferramentas; faltam a noite, a chuva e as partículas (botão direito gira, roda aproxima); ainda não vai para o site publicado. Three.js fica em `r3d/vendor/`
+- `r3d/` – visual **3D** (em construção, desligado por padrão): módulo ES que o `game.js` só baixa por http(s), com WebGL2, quando `cfg.visual` é `3d` ou a URL tem `?3d=1`. Hoje tem chão, lago, céu, câmera, construções, recintos, árvores, capim, lavoura, os bichos da fazenda e da mata, a pesca, o jogador com as ferramentas, a hora do dia (sol, lua e lâmpadas), a chuva e as partículas (botão direito gira, roda aproxima); ainda não vai para o site publicado. Three.js fica em `r3d/vendor/`
 - `manifest.webmanifest`, `pwa/` – app instalável (nome, cores, ícones) · `tools/` – build do site e do service worker · `.github/workflows/pages.yml` – deploy
 
 ## Música e animações

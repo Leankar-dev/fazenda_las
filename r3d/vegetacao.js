@@ -107,7 +107,8 @@ export async function criaVegetacao(modelos, uni) {
     const dx = p.x - j.x * M, dz = p.z - j.y * M, d = Math.hypot(dx, dz) || 1; quedas.push({ p, s: t.s, lotes, t: 0, eixo: new THREE.Vector3(dz / d, 0, -dx / d) });
   }
 
-  function listas(q, cam, alvo) {
+  function listas(q, cam, alvo, sol) {
+    const lx = sol ? -sol.x / sol.y : .76, lz = sol ? -sol.z / sol.y : -.58, comp = Math.hypot(lx, lz);      // quanto a sombra anda no chão para cada metro de altura
     volta++; if (!matas) { matas = new Set(); for (const f of q.arvores) matas.add(Math.floor(f.x / 64) + ',' + Math.floor(f.y / 64)); }
     for (const l of [q.arvores, q.obstaculos]) for (const f of l) item(f).volta = volta;
     for (const [id, t] of itens) if (t.volta !== volta) { itens.delete(id); for (const p of t.partes) p.e.usos--; if (t.arvore && t.partes[0].e.lotes && Math.hypot(t.f.x - q.jogador.x, t.f.y - q.jogador.y) < 400) tomba(t, q.jogador); }
@@ -119,7 +120,7 @@ export async function criaVegetacao(modelos, uni) {
     for (const p of fila) {
       const { e, f, s, d } = p, h = e.altura * p.escala, ds = Math.hypot(p.x - alvo.x, p.z - alvo.z);
       esf.center.set(p.x, h / 2, p.z); esf.radius = h * .62 + FOLGA; const ve = fr.intersectsSphere(esf);
-      if (ds < (p.miolo ? SOMBRA_MIOLO : ALCANCE_SOMBRA)) { let vs = ve; if (!vs) { esf.center.x += h * .38; esf.center.z -= h * .29; esf.radius += h * .45; vs = fr.intersectsSphere(esf); } if (vs) e.sombra.poe(matriz(p, f), p.x, p.z, s); }      // fora da tela, mas com a sombra dentro dela
+      if (ds < (p.miolo ? SOMBRA_MIOLO : ALCANCE_SOMBRA)) { let vs = ve; if (!vs) { esf.center.x += h * lx / 2; esf.center.z += h * lz / 2; esf.radius += h * comp / 2; vs = fr.intersectsSphere(esf); } if (vs) e.sombra.poe(matriz(p, f), p.x, p.z, s); }      // fora da tela, mas com a sombra dentro dela
       if (!ve) continue; const m = matriz(p, f);
       if (!e.lod) { if (d < 45) e.perto.poe(m, p.x, p.z, s); continue; }
       if (d < CORTE + FAIXA + FOLGA) e.perto.poe(m, p.x, p.z, s);
@@ -137,9 +138,9 @@ export async function criaVegetacao(modelos, uni) {
       if (!t) { for (const i of itens.values()) if (i.arvore && Math.floor(i.f.x / 64) === tx && Math.floor(i.f.y / 64) === ty) { t = i; porTile.set(k, i); break; } }
       const p = t && t.partes[0]; if (!p || !p.e.lotes) return null; p.malhas ||= (p.e.longe || p.e.perto).malhas; return p;
     },
-    atualiza(q, dt, cam, alvo) {
+    atualiza(q, dt, cam, alvo, sol) {      // sol = de onde vem a luz (Vector3)
       let vivo = false; for (const l of [q.arvores, q.obstaculos]) for (const f of l) if (f.treme > 0 || f.pulso < 1) { vivo = true; break; }
-      if ((falta -= dt) <= 0 || vivo || (this.tremia && !vivo)) { falta = 1 / VEZES; listas(q, cam, alvo); } this.tremia = vivo;
+      if ((falta -= dt) <= 0 || vivo || (this.tremia && !vivo)) { falta = 1 / VEZES; listas(q, cam, alvo, sol); } this.tremia = vivo;
       for (let i = quedas.length - 1; i >= 0; i--) { const k = quedas[i]; k.t += dt; const u = Math.min(1, k.t / TOMBO), e = k.p.escala * (k.t > TOMBO ? Math.max(.001, 1 - (k.t - TOMBO) / .35) : 1);
         if (k.t > TOMBO + .35) { for (const l of k.lotes) l.solta(); quedas.splice(i, 1); continue; }
         m4.compose(pos.set(k.p.x, 0, k.p.z), q5.setFromAxisAngle(k.eixo, u * u * 1.5).multiply(q4.setFromAxisAngle(Y, k.p.giro)), esc.set(e, e, e)); for (const l of k.lotes) { l.n = 0; l.poe(m4, k.p.x, k.p.z, k.s); l.fecha(); } }

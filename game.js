@@ -872,20 +872,22 @@
   const ICONS = {};
 
   /* ---------------- partículas ---------------- */
+  // `y` é da tela: mistura o lugar no chão e a altura. Quem cria a partícula diz quanto desse y é ALTURA (`h`), e `alto` é a altura a mais no 3D, onde as copas são maiores. O 2D não lê nada disso; o r3d/efeitos.js, sim
+  const nasce = (p, h = 0, alto = 0) => { p.y0 = p.y; p.h = h; p.alto = alto; parts.push(p); return p; };
   function burst(x, y, n, cols, o = {}) {
     for (let i = 0; i < n; i++) {
       const a = o.dir !== undefined ? o.dir + rnd(-.8, .8) : rnd(0, 6.283), sp = rnd(o.min || 30, o.max || 110);
-      parts.push({ k: o.kind || 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (o.up || 40), g: o.g === undefined ? 380 : o.g,
-        life: 0, max: rnd(.35, .7) * (o.life || 1), r: rnd(o.r0 || 2, o.r1 || 4), c: pick(cols), rot: rnd(0, 6) });
+      nasce({ k: o.kind || 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (o.up || 40), g: o.g === undefined ? 380 : o.g,
+        life: 0, max: rnd(.35, .7) * (o.life || 1), r: rnd(o.r0 || 2, o.r1 || 4), c: pick(cols), rot: rnd(0, 6) }, o.h, o.alto);
     }
   }
   function ring(x, y, c, r, grow, max) { parts.push({ k: 'ring', x, y, vx: 0, vy: 0, g: 0, life: 0, max, r, grow, c }); }
   function bump(el) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
-  function floatText(x, y, text, color = '#ffe680') {
-    parts.push({ k: 'text', x, y, vx: 0, vy: -38, g: 0, life: 0, max: 1.3, text, c: color });
+  function floatText(x, y, text, color = '#ffe680', h = 0) {
+    return nasce({ k: 'text', x, y, vx: 0, vy: -38, g: 0, life: 0, max: 1.3, text, c: color }, h);
   }
-  function fly(x, y, canvasImg) {
-    parts.push({ k: 'fly', x, y, sx: x, sy: y, life: 0, max: .65, img: canvasImg, vx: 0, vy: 0, g: 0, bend: rnd(-60, 60) });
+  function fly(x, y, canvasImg, h = 0) {
+    nasce({ k: 'fly', x, y, sx: x, sy: y, life: 0, max: .65, img: canvasImg, vx: 0, vy: 0, g: 0, bend: rnd(-60, 60) }, h);
   }
 
   /* ---------------- salvar / carregar ---------------- */
@@ -1382,7 +1384,7 @@
       const sp = c.fish.sp, F = Pesca.FISH[sp];
       S.fish[sp]++; S.stat.fish++; Snd.catchfish();
       toast('🐟 ' + F.name + ' pescado! Vale ' + Pesca.sellPrice(S, sp) + ' ◎ — venda na caixa ou coma (F).', 'good');
-      parts.push({ k: 'catch', sx: c.bx, sy: c.by, sp, life: 0, max: .7 }); floatText(P.x, P.y - 100, '+1 ' + F.name, '#bfe9ff'); requestSave();
+      parts.push({ k: 'catch', sx: c.bx, sy: c.by, sp, life: 0, max: .7 }); floatText(P.x, P.y - 100, '+1 ' + F.name, '#bfe9ff', 100); requestSave();
     }
   }
   function fishUpdate(dt) {
@@ -1485,7 +1487,7 @@
         const o = obsAt(tx, ty); if (!o) return;
         removeObs(o); Snd.pop();
         burst(cx, cy, 14, ['#5fae3a', '#8ad44f', '#3f8a2a'], { kind: 'leaf', min: 40, max: 120, up: 80, r0: 2, r1: 4 });
-        if (Math.random() < .2) { const s = pick(CROP_KEYS.slice(0, S.goal >= 1 ? 2 : 1)); S.seeds[s]++; floatText(cx, cy - 20, '+1 semente de ' + CROPS[s].name.toLowerCase(), '#bff08a'); }
+        if (Math.random() < .2) { const s = pick(CROP_KEYS.slice(0, S.goal >= 1 ? 2 : 1)); S.seeds[s]++; floatText(cx, cy - 20, '+1 semente de ' + CROPS[s].name.toLowerCase(), '#bff08a', 20); }
         break;
       }
       case 'till':
@@ -1495,7 +1497,7 @@
       case 'water':
         S.soil[i] = 2; S.water = Math.max(0, S.water - 1); S.stat.water++; Snd.water(); tileFx.set(i, { t: time, k: 'water' });
         ring(cx, cy + 6, '#cfeeff', 4, 22, .6);
-        burst(cx, cy - 8, 14, ['#8fd8ff', '#bfe9ff', '#5fb0e8'], { min: 20, max: 80, up: 60, r0: 1.5, r1: 3 });
+        burst(cx, cy - 8, 14, ['#8fd8ff', '#bfe9ff', '#5fb0e8'], { h: 8, min: 20, max: 80, up: 60, r0: 1.5, r1: 3 });
         break;
       case 'refill':
         S.water = canMax(); Snd.water(); ring(cx, cy, '#e6f6ff', 6, 34, .9); ring(cx, cy, '#cfeeff', 2, 22, .7);
@@ -1519,8 +1521,8 @@
       case 'chop': {
         const o = obsAt(tx, ty), tr = treeGrid[i];
         Snd.chop(); shakeT = .12;
-        burst(cx, cy - 6, 8, ['#d9ae72', '#a77a43', '#7a4e26'], { min: 50, max: 140, up: 110, r0: 1.6, r1: 3.6 });
-        burst(cx, cy - 36, 4, ['#5fae3a', '#8ad44f'], { kind: 'leaf', min: 30, max: 90, up: 40, r0: 2, r1: 3.5, life: 1.2 });
+        burst(cx, cy - 6, 8, ['#d9ae72', '#a77a43', '#7a4e26'], { h: 6, min: 50, max: 140, up: 110, r0: 1.6, r1: 3.6 });
+        burst(cx, cy - 36, 4, ['#5fae3a', '#8ad44f'], { h: 36, alto: 150, kind: 'leaf', min: 30, max: 90, up: 40, r0: 2, r1: 3.5, life: 1.2 });
         if (o && o.type === 'ftree') {
           o.shake = .25; o.hp -= o.age < 2 ? 3 : o.age < TREE_ADULT ? 1.5 : 1;
           if (o.hp <= 0) {
@@ -1537,8 +1539,8 @@
         burst(cx, cy, 12, o.type === 'rock' ? ['#bdb9ae', '#8f8c82', '#6b6960'] : ['#d9ae72', '#a77a43', '#7a4e26'], { min: 50, max: 150, up: 120, r0: 2, r1: 4 });
         if (o.hp <= 0) {
           removeObs(o);
-          if (o.type === 'rock') { const n = 1 + Math.floor(Math.random() * 2); S.stone += n; floatText(cx, cy - 24, '+' + n + ' pedra', '#d6d3c8'); }
-          else { const n = 2; S.wood += n; floatText(cx, cy - 24, '+' + n + ' madeira', '#e0b57a'); }
+          if (o.type === 'rock') { const n = 1 + Math.floor(Math.random() * 2); S.stone += n; floatText(cx, cy - 24, '+' + n + ' pedra', '#d6d3c8', 24); }
+          else { const n = 2; S.wood += n; floatText(cx, cy - 24, '+' + n + ' madeira', '#e0b57a', 24); }
           Snd.pop();
         }
         break;
@@ -1553,11 +1555,11 @@
     S.soil[idx(tx, ty)] = 1; S.harvest[c.t]++; S.stat.harvest++;
     Snd.harvest();
     const cx = (tx + .5) * TS, cy = (ty + .5) * TS;
-    burst(cx, cy - 10, 10, ['#ffe680', '#ffffff', '#bff08a'], { kind: 'spark', min: 30, max: 100, up: 60, r0: 1.5, r1: 3 });
-    fly(cx, cy - 10, ICONS_CANVAS[c.t]);
+    burst(cx, cy - 10, 10, ['#ffe680', '#ffffff', '#bff08a'], { h: 10, kind: 'spark', min: 30, max: 100, up: 60, r0: 1.5, r1: 3 });
+    fly(cx, cy - 10, ICONS_CANVAS[c.t], 10);
     parts.push({ k: 'ghost', x: cx, y: (ty + 1) * TS - 6, vx: 0, vy: -34, g: 0, life: 0, max: .4, img: Art.crops[c.t][4] });
     P.hop = .3; bump($('bag'));
-    floatText(cx, cy - 30, '+1 ' + CROPS[c.t].name, '#ffffff');
+    floatText(cx, cy - 30, '+1 ' + CROPS[c.t].name, '#ffffff', 30);
   }
 
   function harvestTree(o) {
@@ -1566,15 +1568,15 @@
     const n = Math.min(free, 2 + Math.floor(Math.random() * 3));
     S.harvest[key] += n; S.stat.harvest++; o.fruit = 0; o.cd = TREE_REGROW; o.shake = .3; P.hop = .3;
     Snd.harvest(); const cx = (o.x + .5) * TS, cy = o.y * TS;
-    burst(cx, cy + 6, 12, FRUIT_COLORS[key], { min: 20, max: 70, up: 30, r0: 2.4, r1: 4.2, life: 1.1 });
-    fly(cx, cy + 20, ICONS_CANVAS[key]); floatText(cx, cy - 6, '+' + n + ' ' + sp.fruit, '#ffffff'); bump($('bag'));
+    burst(cx, cy + 6, 12, FRUIT_COLORS[key], { h: 26, alto: 80, min: 20, max: 70, up: 30, r0: 2.4, r1: 4.2, life: 1.1 });
+    fly(cx, cy + 20, ICONS_CANVAS[key], 80); floatText(cx, cy - 6, '+' + n + ' ' + sp.fruit, '#ffffff', 120); bump($('bag'));
   }
   function fellFx(tx, ty, img, n) {                 // animação da árvore tombando + madeira
     const cx = (tx + .5) * TS, cy = (ty + .5) * TS;
     parts.push({ k: 'fall', x: cx, y: (ty + 1) * TS + 4, vx: 0, vy: 0, g: 0, life: 0, max: .85, img, dirn: P.x < cx ? 1 : -1 });
-    burst(cx, cy - 30, 26, ['#5fae3a', '#8ad44f', '#3f8a2a'], { kind: 'leaf', min: 60, max: 190, up: 100, r0: 2, r1: 4.5, life: 1.8 });
+    burst(cx, cy - 30, 26, ['#5fae3a', '#8ad44f', '#3f8a2a'], { h: 30, alto: 170, kind: 'leaf', min: 60, max: 190, up: 100, r0: 2, r1: 4.5, life: 1.8 });
     burst(cx, cy, 14, ['#d9ae72', '#a77a43', '#7a4e26'], { min: 60, max: 170, up: 120, r0: 2, r1: 4.5 });
-    floatText(cx, cy - 44, '+' + n + ' madeira', '#e0b57a'); Snd.rock(); shakeT = .25; bump($('bag'));
+    floatText(cx, cy - 44, '+' + n + ' madeira', '#e0b57a', 44); Snd.rock(); shakeT = .25; bump($('bag'));
   }
   function fellTree(tr) {                           // árvore do cenário: some e deixa um toco
     const i = idx(tr.x, tr.y);
@@ -1611,8 +1613,8 @@
         const a = it.ref; if (!a) break;
         if (it.type === 'porco' && it.ready) { takeMeat(a); break; }
         const isDog = a.kind === 'cachorro' || a.kind === 'collie'; a.love = 1.6; a.hop = .25; if (isDog) Snd.bark(); else Snd.oink();
-        for (let i = 0; i < 3; i++) setTimeout(() => heart(a.x + rnd(-12, 12), a.y - 36), i * 120);
-        floatText(a.x, a.y - 52, a.kind === 'collie' ? 'Wuf! 💕' : isDog ? 'Au au! 💕' : 'Oinc! 💕', '#ffd0dc'); break;
+        for (let i = 0; i < 3; i++) setTimeout(() => heart(a.x + rnd(-12, 12), a.y - 36, 36), i * 120);
+        floatText(a.x, a.y - 52, a.kind === 'collie' ? 'Wuf! 💕' : isDog ? 'Au au! 💕' : 'Oinc! 💕', '#ffd0dc', 52); break;
       }
       case 'vaca': milkCow(it.ref); break;
       case 'ovelha': shearSheep(it.ref, it); break;
@@ -1643,21 +1645,21 @@
     if (S.milked[a.idx]) { toast('Essa vaca já foi ordenhada hoje. Volte amanhã!'); return; }
     S.milked[a.idx] = true; S.milk++; S.stat.harvest++; a.hop = .25; a.moving = false; a.wait = Math.max(a.wait, 2.5);
     Snd.moo(); Snd.harvest();
-    burst(a.x - 6, a.y - 14, 12, ['#ffffff', '#f4f8ff', '#dbe9ff'], { min: 25, max: 80, up: 60, r0: 1.8, r1: 3.4, life: 1 });
-    floatText(a.x, a.y - 78, '+1 leite', '#ffffff'); fly(a.x, a.y - 30, ICONS_CANVAS.milk); bump($('bag'));
+    burst(a.x - 6, a.y - 14, 12, ['#ffffff', '#f4f8ff', '#dbe9ff'], { h: 14, min: 25, max: 80, up: 60, r0: 1.8, r1: 3.4, life: 1 });
+    floatText(a.x, a.y - 78, '+1 leite', '#ffffff', 78); fly(a.x, a.y - 30, ICONS_CANVAS.milk, 30); bump($('bag'));
   }
   function takeMeat(a) {
     if (!Animals.meatReady(S, a)) { toast('Esse porco já deu carne agora. Volte ' + (S.min < Animals.MIDDAY ? 'à tarde (13:00)' : 'amanhã') + '!'); return; }
     S.meatDone[a.idx] = (S.meatDone[a.idx] || 0) + 1; S.meat++; S.stat.harvest++; a.hop = .25; a.moving = false; a.wait = Math.max(a.wait, 2.5);
     Snd.oink(); Snd.harvest();
-    burst(a.x, a.y - 16, 12, ['#ffb0b8', '#ff8f9c', '#fff0f0'], { min: 25, max: 80, up: 60, r0: 1.8, r1: 3.4, life: 1 });
-    floatText(a.x, a.y - 60, '+1 carne', '#ffd0d6'); fly(a.x, a.y - 24, ICONS_CANVAS.meat); bump($('bag'));
+    burst(a.x, a.y - 16, 12, ['#ffb0b8', '#ff8f9c', '#fff0f0'], { h: 16, min: 25, max: 80, up: 60, r0: 1.8, r1: 3.4, life: 1 });
+    floatText(a.x, a.y - 60, '+1 carne', '#ffd0d6', 60); fly(a.x, a.y - 24, ICONS_CANVAS.meat, 24); bump($('bag'));
   }
   /* ovelhas e coelhos (Fase 5): a regra é do rebanho.js; aqui só o efeito (som, partículas, texto, ícone voando até o cesto) */
   function petAnimal(a, voice, txt) {
     a.love = 1.6; a.hop = .25; voice();
-    for (let i = 0; i < 3; i++) setTimeout(() => heart(a.x + rnd(-12, 12), a.y - 30), i * 120);
-    floatText(a.x, a.y - 46, txt, '#ffd0dc');
+    for (let i = 0; i < 3; i++) setTimeout(() => heart(a.x + rnd(-12, 12), a.y - 30, 30), i * 120);
+    floatText(a.x, a.y - 46, txt, '#ffd0dc', 46);
   }
   function shearSheep(a, it) {
     const r = Rebanho.shear(S, a.idx);
@@ -1667,8 +1669,8 @@
     }
     S.stat.harvest++; a.hop = .25; a.moving = false; a.graze = 0; a.wait = Math.max(a.wait, 2.5);
     Snd.shear(); Snd.harvest();
-    burst(a.x, a.y - 22, 14, ['#ffffff', '#f6f1e4', '#e8dfc8'], { min: 25, max: 85, up: 55, r0: 2, r1: 4, life: 1.1 });
-    floatText(a.x, a.y - 66, '+' + r.gained + ' lã', '#fff7e0'); fly(a.x, a.y - 28, Animals.IMGS.props.la_bruta); bump($('bag')); requestSave();
+    burst(a.x, a.y - 22, 14, ['#ffffff', '#f6f1e4', '#e8dfc8'], { h: 22, min: 25, max: 85, up: 55, r0: 2, r1: 4, life: 1.1 });
+    floatText(a.x, a.y - 66, '+' + r.gained + ' lã', '#fff7e0', 66); fly(a.x, a.y - 28, Animals.IMGS.props.la_bruta, 28); bump($('bag')); requestSave();
   }
   function takeRabbit(a, it) {
     const r = Rebanho.collectRabbit(S, a.idx);
@@ -1676,22 +1678,22 @@
     S.stat.harvest++; a.hop = .25; a.moving = false; a.wait = Math.max(a.wait, 2.5); a.mode = 'alert';
     Snd.thump(); Snd.harvest();
     const meat = r.kind === 'rmeat';
-    burst(a.x, a.y - 14, 10, meat ? ['#ffb0b8', '#ff8f9c', '#fff0f0'] : ['#f3ead9', '#d9ccb4', '#ffffff'], { min: 25, max: 75, up: 55, r0: 1.6, r1: 3, life: 1 });
-    floatText(a.x, a.y - 52, '+' + r.gained + (meat ? ' carne' : ' pele') + (r.extra ? ' ✨' : ''), meat ? '#ffd0d6' : '#f3ead9'); fly(a.x, a.y - 22, Animals.IMGS.props[meat ? 'carne_coelho' : 'pele_coelho']); bump($('bag')); requestSave();
+    burst(a.x, a.y - 14, 10, meat ? ['#ffb0b8', '#ff8f9c', '#fff0f0'] : ['#f3ead9', '#d9ccb4', '#ffffff'], { h: 14, min: 25, max: 75, up: 55, r0: 1.6, r1: 3, life: 1 });
+    floatText(a.x, a.y - 52, '+' + r.gained + (meat ? ' carne' : ' pele') + (r.extra ? ' ✨' : ''), meat ? '#ffd0d6' : '#f3ead9', 52); fly(a.x, a.y - 22, Animals.IMGS.props[meat ? 'carne_coelho' : 'pele_coelho'], 22); bump($('bag')); requestSave();
   }
-  function heart(x, y) { parts.push({ k: 'heart', x, y, vx: rnd(-10, 10), vy: -42, g: 0, life: 0, max: 1.1, r: rnd(5, 8), c: pick(['#ff6b8b', '#ff8fa8', '#ffb0c4']) }); }
+  function heart(x, y, h = 0) { nasce({ k: 'heart', x, y, vx: rnd(-10, 10), vy: -42, g: 0, life: 0, max: 1.1, r: rnd(5, 8), c: pick(['#ff6b8b', '#ff8fa8', '#ffb0c4']) }, h); }
   function takeTruffle(t) {
-    S.truffle++; Snd.egg(); floatText(t[0], t[1] - 20, '+1 trufa', '#e6c9a8'); fly(t[0], t[1] - 8, ICONS_CANVAS.truffle); bump($('bag'));
+    S.truffle++; Snd.egg(); floatText(t[0], t[1] - 20, '+1 trufa', '#e6c9a8', 20); fly(t[0], t[1] - 8, ICONS_CANVAS.truffle, 8); bump($('bag'));
   }
   function digTreasure(d) {
     const i = S.digs.indexOf(d); if (i >= 0) S.digs.splice(i, 1);
     const cx = (d[0] + .5) * TS, cy = (d[1] + .6) * TS, q = Math.random();
     burst(cx, cy, 16, ['#6e4a2a', '#8a6038', '#4a2e18'], { min: 40, max: 130, up: 120, r0: 2, r1: 4.5 }); Snd.till();
     for (const dg of Animals.dogs()) dg.hop = .25; if (Animals.dogs().length) Snd.bark();
-    if (q < .5) { const n = 25 + Math.floor(Math.random() * 60); S.gold += n; S.earned += n; floatText(cx, cy - 30, '+' + n + ' ◎', '#ffe680'); Snd.coin(); toast('O cachorro achou ' + n + ' ◎ enterrados!', 'gold'); checkGoals(); }
-    else if (q < .85) { const ks = CROP_KEYS.filter(k => k === 'cenoura' || (k === 'tomate' && S.goal >= 1) || (k === 'milho' && S.goal >= 2) || (k === 'abobora' && S.goal >= 3)); const k = pick(ks), n = 2 + Math.floor(Math.random() * 3); S.seeds[k] += n; floatText(cx, cy - 30, '+' + n + ' ' + CROPS[k].name.toLowerCase(), '#bff08a'); Snd.harvest(); toast('Você desenterrou ' + n + ' sementes de ' + CROPS[k].name.toLowerCase() + '!', 'good'); }
-    else { const n = 1 + Math.floor(Math.random() * 2); S.stone += n; floatText(cx, cy - 30, '+' + n + ' pedra', '#d6d3c8'); Snd.rock(); toast('Só pedras... mas rendem uns trocados.'); }
-    burst(cx, cy - 10, 10, ['#ffe680', '#ffffff'], { kind: 'spark', min: 30, max: 90, up: 70, r0: 1.5, r1: 3 });
+    if (q < .5) { const n = 25 + Math.floor(Math.random() * 60); S.gold += n; S.earned += n; floatText(cx, cy - 30, '+' + n + ' ◎', '#ffe680', 30); Snd.coin(); toast('O cachorro achou ' + n + ' ◎ enterrados!', 'gold'); checkGoals(); }
+    else if (q < .85) { const ks = CROP_KEYS.filter(k => k === 'cenoura' || (k === 'tomate' && S.goal >= 1) || (k === 'milho' && S.goal >= 2) || (k === 'abobora' && S.goal >= 3)); const k = pick(ks), n = 2 + Math.floor(Math.random() * 3); S.seeds[k] += n; floatText(cx, cy - 30, '+' + n + ' ' + CROPS[k].name.toLowerCase(), '#bff08a', 30); Snd.harvest(); toast('Você desenterrou ' + n + ' sementes de ' + CROPS[k].name.toLowerCase() + '!', 'good'); }
+    else { const n = 1 + Math.floor(Math.random() * 2); S.stone += n; floatText(cx, cy - 30, '+' + n + ' pedra', '#d6d3c8', 30); Snd.rock(); toast('Só pedras... mas rendem uns trocados.'); }
+    burst(cx, cy - 10, 10, ['#ffe680', '#ffffff'], { h: 10, kind: 'spark', min: 30, max: 90, up: 70, r0: 1.5, r1: 3 });
   }
 
   function pickEggAt(tx, ty) {
@@ -1702,7 +1704,7 @@
   }
   function takeEgg(i) {
     const e = eggs[i]; eggs.splice(i, 1); S.eggs++; Snd.egg();
-    floatText(e.x, e.y - 20, '+1 ovo', '#fffaf0'); fly(e.x, e.y - 8, ICONS_CANVAS.egg);
+    floatText(e.x, e.y - 20, '+1 ovo', '#fffaf0', 20); fly(e.x, e.y - 8, ICONS_CANVAS.egg, 8);
   }
 
   function sellAll() {
@@ -1816,7 +1818,7 @@
     setTimeout(() => { f.style.opacity = 0; }, 2300);
     setTimeout(() => { for (const k in S.crops) { S.crops[k].pt = time; S.crops[k].pk = 'grow'; }
       for (const o of obs) if (o.type === 'ftree') o.pt = time;
-      for (const e of eggs) burst(e.x, e.y - 8, 10, ['#fffaf0', '#ffe680', '#ffffff'], { kind: 'spark', min: 30, max: 90, up: 70, r0: 1.5, r1: 3 });
+      for (const e of eggs) burst(e.x, e.y - 8, 10, ['#fffaf0', '#ffe680', '#ffffff'], { h: 8, kind: 'spark', min: 30, max: 90, up: 70, r0: 1.5, r1: 3 });
       f.remove(); sleeping = false; modalOpen = false; paused = false; $('modal').classList.add('hidden'); }, 3200);
   }
 
@@ -2244,7 +2246,7 @@
   function callDog() {
     const was = Animals.dogFollowing();
     if (!Animals.callDog()) return;
-    Snd.bark(); floatText(P.x, P.y - 96, 'Vem cá! 🐕', '#fff3c0'); setTimeout(() => { if (running && !Snd.muted) Snd.bark(); }, 280);
+    Snd.bark(); floatText(P.x, P.y - 96, 'Vem cá! 🐕', '#fff3c0', 96); setTimeout(() => { if (running && !Snd.muted) Snd.bark(); }, 280);
     toast(was ? 'Os cachorros continuam com você. 🐕🐕' : 'Você chamou o cachorro e o border collie! Eles estão vindo. 🐕🐕', 'good');
   }
   function toggleMusic() { Snd.init(); const off = Snd.toggleMusic(); $('btnMusic').textContent = off ? '🔕' : '🎵'; toast(off ? 'Música desligada' : 'Música ligada 🎵'); }
@@ -2310,7 +2312,7 @@
       }
       if (act && act.tool === 'regador' && act.t > act.dur * .3 && act.k === 'water' && Math.random() < .6) {
         const cx = (act.tx + .5) * TS, cy = (act.ty + .5) * TS;
-        parts.push({ k: 'dot', x: P.x + DX[P.dir] * 22, y: P.y - 34, vx: DX[P.dir] * 60 + rnd(-10, 10), vy: rnd(-10, 20), g: 500, life: 0, max: .35, r: 2.2, c: '#9fdcff' });
+        nasce({ k: 'dot', x: P.x + DX[P.dir] * 22, y: P.y - 34, vx: DX[P.dir] * 60 + rnd(-10, 10), vy: rnd(-10, 20), vz: DY[P.dir] * 60, g: 500, life: 0, max: .35, r: 2.2, c: '#9fdcff' }, 34, 14);      // vz: no 3D o jato também vai para o norte ou o sul
       }
       if (S.laid < 2 && S.min >= Animals.MIDDAY) {          // 2ª postura do dia
         S.laid = 2;
@@ -2337,7 +2339,7 @@
       for (const r of rain) { r.y += r.s * dt; r.x -= r.s * .18 * dt; if (r.y > H) { r.y = -20; r.x = Math.random() * (W + 200); } if (r.x < -20) r.x = W + 10; }
     } else rain.length = 0;
     // atravessando o córrego: respingos e barulho de água rasa
-    if (running && !paused && P.moving && Floresta.inWater(Math.floor(P.x / TS), Math.floor(P.y / TS))) { wadeT -= dt; if (wadeT <= 0) { wadeT = .26; ring(P.x, P.y - 2, 'rgba(215,240,255,.9)', 3, 15, .6); burst(P.x, P.y - 4, 3, ['#bfe9ff', '#ffffff'], { min: 20, max: 60, up: 60, r0: 1.2, r1: 2.4, life: .6 }); if (!Snd.muted) Snd.wade(); } }
+    if (running && !paused && P.moving && Floresta.inWater(Math.floor(P.x / TS), Math.floor(P.y / TS))) { wadeT -= dt; if (wadeT <= 0) { wadeT = .26; ring(P.x, P.y - 2, 'rgba(215,240,255,.9)', 3, 15, .6); burst(P.x, P.y - 4, 3, ['#bfe9ff', '#ffffff'], { h: 4, min: 20, max: 60, up: 60, r0: 1.2, r1: 2.4, life: .6 }); if (!Snd.muted) Snd.wade(); } }
     // câmera
     const vw = W / zoom, vh = H / zoom;
     const tx = clamp(P.x - vw / 2, 0, Math.max(0, MW * TS - vw)), ty = clamp(P.y - 40 - vh / 2, MINY * TS, Math.max(MINY * TS, MHS * TS - vh));
@@ -2436,7 +2438,7 @@
     }
     if ((ev.t === 'j' || ev.t === 'c') && running) {      // jacaré e capivara: respingos (o visual não depende do som), chiado/bote do jacaré (susto, sem dano) e os sons
       const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS;
-      if (ev.kind === 'splash' || ev.kind === 'snatch') { ring(ev.x, ev.y, 'rgba(225,245,255,.85)', 4, 26, .8); burst(ev.x, ev.y - 4, ev.kind === 'snatch' ? 14 : 7, ['#bfe9ff', '#ffffff', '#8fd0f0'], { min: 25, max: 90, up: 90, r0: 1.4, r1: 3, life: .8 }); }
+      if (ev.kind === 'splash' || ev.kind === 'snatch') { ring(ev.x, ev.y, 'rgba(225,245,255,.85)', 4, 26, .8); burst(ev.x, ev.y - 4, ev.kind === 'snatch' ? 14 : 7, ['#bfe9ff', '#ffffff', '#8fd0f0'], { h: 4, min: 25, max: 90, up: 90, r0: 1.4, r1: 3, life: .8 }); }
       if (ev.t === 'j' && ev.kind === 'snap' && d < 5) shakeT = Math.max(shakeT, .2);
       if (ev.t === 'j' && ev.kind === 'hiss' && d < 6 && time - hissToastT > 45) { hissToastT = time; toast('🐊 Chiii! O jacaré não gosta de visita: dê espaço a ele.', 'bad'); }
       if (Snd.muted || d > 12 || time - faunaSndP < .6) return;
@@ -2446,13 +2448,13 @@
       const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS;
       if (running && ev.kind === 'strike' && d < 14 && time - harpToastT > 40) { harpToastT = time; toast('🦅 A harpia mergulhou sobre uma preguiça! Corra até lá para espantá-la.', 'bad'); }
       if (running && ev.kind === 'scare' && d < 12 && time - harpToastT > 25) { harpToastT = time; toast('🦅 A harpia foi embora (e a preguiça respira aliviada).', 'good'); }
-      if (running && ev.kind === 'kill') burst(ev.x, ev.y - ev.h, 10, ['#2b2f3a', '#e9edf2', '#454b5a'], { min: 15, max: 60, up: -20, r0: 1.4, r1: 3, life: 1.1, g: 70 });
-      if (running && ev.kind === 'eat') burst(ev.x, ev.y - 10, 2, ['#8a5a32', '#6a4020'], { min: 8, max: 26, up: 24, r0: 1.2, r1: 2.2, life: .7, g: 70 });
+      if (running && ev.kind === 'kill') burst(ev.x, ev.y - ev.h, 10, ['#2b2f3a', '#e9edf2', '#454b5a'], { h: ev.h, min: 15, max: 60, up: -20, r0: 1.4, r1: 3, life: 1.1, g: 70 });
+      if (running && ev.kind === 'eat') burst(ev.x, ev.y - 10, 2, ['#8a5a32', '#6a4020'], { h: 10, min: 8, max: 26, up: 24, r0: 1.2, r1: 2.2, life: .7, g: 70 });
       if (ev.kind === 'eat' || Snd.muted || !running || d > 16 || time - faunaSndP < 1) return;
       faunaSndP = time; Snd.harpia(ev.kind, clamp(1 - d / 16, .2, 1)); return;
     }
     if (ev.t === 's') {                                  // preguiça: folhinha que cai quando mastiga (visual), "ai-ai" do aceno e o baque da queda (som, só perto)
-      if (ev.kind === 'munch' && running) burst(ev.x, ev.y - ev.h, 2, ['#6fbf3a', '#3f9a3c', '#9bd45a'], { min: 4, max: 14, up: -6, r0: 1.4, r1: 2.4, life: 1.1, g: 40 });
+      if (ev.kind === 'munch' && running) burst(ev.x, ev.y - ev.h, 2, ['#6fbf3a', '#3f9a3c', '#9bd45a'], { h: ev.h, alto: 150 - ev.h, min: 4, max: 14, up: -6, r0: 1.4, r1: 2.4, life: 1.1, g: 40 });
       if (ev.kind === 'thud' && running) burst(ev.x, ev.y, 8, ['#b8a07a', '#9a8460', '#6fbf3a'], { min: 10, max: 40, up: 30, r0: 1.4, r1: 3, life: .7, g: 80 });
       const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (ev.kind === 'munch' || Snd.muted || !running || d > 9 || time - faunaSndP < .6) return;
       faunaSndP = time; Snd.preguica(ev.kind, clamp(1 - d / 9, .2, 1)); return;
@@ -2460,13 +2462,13 @@
     if (ev.t === 'e' || ev.t === 'm') {                   // esquilo e macaco-prego: cascas, terra e folhas (visual) e os sons, só perto
       const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (!running) return;
       if (ev.kind === 'enterra') burst(ev.x, ev.y, 7, ['#7a5230', '#9a7046', '#5c3d22'], { min: 10, max: 40, up: 36, r0: 1.2, r1: 2.4, life: .7, g: 90 });
-      else if (ev.kind === 'quebra' || ev.kind === 'toc') burst(ev.x, ev.y - 5, ev.kind === 'toc' ? 2 : 9, ['#d8933a', '#7a4418', '#f3e6c8'], { min: 15, max: 55, up: 45, r0: 1.1, r1: 2.3, life: .7, g: 100 });
-      else if (ev.kind === 'derruba') burst(ev.x, ev.y - ev.h + 10, 8, ['#6fbf3a', '#f0b04a', '#3f9a3c'], { min: 8, max: 34, up: -8, r0: 1.4, r1: 2.8, life: 1.2, g: 70 });
+      else if (ev.kind === 'quebra' || ev.kind === 'toc') burst(ev.x, ev.y - 5, ev.kind === 'toc' ? 2 : 9, ['#d8933a', '#7a4418', '#f3e6c8'], { h: 5, min: 15, max: 55, up: 45, r0: 1.1, r1: 2.3, life: .7, g: 100 });
+      else if (ev.kind === 'derruba') burst(ev.x, ev.y - ev.h + 10, 8, ['#6fbf3a', '#f0b04a', '#3f9a3c'], { h: ev.h - 10, min: 8, max: 34, up: -8, r0: 1.4, r1: 2.8, life: 1.2, g: 70 });
       if (ev.kind === 'quebra' && d < 9 && time - macacoToastT > 240) { macacoToastT = time; toast('🐒 O macaco-prego usou uma pedra para quebrar o coco!', 'good'); }
       if (Snd.muted || d > 10 || time - faunaSndP < (ev.kind === 'toc' ? .3 : .6)) return;
       faunaSndP = time; Snd[ev.t === 'e' ? 'esquilo' : 'macaco'](ev.kind, clamp(1 - d / 10, .2, 1)); return;
     }
-    if (ev.t === 'q' && ev.kind === 'eat' && running) burst(ev.x, ev.y - 10, 4, ['#d8933a', '#f0b04a', '#7a4418'], { min: 15, max: 50, up: 45, r0: 1.2, r1: 2.4, life: .8 });      // migalhas do fruto da acuri (o visual não depende do som)
+    if (ev.t === 'q' && ev.kind === 'eat' && running) burst(ev.x, ev.y - 10, 4, ['#d8933a', '#f0b04a', '#7a4418'], { h: 10, min: 15, max: 50, up: 45, r0: 1.2, r1: 2.4, life: .8 });      // migalhas do fruto da acuri (o visual não depende do som)
     if (Snd.muted || !running || time - faunaSndT < .5) return;
     const d = Math.hypot(ev.x - P.x, ev.y - P.y) / TS; if (d > 10) return;
     faunaSndT = time; const v = clamp(1 - d / 10, .15, 1);
@@ -2478,11 +2480,11 @@
     const vw = W / zoom, vh = H / zoom, seen = m => r3d ? r3d.naTela(m.x, m.y) : m.x > cam.x - 40 && m.x < cam.x + vw + 40 && m.y > cam.y - 40 && m.y < cam.y + vh + 80;
     zzT -= dt; let z = false; if (zzT <= 0) { zzT = rnd(1.6, 3); z = true; }
     for (const m of [...fauna.capivaras, ...fauna.jacares]) if ((m.act === 'walk' || m.act === 'run' || m.act === 'lunge') && seen(m) && Floresta.inWater(Math.floor(m.x / TS), Math.floor(m.y / TS)) && Math.random() < dt * 5) ring(m.x, m.y + 1, 'rgba(225,245,255,.8)', 3, 16, .6);      // marolas de quem anda dentro d'água
-    for (const s of fauna.sloths) if ((s.act === 'sleep' || s.act === 'curl') && z && seen(s) && Math.random() < .5) floatText(s.x + (s.act === 'curl' ? s.bx * 14 : s.side === 'left' ? -14 : 14), s.y - s.h - (s.act === 'curl' ? 24 : 20), 'z', '#cfe3ff');
+    for (const s of fauna.sloths) if ((s.act === 'sleep' || s.act === 'curl') && z && seen(s) && Math.random() < .5) floatText(s.x + (s.act === 'curl' ? s.bx * 14 : s.side === 'left' ? -14 : 14), s.y - s.h - (s.act === 'curl' ? 24 : 20), 'z', '#cfe3ff', s.h + (s.act === 'curl' ? 24 : 20)).alto = s.act === 'curl' ? 157 - s.h : 0;      // (no 3D o galho fica mais alto: mata.js, GALHO)
     for (const m of fauna.queixadas) {
       if (!seen(m)) continue;
-      if (m.act === 'run' && Math.random() < dt * 9) burst(m.x - Math.cos(m.ang) * 14, m.y - 2, 1, ['#b8a07a', '#9a8460', '#cdb98f'], { min: 8, max: 26, up: 22, r0: 1.6, r1: 3.4, life: .8, g: 60 });
-      else if (m.act === 'sleep' && z && Math.random() < .5) floatText(m.x + (m.side === 'left' ? -14 : 14), m.y - 22, 'z', '#cfe3ff');
+      if (m.act === 'run' && Math.random() < dt * 9) burst(m.x - Math.cos(m.ang) * 14, m.y - 2, 1, ['#b8a07a', '#9a8460', '#cdb98f'], { h: 2, min: 8, max: 26, up: 22, r0: 1.6, r1: 3.4, life: .8, g: 60 });
+      else if (m.act === 'sleep' && z && Math.random() < .5) floatText(m.x + (m.side === 'left' ? -14 : 14), m.y - 22, 'z', '#cfe3ff', 22);
     }
   }
   function drawAztecas(t) {                              // as formigas Azteca subindo e descendo o tronco da embaúba (desenhadas dentro do balanço da árvore)
@@ -3102,7 +3104,7 @@
     if (!temWebGL2()) { sai3d('Este navegador não oferece o visual 3D (WebGL2).'); return; }
     r3dAbrindo = true;
     try {
-      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media', mapa: mapa3d(), quem: CHAR.id, especies: montaQuadro().bichos.map(b => b.especie) });
+      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), textos: $('textos3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media', mapa: mapa3d(), quem: CHAR.id, especies: montaQuadro().bichos.map(b => b.especie) });
       if (!quer3d()) { v.descarta(); return; }      // desligaram enquanto baixava
       r3d = v; mostra3d(true); r3d.redimensiona();
     } catch (e) { console.error(e); sai3d('Não foi possível abrir o visual 3D.'); }

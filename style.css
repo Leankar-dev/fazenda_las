@@ -14,6 +14,10 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1c2a14; font-family: var(--font); color: var(--cream); user-select: none; -webkit-user-select: none; touch-action: none; }
 canvas#game, canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: auto; cursor: crosshair; }
+/* os textos que sobem no visual 3D ("+1 madeira"): r3d/efeitos.js */
+#textos3d { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#textos3d span { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; font: bold 17px "Trebuchet MS", sans-serif; text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 5px rgba(0,0,0,.7); }
+#textos3d span[hidden] { display: none; }
 .hidden, #palco canvas[hidden] { display: none !important; }
 
 /* ---------- painéis ---------- */
