@@ -19,6 +19,7 @@ node tests/bichos3d.test.js            #    os bichos do 3D: estado da IA → cl
 node tests/mata3d.test.js              #    a mata e a pesca em 3D: poleiro na copa de verdade, voo sem saltos, a caçada da harpia, preguiça, nado, insetos e a pesca das quatro espécies — Node puro, com a fauna.js, a pesca.js e os GLB de verdade
 node tests/clima3d.test.js             #    dia, noite, chuva e partículas do 3D: a luz de cada hora sem saltos, a sombra na grade, as lâmpadas, onde cada partícula aparece e os textos em HTML — Node puro
 node tests/interface3d.test.js         #    a interface do 3D: formas do alvo, etiquetas dentro da tela, balões, as três distâncias, a volta da câmera, sensibilidade e toque — Node puro
+node tests/qualidade3d.test.js         #    a qualidade do 3D: níveis, quando o modo Auto sobe e desce, malhas juntadas, discos de sombra — Node puro
 node tests/retrato.test.js             #    os dados que o 3D recebe (retrato() de animais, pesca e fauna) — Node puro, roda também no deploy
 node tests/build.test.js               #    build do site + lógica do service worker (Node puro, segundos) — roda também no deploy
 node tests/pwa.js                      # 4) PWA NO NAVEGADOR REAL (opt-in, ~1 min): instala o SW, abre OFFLINE (servidor derrubado), novo deploy sem perder o save

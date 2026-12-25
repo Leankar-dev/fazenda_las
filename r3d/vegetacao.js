@@ -7,8 +7,9 @@
    E, para o jogador não sumir debaixo das copas, abre-se um furo em volta dele em tudo o que está entre ele e a câmera. */
 import * as THREE from './vendor/three.module.js';
 import { M } from './camera.js';
+import { SOMBRA_LOTE } from './junta.js';
 
-export const CORTE = 13, FAIXA = 1, FOLGA = 1.6;      // onde o nível troca, metade da faixa pontilhada, e a sobra da lista (o jogador montado anda 1,4 m entre duas listas), em m
+export const FAIXA = 1, FOLGA = 1.6;      // metade da faixa pontilhada em que o nível troca (ONDE troca é da qualidade: uCorte), e a sobra da lista (o jogador montado anda 1,4 m entre duas listas), em m
 const VEZES = 8, ALCANCE_SOMBRA = 23, SOMBRA_MIOLO = 11, TOMBO = .85;
 export const sorte = (x, y, k = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };      // o mesmo tile dá sempre a mesma árvore
 
@@ -33,22 +34,22 @@ export function partesDe(f, cerrada = false) {
 }
 
 /* ---- o material das folhagens: vento, troca de nível e furo em volta do jogador ---- */
-export const criaUniformes = () => ({ uCam: { value: new THREE.Vector3() }, uJog: { value: new THREE.Vector3() }, uFuro: { value: new THREE.Vector4(0, 0, 1, 0) }, uT: { value: 0 }, uVento: { value: 1 }, uCeu: { value: new THREE.Color(.42, .47, .52) }, uSolo: { value: new THREE.Color(.16, .15, .12) } });      // uFuro: centro (px), raio (px), distância do jogador à câmera
-export function folhagem(mat, uni, { nivel = -1, vento = 0, furo = false, raio = 0, passada = '' } = {}) {
+export const criaUniformes = () => ({ uCam: { value: new THREE.Vector3() }, uJog: { value: new THREE.Vector3() }, uFuro: { value: new THREE.Vector4(0, 0, 1, 0) }, uT: { value: 0 }, uVento: { value: 1 }, uCorte: { value: 13 }, uCapim: { value: 17 }, uCeu: { value: new THREE.Color(.42, .47, .52) }, uSolo: { value: new THREE.Color(.16, .15, .12) } });      // uFuro: centro (px), raio (px), distância do jogador à câmera
+export function folhagem(mat, uni, { nivel = -1, vento = 0, furo = false, raio = false, passada = '' } = {}) {
   const base = { map: mat.map, side: mat.side }, m = passada === 'z' ? new THREE.MeshBasicMaterial({ ...base, alphaTest: mat.alphaTest, colorWrite: false }) : passada === 'cor' ? new THREE.MeshLambertMaterial({ ...base, color: mat.color, depthFunc: THREE.EqualDepth, depthWrite: false }) : mat.clone(), chave = [nivel, vento, furo, raio, passada].join();
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uni);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPe; uniform vec3 uCam, uJog; uniform float uT, uVento; varying vec4 vVeg; invariant gl_Position;').replace('#include <project_vertex>', `
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPe; uniform vec3 uCam, uJog; uniform float uT, uVento, uCapim; varying vec4 vVeg; invariant gl_Position;').replace('#include <project_vertex>', `
       vec4 mvPosition = instanceMatrix * vec4(transformed, 1.);
-      ${raio ? `mvPosition.xyz = mix(vec3(aPe.x, 0., aPe.y), mvPosition.xyz, 1. - smoothstep(${(raio - 4).toFixed(1)}, ${raio.toFixed(1)}, distance(aPe.xy, uJog.xz)));` : ''}
+      ${raio ? `mvPosition.xyz = mix(vec3(aPe.x, 0., aPe.y), mvPosition.xyz, 1. - smoothstep(uCapim - 4., uCapim, distance(aPe.xy, uJog.xz)));` : ''}
       ${vento ? `mvPosition.xz += (sin(uT * 1.6 + aPe.x * .35 + aPe.y * .5) + .4 * sin(uT * 3.7 + mvPosition.x * 1.7 + mvPosition.z)) * uVento * ${vento.toFixed(4)} * mvPosition.y * mvPosition.y * vec2(.87, .5);` : ''}
       vVeg = vec4(mvPosition.y, distance(vec3(aPe.x, 2.2, aPe.y), uCam), aPe.z, 0.);
       mvPosition = modelViewMatrix * mvPosition; vVeg.w = -mvPosition.z; gl_Position = projectionMatrix * mvPosition;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFuro; uniform vec3 uCeu, uSolo; varying vec4 vVeg;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFuro; uniform vec3 uCeu, uSolo; uniform float uCorte; varying vec4 vVeg;');
     if (passada === 'cor') s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += mix(uSolo, uCeu, dot(normal, viewMatrix[1].xyz) * .5 + .5) * diffuseColor.rgb + uCeu * .03;');      // o Lambert não lê o céu da cena: a luz ambiente entra aqui
     else s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float ponto = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
-      ${nivel >= 0 ? `if (smoothstep(${(CORTE - FAIXA).toFixed(1)}, ${(CORTE + FAIXA).toFixed(1)}, vVeg.y) ${nivel ? '<=' : '>'} ponto) discard;` : ''}
+      ${nivel >= 0 ? `if (smoothstep(uCorte - ${FAIXA.toFixed(1)}, uCorte + ${FAIXA.toFixed(1)}, vVeg.y) ${nivel ? '<=' : '>'} ponto) discard;` : ''}
       ${furo ? 'if ((1. - smoothstep(.72, 1., distance(gl_FragCoord.xy, uFuro.xy) / uFuro.z)) * smoothstep(.5, 1., vVeg.x) * step(vVeg.w, uFuro.w - .5) > ponto) discard;' : ''}`);
     if (raio) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .8 + .4 * vVeg.z;');
   };
@@ -59,10 +60,11 @@ export function folhagem(mat, uni, { nivel = -1, vento = 0, furo = false, raio =
 export class Lote {
   constructor(malhas, mats, grupo, { sombra = false, antes = null } = {}) { Object.assign(this, { malhas, mats, grupo, sombra, antes, zs: [], cabe: 0, n: 0, ims: [], pe: null }); }
   garante(n) {
-    if (n <= this.cabe) return; this.solta(); this.cabe = Math.ceil(n * 1.3) + 8; this.pe = new THREE.InstancedBufferAttribute(new Float32Array(this.cabe * 3), 3);
+    if (n <= this.cabe) return; this.solta(); this.cabe = Math.ceil(n * 1.3) + 8; this.pe = new THREE.InstancedBufferAttribute(new Float32Array(this.cabe * 3), 3).setUsage(THREE.DynamicDrawUsage);      // sem dizer que a lista muda, regravá-la com a placa ainda usando a anterior PARA a fila da placa: um tranco a cada lista
     this.ims = this.malhas.map(({ geo }, i) => {
       const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.setAttribute('aPe', this.pe);
-      const im = new THREE.InstancedMesh(g, this.mats[i], this.cabe); im.frustumCulled = false; im.count = 0; im.receiveShadow = !this.sombra; im.castShadow = this.sombra;      // o corte é por conta própria: o volume que o three calcula não acompanha as listas
+      const im = new THREE.InstancedMesh(g, this.mats[i], this.cabe); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.receiveShadow = !this.sombra; im.castShadow = this.sombra;      // o corte é por conta própria: o volume que o three calcula não acompanha as listas
+      if (this.sombra && !(this.mats[i].alphaTest > 0)) im.customDepthMaterial = SOMBRA_LOTE;
       if (this.sombra) { im.onBeforeShadow = () => { im.count = this.n; }; im.onBeforeRender = () => { im.count = 0; }; }      // existe só na passada de sombra
       this.grupo.add(im); return im;
     });
@@ -107,20 +109,21 @@ export async function criaVegetacao(modelos, uni) {
     const dx = p.x - j.x * M, dz = p.z - j.y * M, d = Math.hypot(dx, dz) || 1; quedas.push({ p, s: t.s, lotes, t: 0, eixo: new THREE.Vector3(dz / d, 0, -dx / d) });
   }
 
+  let comSombra = true;
   function listas(q, cam, alvo, sol) {
     const lx = sol ? -sol.x / sol.y : .76, lz = sol ? -sol.z / sol.y : -.58, comp = Math.hypot(lx, lz);      // quanto a sombra anda no chão para cada metro de altura
     volta++; if (!matas) { matas = new Set(); for (const f of q.arvores) matas.add(Math.floor(f.x / 64) + ',' + Math.floor(f.y / 64)); }
     for (const l of [q.arvores, q.obstaculos]) for (const f of l) item(f).volta = volta;
     for (const [id, t] of itens) if (t.volta !== volta) { itens.delete(id); for (const p of t.partes) p.e.usos--; if (t.arvore && t.partes[0].e.lotes && Math.hypot(t.f.x - q.jogador.x, t.f.y - q.jogador.y) < 400) tomba(t, q.jogador); }
     for (const e of especies.values()) if (e.lotes) for (const l of e.lotes) { l.garante(e.usos); l.n = 0; }
-    fr.setFromProjectionMatrix(m5.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = cam.position;
+    fr.setFromProjectionMatrix(m5.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = cam.position, CORTE = uni.uCorte.value, longe = Math.min(cam.far, 110);
     // da mais perto para a mais longe: a placa de vídeo descarta de graça o que já nasce tapado
-    fila.length = 0; for (const { f, partes, s, miolo } of itens.values()) for (const p of partes) if (p.e.lotes) { p.f = f; p.s = s; p.miolo = miolo; p.d = Math.hypot(p.x - c.x, 2.2 - c.y, p.z - c.z); if (p.d < 90) fila.push(p); }
+    fila.length = 0; for (const { f, partes, s, miolo } of itens.values()) for (const p of partes) if (p.e.lotes) { p.f = f; p.s = s; p.miolo = miolo; p.d = Math.hypot(p.x - c.x, 2.2 - c.y, p.z - c.z); if (p.d < longe) fila.push(p); }
     fila.sort((a, b) => a.d - b.d);
     for (const p of fila) {
       const { e, f, s, d } = p, h = e.altura * p.escala, ds = Math.hypot(p.x - alvo.x, p.z - alvo.z);
       esf.center.set(p.x, h / 2, p.z); esf.radius = h * .62 + FOLGA; const ve = fr.intersectsSphere(esf);
-      if (ds < (p.miolo ? SOMBRA_MIOLO : ALCANCE_SOMBRA)) { let vs = ve; if (!vs) { esf.center.x += h * lx / 2; esf.center.z += h * lz / 2; esf.radius += h * comp / 2; vs = fr.intersectsSphere(esf); } if (vs) e.sombra.poe(matriz(p, f), p.x, p.z, s); }      // fora da tela, mas com a sombra dentro dela
+      if (comSombra && ds < (p.miolo ? SOMBRA_MIOLO : ALCANCE_SOMBRA)) { let vs = ve; if (!vs) { esf.center.x += h * lx / 2; esf.center.z += h * lz / 2; esf.radius += h * comp / 2; vs = fr.intersectsSphere(esf); } if (vs) e.sombra.poe(matriz(p, f), p.x, p.z, s); }      // fora da tela, mas com a sombra dentro dela
       if (!ve) continue; const m = matriz(p, f);
       if (!e.lod) { if (d < 45) e.perto.poe(m, p.x, p.z, s); continue; }
       if (d < CORTE + FAIXA + FOLGA) e.perto.poe(m, p.x, p.z, s);
@@ -132,6 +135,7 @@ export async function criaVegetacao(modelos, uni) {
 
   return {
     grupo, itens, especies, quedas,
+    ajusta(sombra) { comSombra = sombra; falta = 0; },      // o nível mudou: as listas saem de novo já no próximo quadro
     /* As malhas soltas de UMA planta, para o contorno: [{ geo, mat, m4 }]. Árvore da mata vai só com o tronco: o contorno da copa inteira seria um borrão na tela toda */
     soltas(id) {
       const t = itens.get(id); if (!t) return null; const l = [];

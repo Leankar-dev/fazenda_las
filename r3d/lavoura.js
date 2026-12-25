@@ -99,8 +99,8 @@ export async function criaLavoura(modelos, uT, uVento = { value: 1 }) {
   { const { geo, m } = faisca(uT); mats.push(m); lotes.set('faisca', lote(geo, m, null)); }
   function garante(l, n) {
     if (n <= l.cabe) return; if (l.im) { grupo.remove(l.im); l.im.dispose(); l.geo.dispose(); } l.cabe = Math.ceil(n * 1.5) + 8;
-    l.geo.setAttribute('aEst', new THREE.InstancedBufferAttribute(new Float32Array(l.cabe * 4), 4)); l.geo.setAttribute('aPul', new THREE.InstancedBufferAttribute(new Float32Array(l.cabe * 3), 3));
-    const im = l.im = new THREE.InstancedMesh(l.geo, l.mat, l.cabe); im.count = 0; im.frustumCulled = false; im.castShadow = !!l.sombra; im.receiveShadow = true; if (l.sombra) { im.customDepthMaterial = l.sombra; im.onBeforeShadow = () => l.geo.setDrawRange(0, l.geo.userData.sombra); im.onAfterShadow = () => l.geo.setDrawRange(0, Infinity); } grupo.add(im);
+    l.geo.setAttribute('aEst', new THREE.InstancedBufferAttribute(new Float32Array(l.cabe * 4), 4).setUsage(THREE.DynamicDrawUsage)); l.geo.setAttribute('aPul', new THREE.InstancedBufferAttribute(new Float32Array(l.cabe * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    const im = l.im = new THREE.InstancedMesh(l.geo, l.mat, l.cabe); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.frustumCulled = false; im.castShadow = !!l.sombra; im.receiveShadow = true; if (l.sombra) { im.customDepthMaterial = l.sombra; im.onBeforeShadow = () => l.geo.setDrawRange(0, l.geo.userData.sombra); im.onAfterShadow = () => l.geo.setDrawRange(0, Infinity); } grupo.add(im);
   }
   for (const l of lotes.values()) garante(l, 1);      // vazios, mas em cena nos primeiros quadros: o shader compila ao abrir, e não com um engasgo na primeira semente
   const chaveDe = t => t.especie + t.estagio, suja = t => { lotes.get(chaveDe(t)).sujo = true; if (t.estagio === 4) lotes.get('faisca').sujo = true; };

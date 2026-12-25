@@ -2,6 +2,7 @@
    ONDE cada coisa fica vem do quadro (`estruturas`: as constantes do jogo e o que está em S). Aqui só se diz QUAL modelo é e como ele preenche os tiles que barram o jogador. */
 import * as THREE from './vendor/three.module.js';
 import { M } from './camera.js';
+import { junta, juntaPorMaterial, SOMBRA_LOTE } from './junta.js';
 
 const T = 1.1, ESMAECE = .25;
 
@@ -62,23 +63,40 @@ export function recorta(geo, m4, x0, x1) {
 }
 
 export async function criaConstrucoes(modelos) {
-  const grupo = new THREE.Group(), pecas = new Map(), luzes = [], raio = new THREE.Raycaster(), lixo = []; let volta = 0, noite = -1, fechado = false, portao = null, cercas = null;
+  const grupo = new THREE.Group(), pecas = new Map(), luzes = [], raio = new THREE.Raycaster(), lixo = []; let volta = 0, noite = -1, fechado = false, portao = null, cercas = null; const prontas = new Map();
   const cc = Object.fromEntries(await Promise.all(['madeira', 'arame', 'estacas'].map(async n => ['cerca_' + n, await modelos.carrega('cerca_' + n)])));
   await Promise.all(SEMPRE.flatMap(modelosDe).map(n => modelos.carrega(n)));
 
   /* ---- peças: um grupo por estrutura ---- */
-  const poe = (g, modelo, x, z, { sx = 1, sy = 1, sz = 1, giro = 0 } = {}) => { const o = modelo.cena.clone(), n = new THREE.Group(); n.add(o); n.position.set(x, 0, z); n.scale.set(sx, sy, sz); n.rotation.y = giro; g.add(n); };
+  const lugar = new THREE.Matrix4(), eixoY = new THREE.Vector3(0, 1, 0), gira = new THREE.Quaternion();
+  const poe = (l, modelo, x, z, { sx = 1, sy = 1, sz = 1, giro = 0 } = {}) => { lugar.compose(new THREE.Vector3(x, 0, z), gira.setFromAxisAngle(eixoY, giro), new THREE.Vector3(sx, sy, sz)); for (const p of modelo.malhas) l.push({ geo: p.geo, mat: p.mat, m4: lugar.clone().multiply(p.m4) }); };
+  // as malhas de um tipo de peça, uma por material. Peças iguais dividem a geometria
+  function malhasDaPeca(e) {
+    const k = e.tipo + '|' + e.w + '|' + e.h; if (!prontas.has(k)) prontas.set(k, (async () => {
+      const d = PECAS[e.tipo], l = []; if (d.encaixa) { const m = await modelos.carrega(d.encaixa), q = encaixe(m.corpo, e.w, e.h); poe(l, m, q.x, q.z, q); } else for (const [n, x, z, o] of d.partes) poe(l, await modelos.carrega(n), x, z, o);
+      const r = juntaPorMaterial(l); for (const p of r) if (fechado) p.geo.dispose(); else lixo.push(p.geo); return r;
+    })()); return prontas.get(k);
+  }
   async function monta3d(p, e) {
-    const d = PECAS[e.tipo], g = new THREE.Group();
-    if (d.encaixa) { const m = await modelos.carrega(d.encaixa), q = encaixe(m.corpo, e.w, e.h); poe(g, m, q.x, q.z, q); }
-    else for (const [n, x, z, o] of d.partes) poe(g, await modelos.carrega(n), x, z, o);
+    const g = new THREE.Group(), l = await malhasDaPeca(e);
     if (fechado || pecas.get(p.id) !== p) return;      // vendida, ou o 3D fechou, enquanto carregava
-    g.position.set(e.x * M, 0, e.y * M); grupo.add(g); g.updateMatrixWorld(true); p.grupo = g; p.caixa = new THREE.Box3().setFromObject(g);
+    for (const { geo, mat } of l) { const o = new THREE.Mesh(geo, mat); o.castShadow = recortada(mat); o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o); }
+    g.position.set(e.x * M, 0, e.y * M); grupo.add(g); p.fixa = sombraVelha = true; g.updateMatrixWorld(true); p.grupo = g; p.caixa = new THREE.Box3().setFromObject(g);
     if (e.solido) { p.cobre = p.caixa.clone(); const fx = e.w * T / 2, fz = e.h * T / 2; p.cobre.min.x = g.position.x - fx; p.cobre.max.x = g.position.x + fx; p.cobre.min.z = g.position.z - fz; p.cobre.max.z = g.position.z + fz; }
     g.traverse(o => { if (o.isMesh && o.material.name === 'janela_luz' && !luzes.includes(o.material)) { luzes.push(o.material); noite = -1; } });
   }
   function nova(e) { const p = { id: e.id, e, grupo: null, caixa: null, cobre: null, alfa: 1, malhas: null, volta: 0 }; pecas.set(e.id, p); p.pronta = (e.tipo === 'portao_aprisco' ? montaPortao(p, e) : MIUDOS[e.tipo] ? montaMiudo(p, e) : monta3d(p, e)).catch(err => { if (!fechado) console.warn('3D: ' + e.tipo + ' não carregou', err); }); return p; }
-  function tira(p) { pecas.delete(p.id); if (p.malhas) for (const m of p.malhas) if (m.claro) m.claro.dispose(); if (p.grupo) grupo.remove(p.grupo); if (portao && portao.p === p) portao = null; }
+  function tira(p) { pecas.delete(p.id); if (p.fixa) sombraVelha = true; if (p.malhas) for (const m of p.malhas) if (m.claro) m.claro.dispose(); if (p.grupo) grupo.remove(p.grupo); if (portao && portao.p === p) portao = null; }
+
+  /* ---- a sombra de tudo o que não se mexe sai de UMA malha só (duas, com a dos panos, que têm dois lados): a passada de sombra não vê cor, e peça por peça eram ~100 desenhos por quadro.
+     Folha recortada fica de fora: a sombra dela precisa da textura. ---- */
+  const recortada = m => m.alphaTest > 0 || m.transparent; let sombraVelha = false, sombras = [];
+  function refazSombra() {
+    sombraVelha = false; for (const s of sombras) { grupo.remove(s); s.geometry.dispose(); s.dispose(); } sombras = []; const l = [[], []];
+    for (const p of pecas.values()) if (p.fixa) for (const o of p.grupo.children) if (!recortada(o.material)) l[o.material.side === THREE.DoubleSide ? 1 : 0].push({ geo: o.geometry, m4: o.matrixWorld });
+    l.forEach((ps, i) => { if (!ps.length) return; const s = new THREE.InstancedMesh(junta(ps, ['position']), sombraMat[i], 1); s.setMatrixAt(0, lugar.identity()); s.castShadow = true; s.customDepthMaterial = SOMBRA_LOTE; s.frustumCulled = false; s.count = 0; s.onBeforeShadow = () => { s.count = 1; }; s.onBeforeRender = () => { s.count = 0; }; s.raycast = () => { }; grupo.add(s); sombras.push(s); });      // existe só na passada de sombra
+  }
+  const sombraMat = [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })]; lixo.push(...sombraMat);
 
   /* ---- o que não tem modelo: ovo, trufa e o monte de terra do tesouro ---- */
   const lisa = (cor, r) => { const m = new THREE.MeshStandardMaterial({ color: cor, roughness: r }); lixo.push(m); return m; }, bola = new THREE.SphereGeometry(1, 18, 12); lixo.push(bola);
@@ -100,7 +118,7 @@ export async function criaConstrucoes(modelos) {
   function montaCercas(lista) {
     cercas = new THREE.Group(); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), esc = new THREE.Vector3();
     const instancia = (geo, mat, m4, pts) => {
-      if (!pts.length) return; const im = new THREE.InstancedMesh(geo, mat, pts.length); im.castShadow = im.receiveShadow = true;
+      if (!pts.length) return; const im = new THREE.InstancedMesh(geo, mat, pts.length); im.castShadow = im.receiveShadow = true; im.customDepthMaterial = SOMBRA_LOTE;
       pts.forEach(([x, z, a, sy], i) => im.setMatrixAt(i, m.compose(pos.set(x, 0, z), q.setFromAxisAngle(Y, a), esc.set(1, sy, 1)).multiply(m4))); im.computeBoundingSphere(); lixo.push(im); cercas.add(im);
     };
     for (const tipo in cc) {
@@ -130,6 +148,7 @@ export async function criaConstrucoes(modelos) {
       volta++; if (!cercas) montaCercas(q.estruturas);
       for (const e of q.estruturas) { if (!PECAS[e.tipo] && !MIUDOS[e.tipo] && e.tipo !== 'portao_aprisco') continue; (pecas.get(e.id) || nova(e)).volta = volta; }
       for (const p of pecas.values()) if (p.volta !== volta) tira(p); else if (p.cobre) esmaece(p, tapa(p, cam, q.jogador) ? ESMAECE : 1, dt);
+      if (sombraVelha) refazSombra();
       if (q.noite !== noite) { noite = q.noite; for (const m of luzes) { m.emissive.set(0xffb45a); m.emissiveIntensity = noite * 1.6; } }
       if (portao) { const j = q.jogador, perto = Math.hypot(j.x - portao.x, j.y - portao.y) < 150; portao.folha.rotation.y += ((perto ? 1.45 : 0) - portao.folha.rotation.y) * (1 - Math.exp(-dt * 5)); }
     },
@@ -147,6 +166,6 @@ export async function criaConstrucoes(modelos) {
     },
     alturaDe(id) { const p = pecas.get(id); return !p || !p.grupo ? 0 : p.caixa ? Math.min(2.2, p.caixa.max.y) : .3; },
     async espera(q) { for (const e of q.estruturas) { const p = pecas.get(e.id); if (p) await p.pronta; } },
-    descarta() { fechado = true; for (const p of [...pecas.values()]) tira(p); for (const x of lixo) x.dispose(); },
+    descarta() { fechado = true; for (const p of [...pecas.values()]) tira(p); for (const s of sombras) { s.geometry.dispose(); s.dispose(); } for (const x of lixo) x.dispose(); },
   };
 }

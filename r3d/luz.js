@@ -44,13 +44,13 @@ export function criaLuz(cena, uni) {
   const grupo = new THREE.Group(); grupo.add(sol, sol.target, ceu, ...pontos, ...halos); cena.add(grupo); let agora = null;
   return {
     sol, ceu, pontos, halos, dir, luz: () => agora,
-    qualidade(lado) { sol.shadow.mapSize.set(lado, lado); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } },
+    qualidade(lado) { if (!lado || sol.shadow.mapSize.x === lado) return; sol.shadow.mapSize.set(lado, lado); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } },
     /* centro = o ponto que a câmera olha; cam = a câmera */
     atualiza(q, chuva, centro, cam) {
       const l = agora = luzDe(q.hora, chuva); dir.fromArray(l.dir); sol.color.setRGB(...l.luz, THREE.SRGBColorSpace); sol.intensity = l.forca;
       encaixa(alvo.copy(centro).setY(0), dir, 2 * RAIO / sol.shadow.mapSize.x); sol.target.position.copy(alvo); sol.position.copy(alvo).addScaledVector(dir, 50);
       ceu.color.setRGB(...l.ceu, THREE.SRGBColorSpace); ceu.groundColor.copy(ceu.color).multiplyScalar(.45); ceu.intensity = l.forcaCeu;
-      cena.environmentIntensity = l.ambiente; cena.backgroundIntensity = l.ambiente / .55; cena.fog.color.setRGB(...l.nevoa, THREE.SRGBColorSpace); cena.fog.near = l.perto; cena.fog.far = l.longe;
+      cena.environmentIntensity = l.ambiente; cena.backgroundIntensity = l.ambiente / .55; cena.fog.color.setRGB(...l.nevoa, THREE.SRGBColorSpace); cena.fog.far = Math.min(l.longe, cam.far * .95); cena.fog.near = Math.min(l.perto, cena.fog.far * .5);      // a névoa fecha antes do fim da visão: nada some de repente
       const k = l.ambiente / .55; const t = l.tom.map(x => k * (1 + (x - 1) * l.noite)), pinta = (u, b) => u.value.setRGB(b.r * t[0], b.g * t[1], b.b * t[2]); pinta(uni.uCeu, base.ceu); pinta(uni.uSolo, base.solo);      // a folhagem não lê o céu da cena: recebe a mesma conta por aqui
       // a chama treme como no 2D
       const chama = l.noite * (1 + .07 * Math.sin(q.tempo * 13) + .05 * Math.sin(q.tempo * 29.7));

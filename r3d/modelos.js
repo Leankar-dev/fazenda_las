@@ -26,7 +26,7 @@ export async function criaModelos(pasta) {
   async function abre(nome) {
     if (!lista[nome]) throw new Error('modelo fora do manifesto: ' + nome);
     const { scene, animations } = await gltf.loadAsync(pasta + lista[nome].arquivo); if (fim) { solta(scene); throw new Error('3D fechado'); }
-    scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.forceSinglePass = true; } });      // sem isso, transparente de dois lados é desenhado duas vezes, e o three refaz o material a cada vez
     const malhas = malhasDe(scene); let corpo = null; return { nome, cena: scene, malhas, get corpo() { return corpo ||= corpoDe(malhas); }, clipes: animations, ficha: lista[nome] };
   }
   return {

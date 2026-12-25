@@ -43,6 +43,7 @@ jobs:
           node tests/mata3d.test.js
           node tests/clima3d.test.js
           node tests/interface3d.test.js
+          node tests/qualidade3d.test.js
           node tests/build.test.js
       - name: Montar o site
         run: node tools/build-site.js --out=_site

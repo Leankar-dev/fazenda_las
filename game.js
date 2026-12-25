@@ -599,10 +599,11 @@
   }
 
   /* ---------------- configurações (do navegador, não do jogo salvo) ---------------- */
-  const cfg = { music: true, sfx: true, visual: '2d', qualidade: 'auto', sombras: true, capim: true, camSens: 1, camInvX: false, camInvY: false };      // visual: '2d' | '3d'; o resto só vale no 3D
+  const cfg = { music: true, sfx: true, visual: '2d', qualidade: 'auto', auto3d: '', sombras: true, capim: true, camSens: 1, camInvX: false, camInvY: false };      // visual: '2d' | '3d'; o resto só vale no 3D. auto3d: em que nível o modo Auto parou da última vez
   try { Object.assign(cfg, SaveManager.cfg.load()); } catch (e) { /* ignore */ }
   if (cfg.visual !== '3d') cfg.visual = '2d';
   if (!['auto', 'baixa', 'media', 'alta'].includes(cfg.qualidade)) cfg.qualidade = 'auto';
+  if (!['baixa', 'media', 'alta'].includes(cfg.auto3d)) cfg.auto3d = '';
   cfg.camSens = Number.isFinite(cfg.camSens) ? Math.max(.3, Math.min(2.5, cfg.camSens)) : 1;
   const saveCfg = () => SaveManager.cfg.save(cfg);
 
@@ -1972,17 +1973,18 @@
     const liga = (nome, titulo, info) => `<label class="opcao"><input type="checkbox" data-cfg="${nome}" ${cfg[nome] ? 'checked' : ''}><span><b>${titulo}</b>${info ? `<small>${info}</small>` : ''}</span></label>`;
     setModal(`<h2>🎨 Visual</h2>
       <fieldset class="opcoes"><legend>Modo</legend>${escolha('visual', '2d', v, '2D', 'O visual original, leve em qualquer aparelho')}${escolha('visual', '3d', v, '3D', pode || 'Experimental. O jogo continua de onde está', !!pode)}</fieldset>
-      <fieldset class="opcoes"><legend>Qualidade do 3D</legend>${escolha('qualidade', 'auto', cfg.qualidade, 'Auto', 'Escolhe pelo aparelho')}${escolha('qualidade', 'baixa', cfg.qualidade, 'Baixa')}${escolha('qualidade', 'media', cfg.qualidade, 'Média')}${escolha('qualidade', 'alta', cfg.qualidade, 'Alta', 'Pede placa de vídeo')}</fieldset>
-      <fieldset class="opcoes"><legend>Cena do 3D</legend>${liga('sombras', 'Sombras')}${liga('capim', 'Capim')}</fieldset>
+      <fieldset class="opcoes"><legend>Qualidade do 3D</legend>${escolha('qualidade', 'auto', cfg.qualidade, 'Auto', '<span id="nivelTxt"></span>')}${escolha('qualidade', 'baixa', cfg.qualidade, 'Baixa')}${escolha('qualidade', 'media', cfg.qualidade, 'Média')}${escolha('qualidade', 'alta', cfg.qualidade, 'Alta', 'Pede placa de vídeo')}</fieldset>
+      <fieldset class="opcoes"><legend>Cena do 3D</legend>${liga('sombras', 'Sombras', 'Na qualidade Baixa, viram discos no chão')}${liga('capim', 'Capim', 'A qualidade Baixa fica sem')}</fieldset>
       <fieldset class="opcoes"><legend>Câmera do 3D</legend><label class="opcao faixa"><span><b>Sensibilidade</b></span><input type="range" min="0.3" max="2.5" step="0.1" value="${cfg.camSens}" data-cfg="camSens"><output id="sensTxt">${cfg.camSens.toFixed(1).replace('.', ',')}×</output></label>${liga('camInvX', 'Inverter horizontal')}${liga('camInvY', 'Inverter vertical')}</fieldset>
       <div class="modalBtns"><button class="mb alt" data-a="menu">Voltar</button><button class="mb" data-a="close">Jogar</button></div>`);
-    confere3d();
+    mostraNivel(); confere3d();
   }
+  function mostraNivel() { const o = $('nivelTxt'); if (o) o.textContent = 'Mede e ajusta sozinho' + (r3d && cfg.qualidade === 'auto' ? ' · agora: ' + { baixa: 'Baixa', media: 'Média', alta: 'Alta' }[r3d.nivel()] : ''); }
   $('modalBox').addEventListener('input', e => {
     const o = e.target, k = o.dataset.cfg; if (!k) return;
     if (k === 'visual') { mudaVisual(o.value); return; }
     cfg[k] = o.type === 'checkbox' ? o.checked : k === 'camSens' ? +o.value : o.value; saveCfg(); if (k === 'camSens') $('sensTxt').textContent = cfg.camSens.toFixed(1).replace('.', ',') + '×';
-    if (r3d) r3d.ajusta(opcoes3d());
+    if (r3d) r3d.ajusta(opcoes3d()); mostraNivel();
   });
 
   function openCharPicker() {
@@ -2010,6 +2012,8 @@
     const a = b.dataset.a;
     if (a === 'close') closeModal();
     else if (a === 'visual') openVisual();
+    else if (a === 'volta3d') { closeModal(); mudaVisual('3d'); }
+    else if (a === 'fica2d') { closeModal(); mudaVisual('2d'); }
     else if (a === 'menu') openMenu();
     else if (a === 'sleep') { closeModal(); sleepSequence(false); }
     else if (a === 'shoptab') { shopTab = ['pesca', 'rebanho'].includes(b.dataset.k) ? b.dataset.k : 'farm'; Snd.pop(); openShop(); }
@@ -3172,7 +3176,7 @@
     if (!publicado3d && currentModal === 'visual' && modalOpen) openVisual();
   }
   const calmo = matchMedia('(prefers-reduced-motion: reduce)'), fraco = () => matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
-  const opcoes3d = () => ({ qualidade: cfg.qualidade === 'auto' ? fraco() ? 'baixa' : 'media' : cfg.qualidade, sombras: cfg.sombras, capim: cfg.capim, sens: cfg.camSens, invX: cfg.camInvX, invY: cfg.camInvY, calmo: calmo.matches });
+  const opcoes3d = () => ({ qualidade: cfg.qualidade, inicio: cfg.auto3d || (fraco() ? 'baixa' : 'media'), sombras: cfg.sombras, capim: cfg.capim, sens: cfg.camSens, invX: cfg.camInvX, invY: cfg.camInvY, calmo: calmo.matches });
   calmo.addEventListener('change', () => { if (r3d) r3d.ajusta(opcoes3d()); });
   // quem está à vista leva o papel e o nome para o leitor de tela
   function mostra3d(on) {
@@ -3192,18 +3196,31 @@
   async function entra3d() {
     if (r3d || r3dAbrindo || !quer3d() || !/^https?:$/.test(location.protocol)) return;
     if (!temWebGL2()) { sai3d('Este navegador não oferece o visual 3D (WebGL2).'); return; }
-    r3dAbrindo = true; barra3d(0, 1);
+    r3dAbrindo = true; perdeu3d = false; barra3d(0, 1);
     try {
-      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), textos: $('textos3d'), rotulos: $('rotulos3d'), manifesto: 'assets3d/manifesto.json', opcoes: opcoes3d(), mapa: mapa3d(), quadro: montaQuadro(), progresso: (f, etapa) => { if (r3d || r3dAbrindo) barra3d(f, etapa); }, falhou: e => { console.error(e); sai3d('O visual 3D não terminou de carregar.'); } });
+      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), textos: $('textos3d'), rotulos: $('rotulos3d'), manifesto: 'assets3d/manifesto.json', opcoes: opcoes3d(), mapa: mapa3d(), quadro: montaQuadro(), progresso: (f, etapa) => { if (r3d || r3dAbrindo) barra3d(f, etapa); }, falhou: e => { console.error(e); sai3d('O visual 3D não terminou de carregar.'); }, mudouNivel: n => { cfg.auto3d = n; saveCfg(); mostraNivel(); } });
+      if (perdeu3d) { v.descarta(); throw new Error('a placa de vídeo caiu durante a abertura'); }
       if (!quer3d()) { v.descarta(); barra3d(null); return; }      // desligaram enquanto baixava
       r3d = v; mostra3d(true); r3d.ajusta(opcoes3d()); updateHud(true);
       if (!avisou3d) { avisou3d = true; toast(dedo ? 'Câmera: arraste um dedo para girar, dois para aproximar' : 'Câmera: botão direito gira, a roda aproxima, R volta para trás de você'); }
     } catch (e) { console.error(e); sai3d('Não foi possível abrir o visual 3D.'); }
-    finally { r3dAbrindo = false; }
+    finally { r3dAbrindo = false; if (perdeu3d) canvasNovo(); }
   }
   function mudaVisual(v) { url3d = null; cfg.visual = v === '3d' ? '3d' : '2d'; saveCfg();      // a escolha no menu vale mais que a da URL
     if (!running) return; if (quer3d()) entra3d(); else sai3d(); }
-  $('game3d').addEventListener('webglcontextlost', () => { if (r3d) sai3d('A placa de vídeo interrompeu o visual 3D.'); });
+  /* A placa de vídeo pode cair no meio do jogo (o driver reinicia, o computador dorme, falta memória). Salva, pausa e pergunta: 2D ou tentar o 3D de novo.
+     Um canvas que perdeu a placa pode nunca mais funcionar: entra outro no lugar. */
+  let perdeu3d = false;
+  function canvasNovo() { const v = $('game3d'), n = v.cloneNode(false); v.replaceWith(n); ouvePlaca(n); }
+  function ouvePlaca(c) {
+    c.addEventListener('webglcontextlost', () => {
+      if (r3dAbrindo) { perdeu3d = true; return; } if (!r3d) return;
+      const janela = modalOpen || sleeping; sai3d(janela ? 'A placa de vídeo interrompeu o visual 3D.' : ''); canvasNovo(); if (saveState !== 'stale') save(); if (janela || modalOpen) return;      // numa loja ou dormindo o jogo já está parado: basta o aviso na faixa
+      currentModal = 'placa'; setModal(`<h2>⚠ O visual 3D parou</h2><p>A placa de vídeo interrompeu o 3D. O jogo está pausado${saveState === 'ok' ? ' e salvo' : ''}, e continua de onde estava.</p>
+        <div class="modalBtns"><button class="mb alt" data-a="volta3d">Tentar o 3D de novo</button><button class="mb" data-a="fica2d">Continuar em 2D</button></div>`);
+    });
+  }
+  ouvePlaca($('game3d'));
 
   /* ---------------- laço principal ---------------- */
   let last = 0;

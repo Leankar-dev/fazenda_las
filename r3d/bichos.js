@@ -43,9 +43,14 @@ function criaSela(malha, topo) {
   return { geo, mats };
 }
 
+// osso não se desenha: escondido, o three deixa de percorrê-lo atrás de malhas (duas vezes por quadro), e continua a movê-lo. Osso que carrega uma malha (os olhos) fica
+export function semOssos(raiz) { const tem = o => { let m = !!o.isMesh; for (const f of o.children) if (tem(f)) m = true; if (o.isBone) o.visible = m; return m; }; tem(raiz); }
+
 export async function criaBichos(modelos, prepara = async () => { }, primeiras = [], mata = null) {      // mata = criaMata(): as espécies de lá e a pose delas
   await MeshoptSimplifier.ready; const TODAS = { ...ESPECIES, ...(mata ? mata.especies : {}) };
   const grupo = new THREE.Group(), tipos = new Map(), vivos = new Map(), livres = new Map(), sombra = new THREE.MeshDepthMaterial(), lixo = [sombra]; let fim = false, aberto = false, quadro = 0;
+  // quem está fora da tela não refaz a posição dos ossos (são ~80 por bicho); volta a refazer no quadro em que reaparece
+  grupo.updateMatrixWorld = function (forca) { for (const o of this.children) if (o.visible) o.updateMatrixWorld(forca); };
   const luz = new THREE.Vector3(), esfera = new THREE.Sphere(), tronco = new THREE.Frustum(), mx = new THREE.Matrix4(), p = new THREE.Vector3(), q1 = new THREE.Quaternion();
 
   function tipo(nome) {      // o modelo de uma vez só: níveis, clipes enxutos, sela
@@ -67,6 +72,7 @@ export async function criaBichos(modelos, prepara = async () => { }, primeiras =
     }
     for (const k of t.clipes) { const a = mix.clipAction(k); a.play(); a.setEffectiveWeight(0); acoes[k.name] = { a, t0: Math.min(...k.tracks.map(x => x.times[0])), dur: 0, peso: 0, u: 0 }; acoes[k.name].dur = k.duration - acoes[k.name].t0; }
     if (t.olhos) { raiz.updateMatrixWorld(true); mata.poeOlhos(raiz, t.ficha, t.olhos); }
+    semOssos(raiz);
     if (t.sela) {
       const o = malhas[0]; c.arreio = t.sela.mats.map(m => { const s = new THREE.SkinnedMesh(t.sela.geo, m); s.frustumCulled = false; s.receiveShadow = true; s.visible = false; o.parent.add(s); s.position.copy(o.position); s.quaternion.copy(o.quaternion); s.scale.copy(o.scale); s.bind(o.skeleton, o.bindMatrix); return s; });
       raiz.updateMatrixWorld(true); const osso = n => raiz.getObjectByName(n), preso = (n, x, y, z) => { const b = osso(n); return { b, l: b.worldToLocal(new THREE.Vector3(x, y, z)) }; }; c.assento = preso('peito', 0, t.topo + .035, .0); c.boca = [preso('cabeca', .075, 1.66, 1.42), preso('cabeca', -.075, 1.66, 1.42)]; c.pescoco = [preso('pesc1', .2, 1.56, .72), preso('pesc1', -.2, 1.56, .72)];

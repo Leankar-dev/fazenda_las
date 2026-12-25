@@ -21,7 +21,7 @@ function geometria(quads) {
 }
 
 export function criaAlvo() {
-  const grupo = new THREE.Group(), lixo = [], tinta = (cor, opacity) => { const m = new THREE.MeshBasicMaterial({ color: cor, opacity, transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); lixo.push(m); return m; };
+  const grupo = new THREE.Group(), lixo = [], tinta = (cor, opacity) => { const m = new THREE.MeshBasicMaterial({ color: cor, opacity, transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); lixo.push(m); return m; };
   const poe = (quads, mat, pai) => { const o = new THREE.Mesh(geometria(quads), mat); o.renderOrder = 3; lixo.push(o.geometry); pai.add(o); return o; }, formas = {};
   // cada forma tem uma sombra escura por baixo, um pouco maior: aparece na grama clara e na terra escura
   for (const [n, cor, op] of [['pode', 0xffe680, 1], ['nao', 0xff8a70, .95], ['nada', 0xffffff, .5]]) { const g = formas[n] = new THREE.Group(); const s = poe(DESENHOS[n], tinta(0x1e1208, op * .45), g); s.scale.setScalar(1.045); s.position.y = -.004; s.renderOrder = 2; g.traco = poe(DESENHOS[n], tinta(cor, op), g); if (n === 'nao') for (const o of [s, g.traco]) { o.material.depthTest = false; o.renderOrder += 4; } grupo.add(g); }      // o X vai por cima: quase sempre o que não dá para usar (pedra, árvore) está em pé no próprio tile e o taparia
