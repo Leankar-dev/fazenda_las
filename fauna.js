@@ -725,7 +725,7 @@ const Fauna = (() => {
         if (!t || (t.herd && !t.herd.members.includes(t))) { j.act = 'swim'; j.goal = null; j.target = null; j.cd = JA.cd; break; }
         const d = Math.hypot(t.x - j.x, t.y - j.y); go(t.x, t.y, JA.lunge);
         if (d < 30 || j.t <= 0) {
-          if (d < 34 && t.young && w.r() < JA.snatch) {              // levou um filhote para debaixo da água (some com o chape)
+          if (d < 34 && t.young && t.herd.members.length > 2 && w.r() < JA.snatch) {      // levou um filhote para debaixo da água (some com o chape); nunca esvazia o bando
             const h = t.herd; h.members.splice(h.members.indexOf(t), 1); const list = h.members === undefined ? null : (w.queixadas.includes(t) ? w.queixadas : w.capivaras); if (list) list.splice(list.indexOf(t), 1);
             w.events.push({ t: 'j', kind: 'snatch', x: t.x, y: t.y });
           } else w.events.push({ t: 'j', kind: 'snap', x: j.x, y: j.y });

@@ -106,6 +106,18 @@ C['contexto-perdido'] = async ({ ok, abre }) => {
   await t.ev(`document.querySelector('[data-a=volta3d]').click()`); ok('"Tentar o 3D de novo" volta ao mesmo jogo', await em3d(t) && await t.ev(`__game.S.gold`) === 4321); await cai(); await sleep(500); await t.ev(`document.querySelector('[data-a=fica2d]').click()`);
   ok('"Continuar em 2D" fica gravado', await em2d(t) && !await janela() && await t.ev(`JSON.parse(localStorage.getItem('fazenda_las:v2:cfg')).visual`) === '2d');
 };
+/* a placa reinicia no 2D: o navegador apaga as centenas de canvas em que o jogo guarda os desenhos. O laço fica parado, então a tela de antes e a de depois têm de ser a mesma */
+C['placa-reinicia'] = async ({ ok }) => {
+  const c = await abreChrome({ chrome: opt('chrome') }), s = await serve(lib.ROOT);
+  try {
+    const t = await c.aba({ antes: NA_MAO }); await t.abre(s.url + '?debug&3d=0'); await novo(t); await t.ev(`__game.P.x = 13 * 64; __game.P.y = 9 * 64; passa(3); document.getElementById('game').addEventListener('contextrestored', () => window.__voltou = 1); 1`);
+    const foto = () => t.ev(`(() => { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = 96; c.height = 54; __game.desenha(0); g.drawImage(document.getElementById('game'), 0, 0, 96, 54); return [...g.getImageData(0, 0, 96, 54).data]; })()`);
+    const dif = (a, b) => a.reduce((n, v, i) => n + Math.abs(v - b[i]), 0) / a.length, a = await foto(), a2 = await foto(); ok('com o laço parado, duas fotos são iguais', dif(a, a2) < .5, dif(a, a2));
+    await c.derrubaPlaca(); ok('os canvas foram mesmo perdidos', await t.until(`!!window.__voltou`, 15000)); await sleep(1500); const b = await foto(); ok('a tela volta igual: chão, casa, árvores e personagem', dif(a, b) < .5, 'diferença média ' + dif(a, b).toFixed(2));
+    ok('todos os quadros do personagem e dos bichos têm desenho', await t.ev(`(() => { const G = __game, vazio = c => { const a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < a.length; i += 4) if (a[i] > 40) return false; return true; }; return [G.IMGS.walk.down[0], G.IMGS.back, G.Animals.IMGS.ovelha.frames.left[0], G.Animals.IMGS.cavalo.frames.left ? G.Animals.IMGS.cavalo.frames.left[0] : G.Animals.IMGS.cavalo.walk.left[0], G.QIMGS.frames.idle_left[0], G.HAIMGS.frames.idle_left[0], G.SLIMGS.frames.hang_down[0], G.PAIMGS.frames.idle_left[0], G.MAIMGS.frames.idle_side[0], G.CAPIMGS.frames.perfil, Art.crops.milho[4], Art.stall, Art.trees[0], Art.fruitTrees.maca[3]].map(vazio).indexOf(true); })()`) === -1);
+    await t.ev(`__game.toast('oi'); passa(30); __game.desenha(0)`); ok('sem erros JS', !t.erros.length, t.erros.join(' | '));
+  } finally { await c.fecha(); await s.fecha(); }
+};
 /* a virada: quem começa em 3D. Uma placa de verdade é simulada tirando a exigência failIfMajorPerformanceCaveat, para o teste valer também no desenho por software */
 const PLACA = `{ const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, o) { return g.call(this, k, o && o.failIfMajorPerformanceCaveat ? { ...o, failIfMajorPerformanceCaveat: false } : o); }; Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 8 }); Object.defineProperty(Navigator.prototype, 'deviceMemory', { get: () => 8 }); }`;
 C.virada = async ({ ok, chrome }) => {

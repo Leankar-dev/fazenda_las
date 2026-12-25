@@ -219,7 +219,7 @@ const Animals = (() => {
     const jobs = [];
     for (const k in KINDS) {
       IMGS[k] = {};
-      if (KINDS[k].sheet) { jobs.push(loader(`${BASE}${KINDS[k].sheet}/sheet.png`, IMGS[k], 'sheet').then(() => sliceSheet(k))); continue; }
+      if (KINDS[k].sheet) { jobs.push(loader(`${BASE}${KINDS[k].sheet}/sheet.png`, IMGS[k], 'sheet')); continue; }
       for (const v of VIEWS) jobs.push(loader(`${BASE}${k}/${v}.png`, IMGS[k], v));
     }
     for (const p of PROPS) jobs.push(loader(`${BASE}props/${p}.png`, IMGS.props, p));
@@ -234,13 +234,14 @@ const Animals = (() => {
     for (const n of names) {
       frames[n] = [];
       for (let f = 0; f < SH.cols; f++) {
-        const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+        const c = Art.novo(cw, ch);
         if (ok) c.getContext('2d').drawImage(sh, f * cw, SH.rows[n] * ch, cw, ch, 0, 0, cw, ch);
         frames[n].push(c);
       }
     }
     im.frames = frames; if (kind === 'cavalo') im.walk = frames;
   }
+  const recorta = () => { for (const k in KINDS) if (KINDS[k].sheet) sliceSheet(k); };      // depois de load() terminar, e de novo se a placa de vídeo apagar os canvas
   const bind = env => { E = env; };
 
   /* ---------------- mundo ---------------- */
@@ -395,7 +396,14 @@ const Animals = (() => {
     }
     a.wait = rnd(1, 3);
   }
+  // o chão livre mais perto de (x, y): o meio de um tile, ou null
+  function livrePerto(x, y) {
+    const tx = Math.floor(x / TS), ty = Math.floor(y / TS); let m = null, md = Infinity;
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const p = { x: (tx + dx + .5) * TS, y: (ty + dy + .5) * TS }, d = Math.hypot(p.x - x, p.y - y); if (d < md && walkable(null, p.x, p.y, null)) { md = d; m = p; } }
+    return m;
+  }
   function dogAI(a, dt) {
+    if (!walkable(a, a.x, a.y, null)) { const p = livrePerto(a.x, a.y); if (p) { a.x = p.x; a.y = p.y; a.go = false; a.stuck = 0; } }      // plantaram uma muda em cima dele, ou ele reapareceu dentro de uma parede: sai para o chão livre
     const P = E.P, dp = Math.hypot(P.x - a.x, P.y - a.y);
     a.moving = false;
     if (!(a.follow > 0)) {                              // passeando sozinho
@@ -752,7 +760,7 @@ const Animals = (() => {
     inAnyPen, keepClear, penOf, penTile, inLegacyArea: legacyIn, shopCatalog, pickRow, REST_FROM,
     syncGear, workshopAt, spinWorkshop, decorOn,
     load, bind, markSolid, markSolidLegacy, relayout, drawGround, spawn, update, at, collect, drawMounted, retrato, retratoCenario,
-    mount, dismount, isRiding, resetMorning, cows, pigs, dog, dogs, freeSpot, add, callDog, dogFollowing, meatReady, MIDDAY,
+    mount, dismount, isRiding, resetMorning, cows, pigs, dog, dogs, freeSpot, add, recorta, callDog, dogFollowing, meatReady, MIDDAY,
     get horse() { return horse; },
     get list() { return list; },
   };

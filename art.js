@@ -16,9 +16,14 @@ const Art = (() => {
     };
   }
 
+  // todo canvas que fica guardado nasce aqui: se a placa de vídeo reiniciar, o navegador o apaga e avisa, e `Art.aoPerder` (game.js) refaz os desenhos
+  function novo(w, h) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.addEventListener('contextrestored', () => { if (out.aoPerder) out.aoPerder(); });
+    return c;
+  }
   function mk(w, h, fn) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
+    const c = novo(w, h);
     const g = c.getContext('2d');
     g.imageSmoothingQuality = 'high';
     fn(g, w, h);
@@ -189,9 +194,7 @@ const Art = (() => {
 
   const CROP_FN = { cenoura: carrot, tomate: tomato, milho: corn, abobora: pumpkin };
   const crops = {};
-  for (const k in CROP_FN) {
-    crops[k] = [0, 1, 2, 3, 4].map(s => mk(CW, CH, g => CROP_FN[k](g, s)));
-  }
+  const fazCrops = () => { for (const k in CROP_FN) crops[k] = [0, 1, 2, 3, 4].map(s => mk(CW, CH, g => CROP_FN[k](g, s))); };
 
   /* ---------------- BARRACA / EMPÓRIO (3x2 tiles; 192x150) ---------------- */
   function drawStall() {
@@ -858,10 +861,11 @@ const Art = (() => {
   }
 
   const out = {
-    TAU, mk, ball, leaf, shadow, mulberry32, crops, drawCan, drawChicken, drawEgg, icon, drawBird, drawBeetle, drawAnt, embaubaTrunk, embaubaAt, BIRD_LOOK,
+    TAU, novo, aoPerder: null, mk, ball, leaf, shadow, mulberry32, crops, drawCan, drawChicken, drawEgg, icon, drawBird, drawBeetle, drawAnt, embaubaTrunk, embaubaAt, BIRD_LOOK,
     CW, CH, FRUIT_SP,
     stall: null, sign: null, bin: null, well: null, coop: null, trees: [], rocks: [], stump: null, bushes: [], acuri: [], embauba: [], jeriva: [], inga: [], birds: null, nests: [],
     init() {
+      fazCrops();
       this.stall = drawStall(); this.sign = drawSign(); this.bin = drawBin(); this.well = drawWell(); this.coop = drawCoop();
       this.trees = [0, 1, 2].map(drawTree); this.acuri = [0, 1].map(drawAcuri); this.embauba = [0, 1].map(drawEmbauba); this.jeriva = [0, 1].map(v => [drawJeriva(v, false), drawJeriva(v, true)]); this.inga = [0, 1].map(v => [drawInga(v, false), drawInga(v, true)]); this.birds = drawBirds(); this.nests = [0, 1].map(drawNest); this.rocks = [0, 1].map(drawRock); this.stump = drawStump();
       this.bushes = [0, 1, 2].map(drawBush);

@@ -4,7 +4,6 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const cp = require('child_process');
 const { pathToFileURL } = require('url');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -34,10 +33,10 @@ function buildSite(dest, { files = {}, fixtures = {}, scenarioFile = path.join(_
   const tag = '<script src="game.js"></script>';
   if (!html.includes(tag)) throw new Error('index.html sem a tag do game.js');
   // requestAnimationFrame com FALLBACK LENTO: o rAF real continua valendo (com o display funcionando o comportamento é o de sempre), mas se nenhum quadro vier em
-  // 250 ms de tempo virtual um temporizador entrega o callback. SEMPRE com performance.now() (o timestamp do rAF real é de outra base: misturar os dois dava dt NEGATIVO → time regredia → ellipse com raio negativo). O Chrome headless NÃO produz quadros com a tela do Windows bloqueada/apagada (medido: 2 quadros em 3 s);
-  // sem isto os testes ficam presos em "Carregando..." e estouram o tempo. (Um rAF 100 % por temporizador a 16 ms satura a CPU em tempo virtual.)
+  // 250 ms um temporizador entrega o callback. SEMPRE com performance.now() (o timestamp do rAF real é de outra base: misturar os dois dava dt NEGATIVO → time regredia → ellipse com raio negativo). O Chrome headless NÃO produz quadros com a tela do Windows bloqueada/apagada (medido: 2 quadros em 3 s);
+  // sem isto os testes ficam presos em "Carregando..." e estouram o tempo.
   const raf = '<script>(function(){var r=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=function(cb){var d=false,f=function(){if(!d){d=true;cb(performance.now())}};r(f);setTimeout(f,250);return 0}})();</script>';
-  // Web Locks/BroadcastChannel FALSOS em toda página (o real não responde em tempo virtual — ver tests/fakes.js); a aba "que já joga" dos cenários usa estes mesmos falsos
+  // Web Locks/BroadcastChannel FALSOS em toda página (o resultado não pode depender de outras abas — ver tests/fakes.js); a aba "que já joga" dos cenários usa estes mesmos falsos
   const fakes = '<script src="tests-fakes.js"></script><script>(function(){var L=Fakes.fakeLocks(),B=Fakes.fakeBus();Object.defineProperty(navigator,"locks",{value:L,configurable:true});window.BroadcastChannel=function(n){return B(n)};window.__fake={locks:L,bus:B}})();</script>';
   html = html.replace(tag, raf + fakes + '<script src="tests-fixtures.js"></script><script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(e.message)});</script>'
     + tag + '<script src="tests-scenarios.js"></script>');
@@ -48,31 +47,21 @@ function buildSite(dest, { files = {}, fixtures = {}, scenarioFile = path.join(_
 // cenários que rodam como o jogador que abre o index.html com dois cliques: sem a permissão extra, o navegador proíbe ler os pixels das imagens
 const SEM_ACESSO = ['arquivo-local'];
 
-const decode = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-
-// roda um cenário e devolve { tests: [{ok,name,detail}], data }. Tenta até 6 vezes (o headless às vezes devolve o DOM antes do fim).
-function runScenario(chrome, siteDir, scenario, { timeoutMs = 240000, virtualMs = 150000, attempts = 6 } = {}) {
-  const url = pathToFileURL(path.join(siteDir, 'index.html')).href + '?debug#' + scenario;
-  const once = () => new Promise(resolve => {
-    const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'fazenda-test-'));
-    const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + prof, ...(SEM_ACESSO.includes(scenario) ? [] : ['--allow-file-access-from-files']),
-      '--virtual-time-budget=' + virtualMs, '--dump-dom', url];
-    const child = cp.spawn(chrome, args, { stdio: ['ignore', 'pipe', 'ignore'] });
-    let out = '';
-    const timer = setTimeout(() => child.kill(), timeoutMs);
-    // O Chrome às vezes imprime o DOM e NÃO encerra (a rodada esperava o timeout inteiro): ao ver o fim do documento, encerra o processo.
-    child.stdout.on('data', d => { out += d; if (/<\/html>\s*$/i.test(out)) setTimeout(() => child.kill(), 300); });
-    const done = () => { clearTimeout(timer); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* perfil preso: ignora */ } resolve(out); };
-    child.on('close', done); child.on('error', done);
-  });
-  return (async () => {
-    for (let i = 1; i <= attempts; i++) {
-      const dom = await once();
-      const m = /<pre id="results">([\s\S]*?)<\/pre>/.exec(dom);
-      if (m) { try { return JSON.parse(decode(m[1])); } catch (e) { /* tenta de novo */ } }
-    }
-    return { tests: [{ ok: false, name: scenario + ': cenário terminou sem resultado', detail: 'sem <pre id="results"> após ' + attempts + ' tentativas' }], data: null };
-  })();
+/* Roda um cenário e devolve { tests: [{ ok, name, detail }], data }. Um Chrome novo por cenário, em TEMPO REAL, pelo protocolo de depuração (tests/cdp.js).
+   Antes usava --virtual-time-budget, e o Chrome 159 trava com ele. Sem resposta em `limiteMs`, tenta mais uma vez (o Chrome às vezes não abre) e desiste.
+   --disable-gpu: os cenários desenham centenas de quadros sem pausa; com a placa a fila deles passa de 4 GB e o navegador apaga os canvas no meio do teste. */
+async function runScenario(chrome, siteDir, scenario, { limiteMs = 150000, attempts = 2 } = {}) {
+  const { abreChrome } = require('./cdp'), url = pathToFileURL(path.join(siteDir, 'index.html')).href + '?debug#' + scenario; let detalhe = '';
+  for (let i = 1; i <= attempts; i++) {
+    let c = null;
+    try {
+      c = await abreChrome({ chrome, args: ['--window-size=800,600', '--disable-gpu', ...(SEM_ACESSO.includes(scenario) ? [] : ['--allow-file-access-from-files'])] });
+      const t = await c.aba(); await t.send('Emulation.clearDeviceMetricsOverride', {}); await t.abre(url);
+      if (await t.until(`!!document.getElementById('results')`, limiteMs)) return JSON.parse(await t.ev(`document.getElementById('results').textContent`));
+      detalhe = 'sem <pre id="results"> em ' + limiteMs / 1000 + ' s; erros: ' + (t.erros.join(' | ') || 'nenhum');
+    } catch (e) { detalhe = e.message; } finally { if (c) await c.fecha(); }
+  }
+  return { tests: [{ ok: false, name: scenario + ': cenário terminou sem resultado', detail: detalhe + ' (' + attempts + ' tentativas)' }], data: null };
 }
 
 // executa `jobs` (funções async) com no máximo `n` em paralelo, mantendo a ordem dos resultados

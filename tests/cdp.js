@@ -18,12 +18,21 @@ async function attach(url) {
   return { send, ev, until, erros, close: () => ws.close() };
 }
 
+/* Encerra um Chrome de teste. São ~8 processos: matar só o principal deixa os outros vivos, e em cem cenários eles comem toda a memória.
+   Espera até `ms` ele sair por conta própria; senão, mata a árvore inteira. */
+async function encerra(child, ms = 0) {
+  const saiu = child.exitCode !== null || child.signalCode ? Promise.resolve() : new Promise(r => { child.once('exit', r); child.once('error', r); });
+  if (await Promise.race([saiu.then(() => true), sleep(ms)])) return;
+  if (process.platform === 'win32') cp.spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore' }); else child.kill('SIGKILL');
+  await Promise.race([saiu, sleep(3000)]);
+}
+
 /* abre o Chrome com perfil limpo. `aba({ antes, celular })` = uma aba num contexto só dela (armazenamento separado); `antes` é um script que roda antes da página */
 async function abreChrome({ chrome, args = [] } = {}) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'fazenda-cdp-'));
   const child = cp.spawn(lib.findChrome(chrome), ['--headless=new', '--no-first-run', '--enable-unsafe-swiftshader', '--window-size=1000,700', '--user-data-dir=' + prof, '--remote-debugging-port=0', ...args, ...(process.env.CHROME_ARGS || '').split(' ').filter(Boolean), 'about:blank'], { stdio: 'ignore' });
   let porta = null; for (let i = 0; i < 100 && !porta; i++) { try { porta = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch (e) { await sleep(150); } }
-  if (!porta) { child.kill(); throw new Error('Chrome não respondeu'); }
+  if (!porta) { await encerra(child); throw new Error('Chrome não respondeu'); }
   const geral = await attach((await (await fetch('http://127.0.0.1:' + porta + '/json/version')).json()).webSocketDebuggerUrl);
   return {
     async aba({ antes, celular } = {}) {
@@ -34,7 +43,9 @@ async function abreChrome({ chrome, args = [] } = {}) {
       if (antes) await t.send('Page.addScriptToEvaluateOnNewDocument', { source: antes });
       return Object.assign(t, { abre: url => t.send('Page.navigate', { url }), fecha: async () => { t.close(); await geral.send('Target.disposeBrowserContext', { browserContextId }); } });
     },
-    async fecha() { try { await Promise.race([geral.send('Browser.close', {}), sleep(1500)]); geral.close(); } catch (e) { /* já fechou */ } child.kill(); await sleep(500); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* perfil preso: ignora */ } },
+    // a placa de vídeo reinicia: vale para TODAS as abas (use um Chrome só seu)
+    derrubaPlaca: () => geral.send('Browser.crashGpuProcess', {}),
+    async fecha() { try { geral.send('Browser.close', {}).catch(() => { }); } catch (e) { /* já fechou */ } await encerra(child, 8000); geral.close(); await sleep(200); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* perfil preso: ignora */ } },
   };
 }
 
@@ -47,4 +58,4 @@ async function serve(dir, troca = () => false) {
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); return { hits, url: 'http://127.0.0.1:' + srv.address().port + '/index.html', fecha: () => new Promise(r => { srv.closeAllConnections(); srv.close(r); }) };
 }
-module.exports = { sleep, TYPES, attach, abreChrome, serve };
+module.exports = { sleep, TYPES, attach, encerra, abreChrome, serve };

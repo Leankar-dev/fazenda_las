@@ -1,6 +1,6 @@
 'use strict';
-/* Roda os testes do jogo num Chrome/Edge headless.   uso:  node tests/run.js [cenario ...] [--list] [--chrome=caminho] [--jobs=N] [--virtual=ms]
-   Sem dependências (só Node 18+ e um Chrome/Edge instalado). Código de saída 0 = tudo passou; 1 = algum teste falhou. */
+/* Roda os testes do jogo num Chrome/Edge headless.   uso:  node tests/run.js [cenario ...] [--list] [--chrome=caminho] [--jobs=N] [--limite=segundos por cenário]
+   Sem dependências (só Node 22+ e um Chrome/Edge instalado). Código de saída 0 = tudo passou; 1 = algum teste falhou. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -36,6 +36,7 @@ const SCENARIOS = [
   'cavalo-sprites',                                                                  // Fase de arte: cavalo animado (sprite sheet 6 quadros x 4 direções: caminhada + trote)
   'fixture-v3-ok', 'fixture-v3-truncado', 'fixture-v3-crc', 'fixture-v3-futuro',
   'fixture-v3-rebanho', 'fixture-v3-rebanho-hostil',                                      // Fase 7 (ovelhas): save com rebanho (tosquiadas, estruturas, produtos) e save hostil            // Fase 3: fixtures do schema 3 (mapa 64 x 49)
+  'jogabilidade',                                                                      // defeitos da revisão geral: muda que prendia o jogador, doca, avisos em série, teclado, chuva, vitória ao dormir
   'desempenho-rebanho',                                                                // Fase 7 (ovelhas): orçamento de desempenho com 27 bichos (lógica < 3 ms; quadro em software < 120 ms)
   'rebanho-loja', 'rebanho-loja-carregar',                                             // Fase 6 (ovelhas): aba Rebanho, compra de estruturas, venda, cesto, oficina
   'ovelhas-coelhos', 'ovelhas-save',                                                   // Fase 5 (ovelhas): bichos vivos — IA, quadros, tosquia, produto do coelho, fuga, descanso, save
@@ -61,15 +62,16 @@ async function main() {
   const chrome = lib.findChrome(opt('chrome'));
   const site = lib.buildSite(fs.mkdtempSync(path.join(os.tmpdir(), 'fazenda-site-')), { fixtures: loadFixtures() });
   console.log('Chrome: ' + chrome + '\nCenários: ' + list.length + '\n');
-  const t0 = Date.now();
-  const results = await lib.pool(list.map(s => () => lib.runScenario(chrome, site, s, { virtualMs: +opt('virtual') || undefined })), +opt('jobs') || Math.min(4, os.cpus().length));
-  let pass = 0, fail = 0;
-  list.forEach((s, i) => {
-    const r = results[i], bad = r.tests.filter(t => !t.ok);
+  // cada cenário é mostrado assim que termina
+  const mostra = (s, r) => {
+    const bad = r.tests.filter(t => !t.ok);
     console.log((bad.length ? 'FALHOU ' : 'ok     ') + s + '  (' + (r.tests.length - bad.length) + '/' + r.tests.length + ')');
-    for (const t of bad) console.log('   ✗ ' + t.name + (t.detail ? '  → ' + t.detail : ''));
-    pass += r.tests.length - bad.length; fail += bad.length;
-  });
+    for (const t of bad) console.log('   ✗ ' + t.name + (t.detail ? '  → ' + String(t.detail).slice(0, 600) : ''));
+  };
+  const t0 = Date.now();
+  const results = await lib.pool(list.map(s => () => lib.runScenario(chrome, site, s, { limiteMs: +opt('limite') * 1000 || undefined }).then(r => { mostra(s, r); return r; })), +opt('jobs') || Math.min(4, os.cpus().length));
+  let pass = 0, fail = 0;
+  for (const r of results) { const ruins = r.tests.filter(t => !t.ok).length; pass += r.tests.length - ruins; fail += ruins; }
   console.log('\n' + pass + ' verificações passaram, ' + fail + ' falharam  (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)');
   fs.rmSync(site, { recursive: true, force: true });
   return fail ? 1 : 0;

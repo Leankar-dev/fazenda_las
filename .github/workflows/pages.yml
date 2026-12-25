@@ -28,10 +28,13 @@ jobs:
           node-version: 22
       - name: Testes unitários (SaveManager e build do site)
         run: |
-          for f in save.js game.js art.js animais.js pesca.js rebanho.js tools/build-site.js tools/service-worker.template.js; do node --check "$f"; done
+          for f in save.js game.js art.js animais.js pesca.js rebanho.js floresta.js fauna.js tools/build-site.js tools/service-worker.template.js; do node --check "$f"; done
+          for f in r3d/*.js; do node --input-type=module --check < "$f"; done
           node tests/save.test.js
           node tests/pesca.test.js
           node tests/rebanho.test.js
+          node tests/floresta.test.js
+          node tests/fauna.test.js
           node tests/desempenho.test.js
           node tests/retrato.test.js
           node tests/camera3d.test.js

@@ -1,6 +1,6 @@
 'use strict';
 /* Teste com DUAS ABAS REAIS (Fase 2c) — opt-in, fora do `run.js`:   node tests/real-tabs.js [--chrome=caminho]
-   Por quê separado: a suíte principal roda em tempo virtual, onde o `navigator.locks` REAL nunca responde (tests/fakes.js), então ela testa o protocolo com
+   Por quê separado: a suíte principal usa um `navigator.locks` falso (tests/fakes.js), então ela testa o protocolo com
    falsos. Aqui o Chrome roda em TEMPO REAL, com Web Locks e BroadcastChannel de verdade, e o runner o controla pelo protocolo de depuração (CDP; Node 22+, sem
    dependências). O jogo é servido em http://127.0.0.1 (como na produção: origem real, não file://). Cenários:
      1) 2ª aba fica bloqueada → "Assumir aqui" → a 1ª SALVA antes de soltar, para e mostra a tela; a 2ª entra e grava; a 1ª é recusada (LockLost)
@@ -90,7 +90,7 @@ async function main() {
     ok('aba C: tem o bloqueio e o jogo como a B deixou ao congelar', await C.ev(`SaveManager.playLock.state()`) === 'held' && JSON.stringify(await stored(C)) === frozen, 'o storage mudou depois do roubo (a dona congelada gravou ao acordar?)');
   } catch (e) { ok('EXCEÇÃO no teste', false, e && e.stack || e); }
   for (const t of tabs) { try { t.close(); } catch (e) { /* ignora */ } }
-  child.kill(); srv.close(); await sleep(800);
+  await require('./cdp').encerra(child); srv.close(); await sleep(800);
   for (const d of [prof, site]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* perfil preso: ignora */ } }
   console.log('\n' + pass + ' verificações passaram, ' + fail + ' falharam');
   return fail ? 1 : 0;

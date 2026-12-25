@@ -125,7 +125,7 @@ async function main() {
     ok('aba antiga: pedir o 3D avisa para recarregar e o jogo segue em 2D', await tab.until(`/recarregue a página/.test(document.body.innerText)`) && await tab.ev(`!__game.r3d && __game.S.gold === 4400`), await tab.ev(`document.body.innerText.slice(0, 200)`));
   } catch (e) { ok('EXCEÇÃO no teste', false, e && e.stack || e); }
   try { tab && tab.close(); } catch (e) { /* ignora */ }
-  child.kill(); await server.down(); await sleep(800);
+  await require('./cdp').encerra(child); await server.down(); await sleep(800);
   for (const d of [prof, work]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* perfil preso: ignora */ } }
   console.log('\n' + pass + ' verificações passaram, ' + fail + ' falharam');
   return fail ? 1 : 0;

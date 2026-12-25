@@ -90,6 +90,8 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const $ = id => document.getElementById(id), vis = id => !$(id).classList.contains('hidden');
   const toasts = () => [...document.querySelectorAll('#toast div')].map(d => d.textContent);
+  // tudo o que já foi avisado: o aviso some em 3 s, e numa máquina ocupada o teste pode chegar depois disso
+  const avisados = []; { const c = document.getElementById('toast'); if (c) new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) avisados.push(n.textContent); }).observe(c, { childList: true }); }
   const clearToasts = () => document.querySelectorAll('#toast div').forEach(d => d.remove());
   const hasNaN = (v, path = 'S') => {          // devolve o caminho do 1º NaN/Infinity encontrado
     if (typeof v === 'number') return Number.isFinite(v) ? null : path + '=' + v;
@@ -966,7 +968,7 @@
         $('btnContinue').click(); const G = await gameReady(), S = G.S;
         ok('o jogo INICIOU', !!S);
         ok('cópia do ORIGINAL (hostil) guardada antes de corrigir', T.copies().length === 1 && T.copies()[0].raw === raw, T.copies().length);
-        ok('avisa que houve dados inválidos corrigidos', toasts().some(t => t.includes('dados inválidos')), JSON.stringify(toasts()));
+        ok('avisa que houve dados inválidos corrigidos', avisados.some(t => t.includes('dados inválidos')), JSON.stringify(avisados));
         ok('sem NaN/Infinity no estado', !hasNaN(S), hasNaN(S));
         steps(G, 80); ok('80 quadros sem erro de JS', !window.__errs.length, window.__errs.join('|'));
         ok('HUD sem "NaN"/"undefined"', !/NaN|undefined/.test($('hud').innerText), $('hud').innerText.slice(0, 100));
@@ -985,7 +987,7 @@
     ok('energia e água numéricas e dentro da faixa', S.energy === 100 && Number.isFinite(S.water) && S.water >= 0 && S.water <= 50, S.energy + '/' + S.water);
     ok('relógio dentro do dia (06:00..24:00)', S.min >= 360 && S.min <= 1440, S.min);
     ok('posição finita, dir 0..3, laid 1|2 (o rev agora vive no envelope, não no estado)', Number.isFinite(G.P.x) && Number.isFinite(G.P.y) && S.dir >= 0 && S.dir <= 3 && (S.laid === 1 || S.laid === 2) && !('rev' in S), [G.P.x, S.dir, S.laid]);
-    ok('owned limitado ao máximo da loja (4/4/4) — nada de 8.000 animais', S.owned.vaca === 4 && S.owned.porco === 4 && S.owned.cavalo === 4 && G.Animals.list.length <= 13, JSON.stringify(S.owned) + ' animais=' + G.Animals.list.length);
+    ok('owned limitado ao máximo da loja (4/4/4) — nada de 8.000 animais', S.owned.vaca === 4 && S.owned.porco === 4 && S.owned.cavalo === 4 && G.Animals.list.length <= 14, JSON.stringify(S.owned) + ' animais=' + G.Animals.list.length);
     ok('sementes/melhoria/estatística negativas ou enormes viram valores válidos', S.seeds.cenoura === 0 && S.up.basket === 2 && S.stat.till === 0);
   });
   S_['hostil-estado-v2'] = hostile(...lastHostile, { v2: true });
@@ -1094,7 +1096,7 @@
       ok('há "Continuar" e nenhuma caixa de problema (foi recuperado)', vis('btnContinue') && !vis('saveProblem'));
       ok('o danificado foi guardado numa cópia e o slot ainda não foi alterado', T.copies().some(c => c.raw === window.__damaged) && T.readMain() === window.__damaged, T.copies().length);
       $('btnContinue').click(); const G = await gameReady();
-      ok('carregou a versão anterior (ouro 1111) e avisou que recuperou', G.S.gold === 1111 && toasts().some(t => t.includes('recuperamos')), G.S.gold + ' ' + JSON.stringify(toasts()));
+      ok('carregou a versão anterior (ouro 1111) e avisou que recuperou', G.S.gold === 1111 && avisados.some(t => t.includes('recuperamos')), G.S.gold + ' ' + JSON.stringify(avisados));
       const r = G.save(); steps(G, 5);
       ok('o 1º save depois da recuperação funciona (sem falso "outra aba") e o slot volta a ser v2 válido', r.ok && T.mainCrcOk() && !staleVisible(), JSON.stringify(r.ok));
       ok('o rev continua depois do do slot danificado (5 → 6)', T.mainEnv().rev === 6, T.mainEnv() && T.mainEnv().rev);
@@ -1108,7 +1110,7 @@
       await bootReady();
       ok('há "Continuar" e nenhuma caixa de problema', vis('btnContinue') && !vis('saveProblem'));
       $('btnContinue').click(); const G = await gameReady();
-      ok('carregou o save do tmp (dia 9) e avisou que recuperou', G.S.day === 9 && toasts().some(t => t.includes('recuperamos')), G.S.day);
+      ok('carregou o save do tmp (dia 9) e avisou que recuperou', G.S.day === 9 && avisados.some(t => t.includes('recuperamos')), G.S.day);
       const r = G.save(); steps(G, 5);
       ok('o 1º save grava o slot v2 (sem falso "outra aba apagou") com o dia 9', r.ok && T.mainCrcOk() && T.mainEnv().data.day === 9 && !staleVisible(), JSON.stringify(r.ok));
       ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
@@ -2324,6 +2326,7 @@
       let n = 0; while (!got && n++ < 100) await wait(50);
       ok('a outra aba recebeu o bloqueio', got);
       ok('ANTES de soltar, esta aba salvou o jogo (ouro 777 já estava no storage quando a outra assumiu)', !!atGrant && atGrant.gold === 777, atGrant && atGrant.gold);
+      n = 0; while (!msgs.includes('released') && n++ < 40) await wait(50);          // o canal entrega depois, num temporizador
       ok('avisou "liberei" pelo canal', msgs.includes('released'), msgs.join());
       ok('a tela explica (jogo aberto em outra aba) e oferece Recarregar e Baixar', vis('lockOverlay') && $('lkTitle').textContent.includes('aberto em outra aba') && vis('lkReload') && vis('lkDl') && !vis('lkTake'), $('lkTitle').textContent);
       ok('o indicador do HUD fica vermelho', ind() === 'bad');
@@ -2393,6 +2396,45 @@
       ok('passeando sozinho o collie fica perto do pasto das ovelhas (a maior parte do tempo, num raio de 8 tiles da entrada)', near / N > .7 && Number.isFinite(c.x + c.y), Math.round(near / N * 100) + '%');
       for (const dir of [0, 1, 2, 3]) { c.dir = dir; c.moving = true; c.gait = 'run'; G.P.dir = dir; G.cam.x = c.x - 400; G.cam.y = c.y - 300; steps(G, 3); }
       ok('desenhou o collie nas 4 direções, parado, andando e correndo, sem erro JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
+
+  // JOGABILIDADE: defeitos achados na revisão geral. Cada bloco falha no código de antes dela
+  S_['jogabilidade'] = {
+    seed() { T.reset(); },
+    async run() {
+      await bootReady(); const G = await startNew(0), S = G.S, P = G.P, D = G.DOCK, anda = (x, y) => { P.x = x; P.y = y; };
+      const tecla = (k, tipo = 'keydown', o = {}) => { const e = new KeyboardEvent(tipo, Object.assign({ key: k, bubbles: true, cancelable: true }, o)); (o.em || window).dispatchEvent(e); return e; };
+      const livra = (x, y) => { const o = G.obs.find(q => q.x === x && q.y === y); if (o) G.obs.splice(G.obs.indexOf(o), 1); }, aqui = (x, y) => G.obs.some(o => o.x === x && o.y === y && o.type === 'ftree'), muda = (x, y) => { S.tool = 2; S.selSeed = 'maca'; S.seeds.maca = 5; S.energy = 100; G.useTool(x, y, true); tick(G, 12, .05); };
+      const passo = () => { const x = P.x, y = P.y; let m = 0; for (const k of ['a', 'd', 'w', 's']) { P.x = x; P.y = y; tecla(k); tick(G, 6, .05); tecla(k, 'keyup'); m = Math.max(m, Math.hypot(P.x - x, P.y - y)); } P.x = x; P.y = y; return m; };      // o maior passo que dá para dar daqui
+      S.min = 600; G.Animals.dogs().forEach(d => { d.x = 40 * 64; d.y = 40 * 64; d.wait = 1e9; d.go = false; d.follow = 0; });
+      // um lugar 4 x 3 todo livre, longe de tudo
+      let L = null; for (let y = 8; y < 44 && !L; y++) for (let x = 4; x < 58 && !L; x++) { let ok = true; for (let j = -1; j < 4; j++) for (let i = -1; i < 5; i++) if (G.blocked(x + i, y + j) || S.soil[G.idx(x + i, y + j)] || G.Animals.inArea(x + i, y + j, 2) || S.crops[(x + i) + ',' + (y + j)] || (x + i >= D.x - 1 && y + j >= D.y - 1 && y + j <= D.y + 4)) ok = false; if (ok) L = [x, y]; }
+      ok('há um lugar livre para os testes de plantio', !!L); const [x, y] = L;
+      // 1) plantar em cima de si mesmo
+      anda((x + .5) * 64, (y + .5) * 64); muda(x, y); ok('a muda não nasce em cima do jogador (e o aviso diz o que fazer)', !aqui(x, y) && S.seeds.maca === 5 && /passo para o lado/.test($('toast').textContent), $('toast').textContent);
+      // 2) plantar ao lado com o corpo por cima da borda do tile
+      anda((x + 1) * 64 - 4, (y + .5) * 64); muda(x + 1, y); const andou = passo(); ok('com o corpo na borda do tile vizinho, a muda nasce e o jogador continua podendo andar', aqui(x + 1, y) && andou > 20, 'plantou ' + aqui(x + 1, y) + ', andou ' + andou.toFixed(1) + ' px'); livra(x + 1, y);
+      // 3) a doca é de tábuas: nem terra arada, nem árvore
+      anda((D.x + 1.5) * 64, (D.y + .5) * 64); S.tool = 0; S.energy = 100; G.useTool(D.x + 2, D.y, true); tick(G, 12, .05); muda(D.x, D.y); ok('na doca não se ara nem se planta árvore', S.soil[G.idx(D.x + 2, D.y)] === 0 && !aqui(D.x, D.y)); livra(D.x, D.y);
+      // 4) espaço segurado: um aviso, e não um por quadro
+      anda((x + .5) * 64, (y + .5) * 64); P.dir = 0; S.tool = 1; S.water = 0; S.soil[G.idx(x, y + 1)] = 1; let avisos = 0; const ob = new MutationObserver(l => l.forEach(m => avisos += m.addedNodes.length)); ob.observe($('toast'), { childList: true });
+      tecla(' '); tick(G, 30, 1 / 60); tecla(' ', 'keydown', { repeat: true }); tick(G, 30, 1 / 60); tecla(' ', 'keyup'); await wait(30); ok('regador vazio com o espaço segurado avisa UMA vez', avisos === 1, avisos); tecla(' '); tecla(' ', 'keyup'); await wait(30); ok('um novo aperto avisa de novo', avisos === 2, avisos); ob.disconnect();
+      // 5) correndo (Shift), os números chegam como símbolos
+      S.tool = 0; tecla('#', 'keydown', { code: 'Digit3', shiftKey: true }); ok('Shift + 3 troca a ferramenta', S.tool === 2, S.tool); window.dispatchEvent(new Event('keydown')); window.dispatchEvent(new Event('keyup')); ok('keydown sem tecla (preenchimento automático) não dá erro', !window.__errs.length, window.__errs.join()); window.__errs.length = 0;
+      // 6) chuva
+      S.rain = true; S.tool = 0; S.energy = 100; S.soil[G.idx(x, y + 1)] = 0; P.dir = 0; G.useTool(x, y + 1, true); tick(G, 12, .05); ok('na chuva a terra recém-arada já fica molhada', S.soil[G.idx(x, y + 1)] === 2, S.soil[G.idx(x, y + 1)]); S.rain = false;
+      // 7) o cachorro dentro de um tile sólido
+      const d = G.Animals.dogs()[0], tr = G.trees.find(t => t.y > 8 && t.y < 40 && t.x > 3 && t.x < 60 && !G.blocked(t.x, t.y + 1)); d.x = (tr.x + .5) * 64; d.y = (tr.y + .5) * 64; d.wait = 0; tick(G, 2, .05); ok('o cachorro preso num tile sólido sai para o chão livre', !G.blocked(Math.floor(d.x / 64), Math.floor(d.y / 64)));
+      // 8) Tab dentro da janela com opções
+      G.openMenu(); document.querySelector('#modalBox [data-a=visual]').click(); const r = document.querySelector('#modalBox input[type=radio]:checked'); r.focus(); ok('Shift+Tab na primeira opção da janela Visual não sai da janela', tecla('Tab', 'keydown', { em: r, shiftKey: true }).defaultPrevented && $('modalBox').contains(document.activeElement)); G.closeModal();
+      // 9) um erro num quadro não para o jogo
+      await wait(300); let quebrou = 0; const real = Math.hypot, t0 = S.min; Math.hypot = () => { if (!quebrou) { quebrou = 1; throw new Error('de propósito'); } return real.apply(Math, arguments); }; await wait(400); Math.hypot = real; const m0 = S.min; await wait(700); ok('depois de um erro num quadro o jogo continua andando', quebrou === 1 && S.min > m0, quebrou + ' ' + t0 + ' ' + m0 + ' ' + S.min); window.__errs.length = 0;
+      // 10) a vitória atingida ao ir dormir
+      S.goal = 3; S.won = false; S.earned = 9999999; S.eggs = 1; G.sellAll(); G.sleepSequence(false); await wait(5200); ok('a festa da vitória espera a noite acabar e aparece', S.won && vis('modal') && /Fazenda dos Sonhos/.test($('modalBox').textContent), $('modalBox').textContent.slice(0, 40)); G.closeModal();
+      // 11) save antigo com coisas em cima da doca
+      S.soil[G.idx(D.x + 1, D.y)] = 1; S.digs = [[D.x + 3, D.y]]; S.obs = [['ftree', D.x + 2, D.y, 0, 6, 1, 0, 0], ['bush', D.x + 1, D.y + 1, 0, 1]]; S.obsInit = true; const st = T.mainState(); Object.assign(st, { soil: S.soil, digs: S.digs, obs: S.obs, seeds: Object.assign({}, S.seeds, { maca: 2 }) }); T.setMainState(st); G.startGame(true); const H = window.__game, N = H.S;
+      ok('ao carregar, a doca fica limpa e a muda volta para a bolsa', N.soil[H.idx(D.x + 1, D.y)] === 0 && !N.digs.length && !H.obs.some(o => o.y === D.y && o.x >= D.x && o.x < D.x + D.w) && N.seeds.maca === 3, JSON.stringify([N.soil[H.idx(D.x + 1, D.y)], N.digs, N.seeds.maca]));
     },
   };
 

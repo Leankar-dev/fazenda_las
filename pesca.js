@@ -113,7 +113,7 @@ const Pesca = (() => {
     if (g.kind === 'level') {
       const have = S.up[g.key] | 0;
       if (have >= g.lvl) return { ok: false, why: 'já comprado' };
-      if (have < g.lvl - 1) return { ok: false, why: 'compre a ' + GEAR.find(x => x.key === g.key && x.lvl === g.lvl - 1).name.toLowerCase() + ' antes' };
+      if (have < g.lvl - 1) return { ok: false, why: 'compre ' + (g.key === 'reel' ? 'o ' : 'a ') + GEAR.find(x => x.key === g.key && x.lvl === g.lvl - 1).name.toLowerCase() + ' antes' };
     } else if (g.kind === 'once') { if (S.gear[id]) return { ok: false, why: 'já comprado' }; }
     else if ((S.bait[id] | 0) >= fx(S).baitCap) return { ok: false, why: 'sua caixa de iscas está cheia' };
     if (S.gold < g.cost) return { ok: false, why: 'ouro insuficiente' };
@@ -224,7 +224,7 @@ const Pesca = (() => {
   function makeTints(imgs) {          // versão "debaixo d'água": escurecida e azulada (sem óculos polarizados os peixes aparecem assim)
     for (const k of FISH_KEYS) {
       const im = imgs[k]; if (!im || !im.width) continue;
-      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
+      const c = Art.novo(im.width, im.height), x = c.getContext('2d');
       x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(18,70,110,.62)'; x.fillRect(0, 0, c.width, c.height); tints[k] = c;
     }
   }

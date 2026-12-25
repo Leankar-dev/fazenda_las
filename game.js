@@ -84,7 +84,7 @@
     const ok = !!sh && sh.width >= cw * Z.cols && sh.height >= ch * rows.length; QIMGS.frames = {};
     rows.forEach((n, r) => {
       QIMGS.frames[n] = [];
-      for (let f = 0; f < Z.cols; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); QIMGS.frames[n].push(c); }
+      for (let f = 0; f < Z.cols; f++) { const c = Art.novo(cw, ch); if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); QIMGS.frames[n].push(c); }
     });
   }
   // recorta a sheet das harpias em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: HARPIA), só os quadros que a linha tem. Sheet que não carregou = quadros vazios (nunca lança).
@@ -92,7 +92,7 @@
     const Z = Fauna.HARPIA, sh = HAIMGS.sheet, [cw, ch] = Z.cell, ok = !!sh && sh.width >= cw * Z.cols && sh.height >= ch * Z.rows.length; HAIMGS.frames = {};
     Z.rows.forEach((n, r) => {
       HAIMGS.frames[n] = [];
-      for (let f = 0; f < Z.frames[n]; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); HAIMGS.frames[n].push(c); }
+      for (let f = 0; f < Z.frames[n]; f++) { const c = Art.novo(cw, ch); if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); HAIMGS.frames[n].push(c); }
     });
   }
   // recorta a sheet das preguiças em canvas (quadros), uma vez: linha = '<ação>_<direção>' (fauna.js: PREGUICA), só os quadros que a linha tem. Sheet que não carregou = quadros vazios (nunca lança).
@@ -100,17 +100,17 @@
     const Z = Fauna.PREGUICA, sh = SLIMGS.sheet, [cw, ch] = Z.cell, ok = !!sh && sh.width >= cw * Z.cols && sh.height >= ch * Z.rows.length; SLIMGS.frames = {};
     Z.rows.forEach((n, r) => {
       SLIMGS.frames[n] = [];
-      for (let f = 0; f < Z.frames[n]; f++) { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); SLIMGS.frames[n].push(c); }
+      for (let f = 0; f < Z.frames[n]; f++) { const c = Art.novo(cw, ch); if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); SLIMGS.frames[n].push(c); }
     });
   }
   function sliceArboreo(store, Z) {
     const sh = store.sheet, [cw, ch] = Z.cell, ok = !!sh && sh.width >= cw * Z.cols && sh.height >= ch * Z.rows.length; store.frames = {};
-    Z.rows.forEach((n, r) => { store.frames[n] = Array.from({ length: Z.frames[n] }, (_, f) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); return c; }); });
+    Z.rows.forEach((n, r) => { store.frames[n] = Array.from({ length: Z.frames[n] }, (_, f) => { const c = Art.novo(cw, ch); if (ok) c.getContext('2d').drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch); return c; }); });
   }
   // recorta uma folha de POSES (1 coluna, 1 pose por linha: capivara, jacaré, adereços do brejo) em canvas; folha que não carregou = quadros vazios (nunca lança)
   function slicePoses(store, Z) {
     const sh = store.sheet, [cw, ch] = Z.cell, ok = !!sh && sh.width >= cw && sh.height >= ch * Z.rows.length; store.frames = {};
-    Z.rows.forEach((n, r) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; if (ok) c.getContext('2d').drawImage(sh, 0, r * ch, cw, ch, 0, 0, cw, ch); store.frames[n] = c; });
+    Z.rows.forEach((n, r) => { const c = Art.novo(cw, ch); if (ok) c.getContext('2d').drawImage(sh, 0, r * ch, cw, ch, 0, 0, cw, ch); store.frames[n] = c; });
   }
   // recorta a sheet das panteras (fauna.js: PANTERA): linha = '<ação>_<direção>', só os quadros que existem (idle e attack têm 1). Acha os OLHOS (amarelos) de cada quadro: o brilho noturno sai deles.
   function slicePantera() {
@@ -119,7 +119,7 @@
     rows.forEach((n, r) => {
       PAIMGS.frames[n] = []; PAIMGS.eyes[n] = [];
       for (let f = 0; f < Z.cols; f++) {
-        const c = document.createElement('canvas'); c.width = cw; c.height = ch; const eyes = [];
+        const c = Art.novo(cw, ch); const eyes = [];
         if (ok && f < Z.frames[n.split('_')[0]]) {
           const cg = c.getContext('2d'); cg.drawImage(sh, f * cw, r * ch, cw, ch, 0, 0, cw, ch);
           try {
@@ -138,12 +138,12 @@
     for (const d of DIR_NAMES) {
       walk[d] = [];
       for (let f = 0; f < W.cols; f++) {
-        const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+        const c = Art.novo(cw, ch);
         if (ok) c.getContext('2d').drawImage(sh, f * cw, W.rows[d] * ch, cw, ch, 0, 0, cw, ch);
         walk[d].push(c);
       }
     }
-    const corta = (c, [x, y, w, h]) => { const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(c, x, y, w, h, 0, 0, w, h); return o; };
+    const corta = (c, [x, y, w, h]) => { const o = Art.novo(w, h); o.getContext('2d').drawImage(c, x, y, w, h, 0, 0, w, h); return o; };
     const tight = dir => {      // recorte justo do conteúdo (o desenho do cavaleiro escala pela altura do sprite)
       const c = walk[dir][W.idle[dir]]; let d;
       try { d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; } catch (e) { return corta(c, W.justo[dir]); }      // aberto por file://: o navegador desenha a imagem, mas proíbe ler os pixels
@@ -1199,6 +1199,13 @@
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (blocked(tx, ty)) return true;
     return false;
   }
+  /* Onde o jogador fica se o tile (tx, ty) virar sólido (uma muda): o ponto livre mais perto em que o corpo não toca o tile, ou null.
+     Sem isso, plantar com o corpo por cima da borda do tile prendia o jogador: todo passo dava em "bloqueado". */
+  function saiDoTile(tx, ty) {
+    const x0 = tx * TS - 11.1, x1 = (tx + 1) * TS + 11, y0 = ty * TS - 3.1, y1 = (ty + 1) * TS + 9;
+    if (P.x < x0 || P.x >= x1 || P.y < y0 || P.y >= y1) return [P.x, P.y];
+    return [[x0, P.y], [x1, P.y], [P.x, y0], [P.x, y1]].filter(([x, y]) => !boxBlocked(x, y)).sort((a, b) => Math.hypot(a[0] - P.x, a[1] - P.y) - Math.hypot(b[0] - P.x, b[1] - P.y))[0] || null;
+  }
   function facingTile() {
     const [tx, ty] = ptile(); return [tx + DX[P.dir], ty + DY[P.dir]];
   }
@@ -1316,7 +1323,7 @@
         if (Floresta.inWild(tx, ty) && !ob && !treeGrid[i]) return { ok: false, msg: 'A mata é selvagem: o solo aqui não se ara.' };
         if (ob) return ob.type === 'bush' ? { ok: true, k: 'weed' } : { ok: false, msg: ob.type === 'ftree' ? 'Use o machado (6)' : 'Use a picareta (5)' };
         if (treeGrid[i]) return { ok: false, msg: 'Use o machado (6)' };
-        if (solid[i] || isPath(tx, ty)) return { ok: false };
+        if (solid[i] || isPath(tx, ty) || onDock(tx, ty)) return { ok: false };
         return S.soil[i] === 0 ? { ok: true, k: 'till' } : { ok: false };
       case 'regador':
         if (isWater(tx, ty) || Floresta.inWater(tx, ty) || inRect(WELL, tx, ty)) return { ok: true, k: 'refill' };      // (o córrego da mata também enche o regador)
@@ -1325,7 +1332,9 @@
       case 'sementes':
         if (isTreeKey(S.selSeed)) {            // muda de árvore: vai em terra livre (sem arar)
           if (S.seeds[S.selSeed] <= 0) return { ok: false, msg: 'Sem ' + seedName(S.selSeed) + ' — compre no empório' };
-          if (ob || solid[i] || c || isPath(tx, ty) || isWater(tx, ty) || S.soil[i] !== 0 || Animals.inArea(tx, ty, 0)) return { ok: false };
+          if (ob || solid[i] || c || isPath(tx, ty) || isWater(tx, ty) || onDock(tx, ty) || S.soil[i] !== 0 || Animals.inArea(tx, ty, 0)) return { ok: false };
+          { const [px, py] = ptile(); if (px === tx && py === ty) return { ok: false, msg: 'Dê um passo para o lado: a muda vai no lugar onde você está' }; }
+          if (!saiDoTile(tx, ty)) return { ok: false, msg: 'Afaste-se um pouco para plantar a muda aqui' };
           return { ok: true, k: 'plantTree' };
         }
         if (S.soil[i] > 0 && !c) return S.seeds[S.selSeed] > 0 ? { ok: true, k: 'plant' } : { ok: false, msg: 'Sem ' + seedName(S.selSeed) + ' — compre no empório' };
@@ -1459,8 +1468,11 @@
     return html;
   }
 
+  let avisado = false;      // segurando o espaço, o mesmo "não dá" é dito uma vez só, e não a cada quadro. Um novo aperto ou uma ação que deu certo libera o aviso
+  function recusa(msg, auto) { if (auto && avisado) return; avisado = true; toast(msg, 'bad'); Snd.error(); }
   function useTool(tx, ty, fromMouse, auto) {
     if (act || modalOpen || paused) return;
+    if (!auto) avisado = false;
     if (fromMouse) faceTo(tx, ty);
     if (TOOLS[S.tool].id === 'vara' && !Animals.isRiding()) { if (!auto) { if (!fishPress()) fishStart(tx, ty); } return; }      // a vara: 1º aperto lança, o seguinte fisga (segurar o espaço não repete)
     let it = interactAt(tx, ty);
@@ -1475,8 +1487,13 @@
     if (auto && it && it.type !== 'crop' && it.type !== 'egg' && !toolOwns) return;
     if (it && it.type !== 'crop' && it.type !== 'egg' && !toolOwns && !(id === 'regador' && (it.type === 'water' || it.type === 'well'))) { interact(tx, ty); return; }
     const chk = toolCheck(tx, ty);
-    if (!chk.ok) { if (chk.msg) { toast(chk.msg, 'bad'); Snd.error(); } else if (it) interact(tx, ty); return; }
-    if (S.energy < COST[chk.k]) { toast('Sem energia! Coma uma torta no empório ou espere as 18:00 para dormir.', 'bad'); Snd.error(); return; }
+    if (!chk.ok) {
+      if (chk.msg) recusa(chk.msg, auto);
+      else if (it) { if (auto && it.type === 'crop' && basketUsed() >= basketCap()) { if (avisado) return; avisado = true; } interact(tx, ty); }      // (planta madura com o cesto cheio: também avisa uma vez)
+      return;
+    }
+    if (S.energy < COST[chk.k]) { recusa('Sem energia! Coma uma torta no empório ou espere as 18:00 para dormir.', auto); return; }
+    avisado = false;
     const dur = id === 'picareta' ? .42 : id === 'machado' ? .45 : id === 'forcado' ? .4 : id === 'regador' ? .45 : chk.k === 'milk' || chk.k === 'meat' ? .85 : chk.k === 'pickTree' ? .5 : .3;
     act = { tool: id, k: chk.k, tx, ty, t: 0, dur, applied: false, lock: true };
     if (chk.k === 'milk') {                       // a vaca fica parada durante a ordenha
@@ -1499,7 +1516,8 @@
         break;
       }
       case 'till':
-        S.soil[i] = 1; S.stat.till++; Snd.till(); tileFx.set(i, { t: time, k: 'till' });
+        S.soil[i] = S.rain ? 2 : 1; S.stat.till++;      // na chuva a terra já nasce molhada
+        Snd.till(); tileFx.set(i, { t: time, k: 'till' });
         burst(cx, cy, 14, ['#6e4a2a', '#8a6038', '#4a2e18'], { min: 40, max: 120, up: 100, r0: 2, r1: 4.5 });
         break;
       case 'water':
@@ -1521,6 +1539,7 @@
       case 'milk': { const cow = a.cow || (Animals.at(tx, ty, S) || {}).ref; if (cow) milkCow(cow); break; }
       case 'meat': { const pig = a.pig || (Animals.at(tx, ty, S) || {}).ref; if (pig) takeMeat(pig); break; }
       case 'plantTree': {
+        const livre = saiDoTile(tx, ty); if (!livre) return; [P.x, P.y] = livre;
         const k = S.selSeed, o = addObs('ftree', tx, ty, TREE_KEYS.indexOf(k), 6, 0, 0, 0); o.pt = time;
         S.seeds[k]--; S.stat.plant++; Snd.plant(); requestSave();
         burst(cx, cy, 10, ['#6e4a2a', '#8a6038', '#5fae3a'], { min: 20, max: 80, up: 70, r0: 1.5, r1: 3 });
@@ -1560,7 +1579,7 @@
     const key = tx + ',' + ty, c = S.crops[key]; if (!c || cropStage(c) < 4) return;
     if (basketUsed() >= basketCap()) { toast('Cesto cheio — venda na caixa de vendas', 'bad'); Snd.error(); return; }
     delete S.crops[key];
-    S.soil[idx(tx, ty)] = 1; S.harvest[c.t]++; S.stat.harvest++;
+    S.soil[idx(tx, ty)] = S.rain ? 2 : 1; S.harvest[c.t]++; S.stat.harvest++;
     Snd.harvest();
     const cx = (tx + .5) * TS, cy = (ty + .5) * TS;
     burst(cx, cy - 10, 10, ['#ffe680', '#ffffff', '#bff08a'], { h: 10, kind: 'spark', min: 30, max: 100, up: 60, r0: 1.5, r1: 3 });
@@ -1743,8 +1762,15 @@
     }
   }
 
+  // saves antigos podiam ter terra arada, mato, tesouro ou muda em cima da doca (tábuas sobre a água). A muda volta para a bolsa; terra com planta fica até a colheita
+  function limpaDoca() {
+    for (const o of [...obs]) if (onDock(o.x, o.y)) { if (o.type === 'ftree') S.seeds[TREE_KEYS[o.v]]++; removeObs(o); }
+    S.digs = S.digs.filter(d => !onDock(d[0], d[1]));
+    for (let y = DOCK.y; y < DOCK.y + DOCK.h; y++) for (let x = DOCK.x; x < DOCK.x + DOCK.w; x++) if (!cropAt(x, y)) S.soil[idx(x, y)] = 0;
+  }
+
   function bushSpotOK(x, y) {
-    if (blocked(x, y) || isWater(x, y) || isPath(x, y) || S.soil[idx(x, y)] !== 0 || cropAt(x, y)) return false;
+    if (blocked(x, y) || onDock(x, y) || isWater(x, y) || isPath(x, y) || S.soil[idx(x, y)] !== 0 || cropAt(x, y)) return false;
     if (Math.hypot(x * TS - P.x, y * TS - P.y) <= 3 * TS) return false;
     if (Animals.inArea(x, y, 2) || inRect({ x: COOP.x - 1, y: COOP.y - 1, w: 4, h: 5 }, x, y)) return false;
     if (S.digs.some(d => d[0] === x && d[1] === y)) return false;
@@ -1796,7 +1822,7 @@
     }
     for (let tries = 0; tries < 30; tries++) {
       const x = 3 + Math.floor(Math.random() * (MW - 6)), y = 7 + Math.floor(Math.random() * (MH - 12));
-      if (!blocked(x, y) && !isWater(x, y) && !isPath(x, y) && S.soil[idx(x, y)] === 0 && !cropAt(x, y) && !Animals.inArea(x, y, 1) && !inRect(COOP, x, y) && !S.digs.some(d => d[0] === x && d[1] === y)) { S.digs.push([x, y]); break; }
+      if (!blocked(x, y) && !onDock(x, y) && !isWater(x, y) && !isPath(x, y) && S.soil[idx(x, y)] === 0 && !cropAt(x, y) && !Animals.inArea(x, y, 1) && !inRect(COOP, x, y) && !S.digs.some(d => d[0] === x && d[1] === y)) { S.digs.push([x, y]); break; }
     }
     while (S.digs.length > 3) S.digs.shift();
     // mato novo (com limite, e longe de curral, galinheiro, ovos, trufas e tesouros)
@@ -1827,7 +1853,7 @@
     setTimeout(() => { for (const k in S.crops) { S.crops[k].pt = time; S.crops[k].pk = 'grow'; }
       for (const o of obs) if (o.type === 'ftree') o.pt = time;
       for (const e of eggs) burst(e.x, e.y - 8, 10, ['#fffaf0', '#ffe680', '#ffffff'], { h: 8, kind: 'spark', min: 30, max: 90, up: 70, r0: 1.5, r1: 3 });
-      f.remove(); sleeping = false; modalOpen = false; paused = false; $('modal').classList.add('hidden'); }, 3200);
+      f.remove(); sleeping = false; closeModal(); }, 3200);
   }
 
 
@@ -1882,7 +1908,8 @@
     ((era && box.querySelector(era + ':not(:disabled)')) || box).focus({ preventScroll: true });
   }
   function prendeFoco(e) {      // Tab dá a volta dentro da janela aberta
-    const l = [...$('modalBox').querySelectorAll('button, input, select')].filter(o => !o.disabled && o.offsetParent), a = document.activeElement, p = l[0], u = l[l.length - 1]; if (!p) { e.preventDefault(); return; }
+    const l = [...$('modalBox').querySelectorAll('button, input, select')].filter((o, i, t) => !o.disabled && o.offsetParent && (o.type !== 'radio' || o.checked || !t.some(r => r.type === 'radio' && r.name === o.name && r.checked))), a = document.activeElement, p = l[0], u = l[l.length - 1];      // num grupo de opções o Tab só para na marcada
+    if (!p) { e.preventDefault(); return; }
     if (!$('modalBox').contains(a) || (e.shiftKey ? a === p || a === $('modalBox') : a === u)) { e.preventDefault(); (e.shiftKey ? u : p).focus(); }
   }
   function closeModal() {
@@ -1948,6 +1975,7 @@
   }
 
   function showWin() {
+    if (!running) return; if (sleeping || modalOpen) { setTimeout(showWin, 600); return; }      // dormindo ou com uma janela aberta: espera a vez
     currentModal = 'win';
     setModal(`<h2>🏆 Fazenda dos Sonhos!</h2><p>Parabéns, ${CHAR.name}! Você ganhou mais de <b>${fmt(GOALS[GOALS.length - 1].at)} ◎</b> com a sua fazenda em <b>${S.day}</b> dias.
       O vilarejo inteiro fala dos seus tomates e abóboras. Você pode continuar jogando e deixar a fazenda ainda maior!</p>
@@ -2025,7 +2053,7 @@
     else if (a === 'shoptab') { shopTab = ['pesca', 'rebanho'].includes(b.dataset.k) ? b.dataset.k : 'farm'; Snd.pop(); openShop(); }
     else if (a === 'rebanimal') {
       const k = b.dataset.k, an = Rebanho.ANIMALS[k], r = Rebanho.buyAnimal(S, k);
-      if (r.ok) { Animals.add(k); Snd.buy(); if (k === 'ovelha') Snd.baa(); else Snd.thump(); toast('Comprou ' + (k === 'ovelha' ? 'uma ovelha' : 'um coelho') + ' (−' + an.cost + ' ◎) — já está no ' + (k === 'ovelha' ? 'pasto' : 'coelheira') + '! 🐾', 'good'); requestSave(); openShop(); }
+      if (r.ok) { Animals.add(k); Snd.buy(); if (k === 'ovelha') Snd.baa(); else Snd.thump(); toast('Comprou ' + (k === 'ovelha' ? 'uma ovelha' : 'um coelho') + ' (−' + an.cost + ' ◎) — já está ' + (k === 'ovelha' ? 'no pasto' : 'na coelheira') + '! 🐾', 'good'); requestSave(); openShop(); }
       else { toast(r.why.charAt(0).toUpperCase() + r.why.slice(1), 'bad'); Snd.error(); }
     }
     else if (a === 'reb' || a === 'rebcarrot') {
@@ -2216,8 +2244,10 @@
 
   /* ---------------- entrada ---------------- */
   window.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase();
+    if (!e.key) return;      // o preenchimento automático do navegador dispara keydown sem tecla
+    const k = e.key.toLowerCase(), num = /^[1-7]$/.test(k) ? k : (/^Digit([1-7])$/.exec(e.code) || [])[1];      // correndo (Shift), o 3 chega como '#': vale a tecla física
     if (e.target && e.target.tagName === 'INPUT') {      // digitando um nome: não é comando do jogo (espaço, setas, letras...)
+      if (k === 'tab' && running && modalOpen) prendeFoco(e);
       if (k === 'escape' && running && modalOpen && currentModal !== 'stale') closeModal();
       return;
     }
@@ -2230,7 +2260,7 @@
     if (modalOpen) { if (k === 'e' && currentModal === 'shop') closeModal(); else if (k === 'g' && currentModal === 'map') closeModal(); return; }
     if (keys[k]) { /* repetição */ } else keys[k] = true;
     if (e.repeat && k !== ' ') return;
-    if (k >= '1' && k <= '7') selectTool(+k - 1);
+    if (num) selectTool(+num - 1);
     else if (k === 'f') openEatFish();
     else if (k === 'q' || k === 'tab') cycleSeed(e.shiftKey ? -1 : 1);
     else if (k === 'c') callDog();
@@ -2240,9 +2270,9 @@
     else if (r3d && k === 'r') cameraAtras();
     else if (r3d && k === 'v') cameraDistancia();
     else if (k === 'e') { const [tx, ty] = targetTile(); if (mouseMode) faceTo(tx, ty); interact(tx, ty); }
-    else if (k === ' ') { const [tx, ty] = targetTile(); if (mouseMode) faceTo(tx, ty); useTool(tx, ty, false); }
+    else if (k === ' ') { const [tx, ty] = targetTile(); if (mouseMode) faceTo(tx, ty); useTool(tx, ty, false, e.repeat); }
   });
-  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+  window.addEventListener('keyup', e => { if (e.key) keys[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
   function bindCanvas() {
@@ -2332,7 +2362,8 @@
         if (d < 3) { c.moving = false; c.wait = rnd(1, 4); }
         else {
           const spd = c.flee > 0 ? 105 : 38, nx = c.x + dx / d * spd * dt, ny = c.y + dy / d * spd * dt;
-          if (blocked(Math.floor(nx / TS), Math.floor(ny / TS)) || isWater(Math.floor(nx / TS), Math.floor(ny / TS))) { c.moving = false; c.wait = .5; }
+          if ((blocked(Math.floor(nx / TS), Math.floor(ny / TS)) || isWater(Math.floor(nx / TS), Math.floor(ny / TS))) && !blocked(Math.floor(c.x / TS), Math.floor(c.y / TS))) {      // (quem ficou sob uma muda recém-plantada pode sair)
+            c.moving = false; c.wait = .5; }
           else { c.x = nx; c.y = ny; if (Math.abs(dx) > 2) c.dir = dx < 0 ? -1 : 1; }
         }
       } else {
@@ -3284,9 +3315,9 @@
     try { r3d.desenha(montaQuadro(), dt); } catch (e) { console.error(e); sai3d('O visual 3D parou de funcionar.'); render(); }
   }
   function frame(ts) {
+    requestAnimationFrame(frame);      // antes de tudo: um erro num quadro não pode parar o jogo para sempre
     const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
     if (running) { cameraTeclas(dt); update(dt); desenha(dt); }
-    requestAnimationFrame(frame);
   }
 
   /* ---------------- início ---------------- */
@@ -3364,6 +3395,23 @@
     hudCache.bag = undefined; hudCache.slot2 = undefined;
   }
 
+  /* Todos os desenhos guardados em canvas: os quadros recortados das folhas e os feitos por código. Só depende das imagens já carregadas: pode rodar de novo a qualquer hora. */
+  function preparaDesenhos() {
+    for (const id of CHAR_IDS) sliceWalker(CHAR_IMGS[id], WALKERS[id]);
+    Animals.recorta(); sliceQueixada(); sliceSloth(); sliceArboreo(ESIMGS, Fauna.ESQUILO); sliceArboreo(MAIMGS, Fauna.MACACO); sliceHarpy(); slicePantera();
+    slicePoses(CAPIMGS, Fauna.CAPIVARA); slicePoses(JACIMGS, Fauna.JACARE); slicePoses(BRIMGS, Fauna.BREJO);
+    Pesca.makeTints(PIMGS); Art.init(); makeCloudSprites();
+  }
+  /* Quando a placa de vídeo reinicia (atualização do driver, volta da suspensão, pouca memória no celular) o navegador APAGA todo canvas: personagens, bichos e chão sumiriam até recarregar a página.
+     Cada canvas perdido avisa (Art.novo); são centenas ao mesmo tempo, e tudo é refeito uma vez só. */
+  let refazendo = 0;
+  function refazDesenhos() {
+    clearTimeout(refazendo); refazendo = setTimeout(() => {
+      resize(); preparaDesenhos(); setCharacter(CHAR.id); if (!groundCanvas) return;
+      buildGround(); updateHud(true); if (modalOpen && currentModal === 'map') drawMap();
+    }, 80);
+  }
+
   let startStorageErr = null;      // resultado da sonda do storage no boot: se falhou, o jogo já começa com o aviso "não está salvando"
   function startGame(loadIt, charId, names) {
     Snd.init();
@@ -3384,6 +3432,7 @@
     S.world = 3;
     // limpar obstáculos sobre solo/ cultivo inválido
     for (const o of [...obs]) if (solid[idx(o.x, o.y)] || Floresta.inTrail(o.x, o.y) || (o.type === 'ftree' ? Animals.inAnyPen(o.x, o.y, 0) : Animals.keepClear(o.x, o.y)) || (o.type === 'bush' && inRect(COOP, o.x, o.y))) removeObs(o);      // (frutíferas só saem de DENTRO dos recintos: uma que o jogador plantou ao lado fica)   // (também limpa mato que saves antigos deixaram no curral)
+    limpaDoca();
     buildGround();
     spawnChickens();
     Animals.bind({ P, blocked, isWater, boxBlocked, shadow: Art.shadow, Snd, heart, takeTruffle, time: () => time, MW, MH, icons: ICONS_CANVAS,
@@ -3444,23 +3493,22 @@
       for (const id of CHAR_IDS) {
         const C = CHARACTERS[id], ci = CHAR_IMGS[id] = {};
         for (const n of TOOL_SPRITES) jobs.push(load(C.folder + '/' + n + '.png', ci, n));
-        jobs.push(load(C.folder + '/walk_sheet.png', ci, 'sheet').then(() => sliceWalker(ci, WALKERS[id])));
+        jobs.push(load(C.folder + '/walk_sheet.png', ci, 'sheet'));
         jobs.push(load(C.folder + '/' + C.front, ci, 'front_walk'));
       }
       jobs.push(...Animals.load(load));
-      jobs.push(load('assets/animais/queixada/sheet.png', QIMGS, 'sheet').then(sliceQueixada));
-      jobs.push(load('assets/animais/preguica/sheet.png', SLIMGS, 'sheet').then(sliceSloth));
-      jobs.push(load('assets/animais/esquilo/sheet.png', ESIMGS, 'sheet').then(() => sliceArboreo(ESIMGS, Fauna.ESQUILO)));
-      jobs.push(load('assets/animais/macaco/sheet.png', MAIMGS, 'sheet').then(() => sliceArboreo(MAIMGS, Fauna.MACACO)));
-      jobs.push(load('assets/animais/harpia/sheet.png', HAIMGS, 'sheet').then(sliceHarpy));
-      jobs.push(load('assets/animais/pantera/sheet.png', PAIMGS, 'sheet').then(slicePantera));
-      jobs.push(load('assets/animais/capivara/sheet.png', CAPIMGS, 'sheet').then(() => slicePoses(CAPIMGS, Fauna.CAPIVARA)));
-      jobs.push(load('assets/animais/jacare/sheet.png', JACIMGS, 'sheet').then(() => slicePoses(JACIMGS, Fauna.JACARE)));
-      jobs.push(load('assets/brejo/props.png', BRIMGS, 'sheet').then(() => slicePoses(BRIMGS, Fauna.BREJO)));
+      jobs.push(load('assets/animais/queixada/sheet.png', QIMGS, 'sheet'));
+      jobs.push(load('assets/animais/preguica/sheet.png', SLIMGS, 'sheet'));
+      jobs.push(load('assets/animais/esquilo/sheet.png', ESIMGS, 'sheet'));
+      jobs.push(load('assets/animais/macaco/sheet.png', MAIMGS, 'sheet'));
+      jobs.push(load('assets/animais/harpia/sheet.png', HAIMGS, 'sheet'));
+      jobs.push(load('assets/animais/pantera/sheet.png', PAIMGS, 'sheet'));
+      jobs.push(load('assets/animais/capivara/sheet.png', CAPIMGS, 'sheet'));
+      jobs.push(load('assets/animais/jacare/sheet.png', JACIMGS, 'sheet'));
+      jobs.push(load('assets/brejo/props.png', BRIMGS, 'sheet'));
       for (const n of Pesca.SPRITES) jobs.push(load(Pesca.spriteUrl(n), PIMGS, n));
       await Promise.all(jobs);
-      Pesca.makeTints(PIMGS);
-      Art.init(); setCharacter('fazendeiro'); makeCloudSprites();
+      preparaDesenhos(); setCharacter('fazendeiro'); Art.aoPerder = refazDesenhos;
       $('btnMusic').textContent = Snd.musicOn ? '🎵' : '🔕'; $('btnMute').textContent = Snd.muted ? '🔇' : '🔊';
       status.classList.add('hidden');
       /* Fase 2c — bloqueio de jogo ANTES de ler qualquer coisa do storage: uma aba que não joga não inicia, não lê slots para mostrar e não grava. */
@@ -3535,7 +3583,9 @@
           $('btnSpClose').onclick = () => $('saveProblem').classList.add('hidden'); $('saveProblem').classList.remove('hidden');
         }
       };
+      let iniciando = false;      // Enter repetido ou clique duplo não começa o jogo duas vezes
       const begin = (loadIt, charId, names) => {
+        if (iniciando || running) return; iniciando = true;
         $('busy').classList.remove('hidden');
         requestAnimationFrame(() => setTimeout(() => {
           try { if (startGame(loadIt, charId, names) === false) staleTitle(); }
@@ -3547,7 +3597,7 @@
               renderSaveProblem({ status: 'invalid', reason: 'start', raw, backedUp: raw !== null && SaveManager.copies.add(raw, 'invalid'), detail: e.message }, null);
             } else fail('Não foi possível iniciar o jogo (' + e.message + '). Recarregue a página.');
           }
-          $('busy').classList.add('hidden');
+          $('busy').classList.add('hidden'); iniciando = false;
         }, 30));
       };
       // nomes digitados na tela de seleção (vão para o save do novo jogo)
@@ -3650,7 +3700,7 @@
       };
       window.addEventListener('beforeunload', () => { if (running) save(); });
       window.addEventListener('pagehide', () => { if (running) save(); });       // iOS/celular: beforeunload não é confiável
-      document.addEventListener('visibilitychange', () => { if (document.hidden) { if (running) { save(); if (!modalOpen) openMenu(); } Snd.suspend(); } else Snd.resume(); });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) { if (running) { save(); if (!modalOpen) openMenu(); } Snd.suspend(); } else if (running || !S) Snd.resume(); });      // (a aba que cedeu o jogo continua em silêncio)
       $('btnNew').disabled = false; $('btnContinue').disabled = false; $('btnDelete').disabled = false; $('btnExport').disabled = false; $('btnImport').disabled = false;
     } catch (e) {
       console.error(e); fail('Erro ao carregar o jogo (' + e.message + '). Recarregue a página.');

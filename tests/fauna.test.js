@@ -351,6 +351,11 @@ test('jacaré à espreita: um filhote de queixada bebendo na poça dele pode ser
     }
     JAP.snatch = old; const w3 = Fa.create(L, F), j3 = w3.jacares[0], h3 = w3.herds.find(x => x.zone === j3.zone), y3 = h3.members.find(m => m.young); y3.x = j3.x + 60; y3.y = j3.y; y3.act = 'drink'; y3.t = 30; j3.cd = 0;
     run(w3, 2, day); assert.notStrictEqual(j3.act, 'lunge', 'sem relógio (ctx.min) o jacaré não caça');
+    // com o bando no fim, o bote não leva mais ninguém: bando vazio dava erro a cada quadro
+    JAP.snatch = 1; const w4 = Fa.create(L, F), j4 = w4.jacares.find(x => x.pool.id === 'poca_norte'), h4 = w4.herds.find(x => x.zone === 'norte'), dois = h4.members.filter(m => m.young).slice(0, 2);
+    w4.queixadas = w4.queixadas.filter(m => m.herd !== h4 || dois.includes(m)); h4.members = [...dois]; h4.birthT = -1e9;
+    for (const m of dois) { Object.assign(m, { x: j4.x + 10, y: j4.y, hold: 99 }); Object.assign(j4, { act: 'lunge', target: m, t: 1, disturb: 0 }); Fa.update(w4, .05, { ...day, min: 7 * 60 }); }
+    assert.strictEqual(h4.members.length, 2, 'o jacaré não esvazia o bando');
   } finally { JAP.snatch = old; }
 });
 test('capyFrame/jacareFrame: toda linha existe nos sheets e as constantes batem com os .json e os PNGs (capivara, jacaré e adereços do brejo)', () => {
