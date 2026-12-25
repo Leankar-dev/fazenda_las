@@ -653,6 +653,30 @@
     },
   };
 
+  /* ---------- Fase 9 do 3D: o que o JOGO decide para a interface (etiqueta, quem recebe a ação, balões), a janela Visual e as janelas só com o teclado ---------- */
+  S_['interface-3d'] = {
+    seed() { T.reset(); },
+    async run() {
+      await bootReady(); const G = await startNew(), S = G.S, tecla = (key, extra) => { const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }); (document.activeElement || document.body).dispatchEvent(e); window.dispatchEvent(new KeyboardEvent('keyup', { key })); return e; }, alvo = () => G.montaQuadro().alvo;
+      S.energy = 100; for (const d of G.Animals.list) if (/cachorro|collie/.test(d.kind)) { d.x = 5000; d.y = 2600; }
+      const [tx, ty] = [10, 11], livra = (x, y) => { const o = G.obs.find(q => q.x === x && q.y === y); if (o) G.obs.splice(G.obs.indexOf(o), 1); }; livra(tx, ty); livra(tx, ty - 1); for (const k of Object.keys(S.crops)) delete S.crops[k]; S.soil[G.idx(tx, ty)] = 0;
+      G.P.x = (tx + .5) * 64; G.P.y = (ty - .5) * 64; G.P.dir = 0; tecla('1'); let a = alvo(); ok('forcado na terra: "ESPAÇO — Arar"', a.tx === tx && a.ty === ty && a.bom && a.dica === 'ESPAÇO — Arar' && a.id === '', JSON.stringify(a));
+      S.soil[G.idx(tx, ty)] = 1; tecla('3'); a = alvo(); ok('sementes na terra arada: Plantar', a.dica === 'ESPAÇO — Plantar', JSON.stringify(a)); S.crops[tx + ',' + ty] = { t: 'cenoura', age: 0 }; tecla('2'); a = alvo(); ok('regador: Regar', a.dica === 'ESPAÇO — Regar', JSON.stringify(a));
+      S.water = 0; a = alvo(); ok('sem água: não pode, e diz por quê', !a.bom && /vazio/.test(a.motivo) && a.dica === a.motivo, JSON.stringify(a)); S.crops[tx + ',' + ty].age = 99; a = alvo(); ok('madura: "E — Colher"', a.bom && a.dica === 'E — Colher', JSON.stringify(a)); delete S.crops[tx + ',' + ty]; S.soil[G.idx(tx, ty)] = 0;
+      window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' })); tecla('1'); ok('quem usa o dedo lê AGIR', alvo().dica === 'AGIR — Arar', alvo().dica); window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse' }));
+      const p = G.obs.find(o => o.type === 'rock'); G.P.x = (p.x + .5) * 64; G.P.y = (p.y - .5) * 64; tecla('5'); a = alvo(); const f = G.montaQuadro().obstaculos.find(o => Math.floor(o.x / 64) === p.x && Math.floor(o.y / 64) === p.y); ok('picareta na pedra: o alvo é ELA', a.bom && a.id === f.id && a.dica === 'ESPAÇO — Quebrar', JSON.stringify([a, f.id])); tecla('6'); a = alvo(); ok('machado na pedra: não pode, sem contorno', !a.bom && a.id === '' && /picareta/.test(a.dica), JSON.stringify(a));
+      S.owned.vaca = 1; G.Animals.add('vaca'); const v = G.Animals.cows()[0]; S.min = 600; G.P.x = v.x; G.P.y = v.y - 64; G.P.dir = 0; let q = G.montaQuadro(); ok('a vaca: contorno nela e balão de leite', q.alvo.id === 'a' + v.id && q.bichos.some(b => b.id === q.alvo.id) && q.baloes.some(b => b.dono === q.alvo.id && /^data:|\.png/.test(b.icone)), JSON.stringify([q.alvo, q.baloes.map(b => b.dono)]));
+      S.milked[v.idx] = 1; ok('ordenhada: sem balão', !G.montaQuadro().baloes.some(b => b.dono === 'a' + v.id)); G.P.x = 8.5 * 64; G.P.y = 5.5 * 64; G.P.dir = 1; S.min = 1150; ok('a porta: contorno na casa', alvo().id === 'casa', JSON.stringify(alvo()));
+      // janelas só com o teclado
+      G.openMenu(); ok('ao abrir, o foco vai para a janela, não para um botão', document.activeElement === $('modalBox')); ok('ESPAÇO e Tab são da página', !tecla(' ').defaultPrevented); const bs = [...$('modalBox').querySelectorAll('button')]; bs[bs.length - 1].focus(); ok('Tab no último botão volta ao primeiro', tecla('Tab').defaultPrevented && document.activeElement === bs[0]); ok('Shift+Tab no primeiro vai ao último', tecla('Tab', { shiftKey: true }).defaultPrevented && document.activeElement === bs[bs.length - 1]);
+      S.gold = 500; G.openShop(); const compra = () => $('modalBox').querySelector('[data-a=buy][data-k=cenoura][data-n="1"]'); compra().focus(); compra().click(); ok('depois de comprar, o foco continua no mesmo botão', document.activeElement === compra() && S.gold < 500); G.closeModal(); ok('fechou: nenhum botão fica com o foco, e ESPAÇO volta a ser do jogo', document.activeElement === document.body && tecla(' ').defaultPrevented);
+      // a janela Visual
+      G.openMenu(); $('modalBox').querySelector('[data-a=visual]').click(); const campo = (n, val) => $('modalBox').querySelector(`[data-cfg=${n}]` + (val ? `[value="${val}"]` : '')), muda = (o, f) => { f(o); o.dispatchEvent(new Event('input', { bubbles: true })); }; ok('abre em 2D; em file:// o 3D aparece desligado', campo('visual', '2d').checked && (location.protocol !== 'file:' || campo('visual', '3d').disabled));
+      muda(campo('qualidade', 'alta'), o => { o.checked = true; }); muda(campo('sombras'), o => { o.checked = false; }); muda(campo('camSens'), o => { o.value = '1.5'; }); muda(campo('camInvY'), o => { o.checked = true; }); const c = T.readCfg(); ok('qualidade, sombras, sensibilidade e inversão ficam gravadas', c.qualidade === 'alta' && c.sombras === false && c.camSens === 1.5 && c.camInvY === true && c.capim === true && c.music === true, JSON.stringify(c)); ok('o valor da sensibilidade aparece', $('sensTxt').textContent === '1,5×', $('sensTxt').textContent);
+      ok('em 2D, só o canvas do 2D tem papel e nome', $('game').getAttribute('role') === 'img' && $('game3d').hidden); ok('sem erros JS', !window.__errs.length, window.__errs.join('|'));
+    },
+  };
+
   /* ---------- 3) falhas de gravação: cota cheia REAL, storage bloqueado ---------- */
   S_['quota-jogo'] = {
     seed() { T.reset(); },

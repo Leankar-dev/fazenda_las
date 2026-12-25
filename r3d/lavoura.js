@@ -61,15 +61,15 @@ const VERT = `
   if (aUso < 1.5) {                                          // a terra do pé não murcha nem balança
     float h = max(0., transformed.y), r = length(transformed.xz); vec2 fora = r > .01 ? transformed.xz / r : vec2(0.);
     transformed.y -= xSede * h * (.30 + .55 * min(r, .6)); transformed.xz += xSede * (fora * .10 + vec2(cos(aEst.w * 6.28), sin(aEst.w * 6.28)) * .16) * h;
-    transformed.x += sin(uT * 1.6 + aEst.w * 6.28) * (.012 + .035 * aPul.z) * h * (1. - .7 * xSede);
+    transformed.x += uVento * sin(uT * 1.6 + aEst.w * 6.28) * (.012 + .035 * aPul.z) * h * (1. - .7 * xSede);
   }
   transformed *= xPulso >= 1. && aPul.y < 1.5 ? 1. : aPul.y > 1.5 ? 1. - xPulso : aPul.y > .5 ? max(.01, 1. + 2.70158 * xV * xV * xV + 1.70158 * xV * xV) : 1. + .2 * sin(xPulso * 3.1416);
   if (aPul.y > 1.5) transformed.y += xPulso * .8;`;
-const ATR = 'attribute vec4 aCor, aEst; attribute vec3 aPul; attribute float aUso; uniform float uT; varying vec4 vCor; varying vec3 vEst;';
-function material(uT, mapa, sombra) {
+const ATR = 'attribute vec4 aCor, aEst; attribute vec3 aPul; attribute float aUso; uniform float uT, uVento; varying vec4 vCor; varying vec3 vEst;';
+function material(uT, mapa, sombra, uVento) {
   const m = sombra ? new THREE.MeshDepthMaterial({ map: mapa, alphaTest: .45 }) : new THREE.MeshStandardMaterial({ map: mapa, alphaTest: .45 });
   m.onBeforeCompile = s => {
-    s.uniforms.uT = uT;
+    s.uniforms.uT = uT; s.uniforms.uVento = uVento;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + ATR).replace('#include <begin_vertex>', '#include <begin_vertex>' + VERT + '\nvCor = aCor; vEst = vec3(aUso, xSede, aPul.z * (.5 + .5 * sin(uT * 4. + aEst.w * 6.28)));');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCor; varying vec3 vEst;').replace('#include <map_fragment>', `
       bool folha = vEst.x > .5 && vEst.x < 1.5; if (folha) diffuseColor *= texture2D(map, vMapUv);${sombra ? '' : `
@@ -89,11 +89,11 @@ function faisca(uT) {
 }
 
 /* Um InstancedMesh por cultura e estágio. As animações (murchar, nascer, balançar) rodam na placa de vídeo, a partir da hora em que cada mudança aconteceu: a lista só se refaz quando um cultivo muda ou entra e sai da tela. */
-export async function criaLavoura(modelos, uT) {
+export async function criaLavoura(modelos, uT, uVento = { value: 1 }) {
   const grupo = new THREE.Group(), lotes = new Map(), itens = new Map(), mats = [], m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), pos = new THREE.Vector3(), um = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), fr = new THREE.Frustum(), mp = new THREE.Matrix4(), esf = new THREE.Sphere(new THREE.Vector3(), 2.2); let volta = 0, falta = 0;
   const lote = (geo, mat, sombra) => ({ geo, mat, sombra, im: null, cabe: 0, n: 0, refez: 0, sujo: false });
   await Promise.all(CULTURAS.map(async nome => {
-    const { malhas } = await modelos.carrega(nome), mapa = malhas.find(p => p.mat.name === 'folhas').mat.map, mat = material(uT, mapa), sombra = material(uT, mapa, true); mats.push(mat, sombra);
+    const { malhas } = await modelos.carrega(nome), mapa = malhas.find(p => p.mat.name === 'folhas').mat.map, mat = material(uT, mapa, false, uVento), sombra = material(uT, mapa, true, uVento); mats.push(mat, sombra);
     for (let e = 0; e < ESTAGIOS; e++) lotes.set(nome + e, lote(junta(malhas.filter(p => p.no === 'estagio_' + e), nome), mat, e ? sombra : null));      // o broto não faz sombra que se note
   }));
   { const { geo, m } = faisca(uT); mats.push(m); lotes.set('faisca', lote(geo, m, null)); }

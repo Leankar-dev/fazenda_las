@@ -119,6 +119,7 @@ export async function criaBichos(modelos, prepara = async () => { }, primeiras =
     },
     // as rédeas vão da boca do cavalo, pelo lado do pescoço, às mãos do jogador (depois que as mãos foram posicionadas neste quadro)
     puxaRedeas(maos) { if (montado && maos) redeas.forEach((r, i) => { const l = i & 1, a = i < 2 ? sela.boca[l] : sela.pescoco[l], b = i < 2 ? sela.pescoco[l] : maos[l]; r.visible = true; r.position.copy(a); r.lookAt(b); r.scale.set(1, 1, a.distanceTo(b)); }); },
+    alturaDe(id) { const b = vivos.get(id); return b && b.corpo ? b.corpo.tipo.ficha.altura_m * b.escala : 0; },
     acerta(ray) { let r = null; for (const b of vivos.values()) { if (!b.corpo || !b.corpo.raiz.visible || b.f.estado === 'montado' || !ESPECIES[b.f.especie]) continue; const h = b.corpo.tipo.ficha.altura_m * b.escala, d = cilindro(ray, b.x, b.z, ESPECIES[b.f.especie].raio, h); if (d !== null && (!r || d < r.d)) r = { x: b.f.x, y: b.f.y, d }; } return r; },
     descarta() { fim = true; const solta = c => { c.mix.stopAllAction(); c.mix.uncacheRoot(c.raiz); for (const s of c.ossos) s.dispose(); }; for (const b of vivos.values()) if (b.corpo) solta(b.corpo); for (const l of livres.values()) l.forEach(solta); vivos.clear(); livres.clear(); for (const x of lixo) x.dispose(); },
   };

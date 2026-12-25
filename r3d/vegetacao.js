@@ -33,15 +33,15 @@ export function partesDe(f, cerrada = false) {
 }
 
 /* ---- o material das folhagens: vento, troca de nível e furo em volta do jogador ---- */
-export const criaUniformes = () => ({ uCam: { value: new THREE.Vector3() }, uJog: { value: new THREE.Vector3() }, uFuro: { value: new THREE.Vector4(0, 0, 1, 0) }, uT: { value: 0 }, uCeu: { value: new THREE.Color(.42, .47, .52) }, uSolo: { value: new THREE.Color(.16, .15, .12) } });      // uFuro: centro (px), raio (px), distância do jogador à câmera
+export const criaUniformes = () => ({ uCam: { value: new THREE.Vector3() }, uJog: { value: new THREE.Vector3() }, uFuro: { value: new THREE.Vector4(0, 0, 1, 0) }, uT: { value: 0 }, uVento: { value: 1 }, uCeu: { value: new THREE.Color(.42, .47, .52) }, uSolo: { value: new THREE.Color(.16, .15, .12) } });      // uFuro: centro (px), raio (px), distância do jogador à câmera
 export function folhagem(mat, uni, { nivel = -1, vento = 0, furo = false, raio = 0, passada = '' } = {}) {
   const base = { map: mat.map, side: mat.side }, m = passada === 'z' ? new THREE.MeshBasicMaterial({ ...base, alphaTest: mat.alphaTest, colorWrite: false }) : passada === 'cor' ? new THREE.MeshLambertMaterial({ ...base, color: mat.color, depthFunc: THREE.EqualDepth, depthWrite: false }) : mat.clone(), chave = [nivel, vento, furo, raio, passada].join();
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uni);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPe; uniform vec3 uCam, uJog; uniform float uT; varying vec4 vVeg; invariant gl_Position;').replace('#include <project_vertex>', `
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPe; uniform vec3 uCam, uJog; uniform float uT, uVento; varying vec4 vVeg; invariant gl_Position;').replace('#include <project_vertex>', `
       vec4 mvPosition = instanceMatrix * vec4(transformed, 1.);
       ${raio ? `mvPosition.xyz = mix(vec3(aPe.x, 0., aPe.y), mvPosition.xyz, 1. - smoothstep(${(raio - 4).toFixed(1)}, ${raio.toFixed(1)}, distance(aPe.xy, uJog.xz)));` : ''}
-      ${vento ? `mvPosition.xz += (sin(uT * 1.6 + aPe.x * .35 + aPe.y * .5) + .4 * sin(uT * 3.7 + mvPosition.x * 1.7 + mvPosition.z)) * ${vento.toFixed(4)} * mvPosition.y * mvPosition.y * vec2(.87, .5);` : ''}
+      ${vento ? `mvPosition.xz += (sin(uT * 1.6 + aPe.x * .35 + aPe.y * .5) + .4 * sin(uT * 3.7 + mvPosition.x * 1.7 + mvPosition.z)) * uVento * ${vento.toFixed(4)} * mvPosition.y * mvPosition.y * vec2(.87, .5);` : ''}
       vVeg = vec4(mvPosition.y, distance(vec3(aPe.x, 2.2, aPe.y), uCam), aPe.z, 0.);
       mvPosition = modelViewMatrix * mvPosition; vVeg.w = -mvPosition.z; gl_Position = projectionMatrix * mvPosition;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uFuro; uniform vec3 uCeu, uSolo; varying vec4 vVeg;');
@@ -132,6 +132,13 @@ export async function criaVegetacao(modelos, uni) {
 
   return {
     grupo, itens, especies, quedas,
+    /* As malhas soltas de UMA planta, para o contorno: [{ geo, mat, m4 }]. Árvore da mata vai só com o tronco: o contorno da copa inteira seria um borrão na tela toda */
+    soltas(id) {
+      const t = itens.get(id); if (!t) return null; const l = [];
+      for (const p of t.partes) if (p.e.lotes) for (const { geo, mat, m4: no } of p.e.perto.malhas) if (!t.arvore || p.e.pomar || !mat.alphaTest) l.push({ geo, mat, m4: new THREE.Matrix4().multiplyMatrices(matriz(p, t.f), no) });
+      return l.length ? l : null;
+    },
+    alturaDe(id) { const t = itens.get(id), p = t && t.partes[0]; return p && p.e.lotes ? Math.min(2.6, p.e.altura * p.escala) : 0; },
     // a árvore em pé neste tile: { x, z, escala, giro, malhas (as do modelo leve) }, ou null (cortada, ou ainda carregando). O mesmo objeto enquanto for a mesma árvore
     arvoreEm(tx, ty) {
       const k = tx + ',' + ty; let t = porTile.get(k); if (t && itens.get(t.f.id) !== t) { porTile.delete(k); t = null; }

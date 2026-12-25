@@ -15,6 +15,7 @@
     <canvas id="game" role="img" aria-label="Fazenda: área de jogo"></canvas>
     <canvas id="game3d" role="img" aria-label="Fazenda em 3D: área de jogo" hidden></canvas>
     <div id="textos3d" aria-hidden="true"></div>
+    <div id="rotulos3d"></div>
   </div>
 
   <div id="hud" class="hidden">
@@ -53,6 +54,12 @@
 
     <div id="toast"></div>
 
+    <!-- só com o visual 3D à vista (body.em3d) -->
+    <div id="cam3d" role="group" aria-label="Câmera">
+      <button id="camAtras" title="Câmera atrás do personagem (R)" aria-label="Câmera atrás do personagem">🧭</button>
+      <button id="camDist" title="Distância da câmera (V)" aria-label="Distância da câmera">🔍</button>
+    </div>
+
     <div id="touch" class="hidden">
       <div id="stick">
         <div id="knob"></div>
@@ -74,8 +81,10 @@
     <button id="sbClose" class="mb alt">Dispensar</button>
   </div>
 
+  <div id="carga3d" class="hidden" role="progressbar" aria-label="Carregando o visual 3D" aria-valuemin="0" aria-valuemax="100"><span id="carga3dTxt"></span><i><b id="carga3dBarra"></b></i></div>
+
   <div id="modal" class="hidden">
-    <div id="modalBox"></div>
+    <div id="modalBox" tabindex="-1"></div>
   </div>
 
   <div id="title">

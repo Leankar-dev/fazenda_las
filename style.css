@@ -18,6 +18,17 @@ canvas#game, canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100
 #textos3d { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 #textos3d span { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; font: bold 17px "Trebuchet MS", sans-serif; text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 5px rgba(0,0,0,.7); }
 #textos3d span[hidden] { display: none; }
+/* etiqueta do alvo e balões: r3d/rotulos.js. A posição vem em transform */
+#rotulos3d { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#rotulos3d > div { position: absolute; left: 0; top: 0; will-change: transform; }
+#rotulos3d > div[hidden] { display: none; }
+#rotulos3d .dica { max-width: min(300px, 80vw); width: max-content; padding: 4px 10px; border: 2px solid var(--gold); border-radius: 9px; background: rgba(30, 18, 8, .9); color: #fff3c4; font: bold 14px/1.3 "Trebuchet MS", sans-serif; text-align: center; }
+#rotulos3d .dica.nao { border-color: #b9a47a; border-style: dashed; color: #e6d8b4; }
+#rotulos3d .balao { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 2px solid #6b4a2a; border-radius: 50%; background: rgba(255, 255, 255, .94); }
+#rotulos3d .balao::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -5px; border: 5px solid transparent; border-top-color: #6b4a2a; border-bottom: 0; }
+#rotulos3d .balao img { width: 25px; height: 25px; object-fit: contain; }
+#rotulos3d .fisga { width: 40px; height: 40px; border-color: #b3261e; color: #b3261e; font: bold 25px/1 "Trebuchet MS", sans-serif; }
+#rotulos3d .fisga::after { border-top-color: #b3261e; }
 .hidden, #palco canvas[hidden] { display: none !important; }
 
 /* ---------- painéis ---------- */
@@ -54,6 +65,20 @@ canvas#game, canvas#game3d { position: fixed; inset: 0; width: 100%; height: 100
   width: 36px; height: 32px; font-size: 16px; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.4);
 }
 .btnRow button:hover { filter: brightness(1.2); }
+
+/* botões da câmera, só no 3D */
+#cam3d { position: fixed; right: 12px; top: 134px; display: none; flex-direction: column; gap: 6px; }
+body.em3d #cam3d { display: flex; }
+#cam3d button { width: 44px; height: 44px; padding: 0; font-size: 20px; line-height: 1; cursor: pointer; color: var(--cream); background: linear-gradient(#8a5b30, #5c3a1c); border: 2px solid var(--wood-d); border-radius: 10px; box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+#cam3d button:hover { filter: brightness(1.2); }
+/* o 3D carregando, com o jogo andando por baixo */
+#carga3d { position: fixed; left: 12px; top: 134px; z-index: 6; width: 250px; padding: 7px 12px 9px; border: 2px solid var(--gold); border-radius: 10px; background: rgba(30, 18, 8, .9); font-size: 13px; font-weight: bold; pointer-events: none; }
+#carga3d i { display: block; height: 8px; margin-top: 5px; border-radius: 5px; background: #24150a; overflow: hidden; }
+#carga3d b { display: block; width: 0; height: 100%; background: linear-gradient(#ffe680, #d99a1a); }
+body.modalOpen #carga3d { z-index: 16; }
+/* quem joga só com o teclado precisa ver onde está o foco */
+button:focus-visible, input:focus-visible, .charCard:focus-visible { outline: 3px solid #1f6fd0; outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+#modalBox:focus { outline: none; }
 
 /* indicador de salvamento (2b): 💾 + selo (✓ salvo · ! problema). O estado vem em data-state; o texto fica no title/aria-label */
 .btnRow button#saveInd { position: relative; }
@@ -255,6 +280,40 @@ button.big.red { background: linear-gradient(#e0654a, #a8301a); border-color: #6
   .btnRow { margin-top: 4px; }
   .goalLabel, .goalbar { display: none; }
 }
+
+/* dedo: nenhum alvo menor que 44 px */
+@media (pointer: coarse) { .btnRow button { width: 44px; height: 44px; font-size: 19px; } #tutToggle { width: 44px; height: 44px; } }
+/* celular em pé (360 px): os painéis não se tapam, as 7 ferramentas cabem e os botões deixam o personagem à vista */
+@media (max-width: 480px) {
+  #panelLeft { left: 8px; top: 8px; width: 204px; }
+  #panelRight { right: 8px; top: 8px; min-width: 0; width: 130px; }
+  .btnRow { position: fixed; right: 8px; top: 96px; margin: 0; gap: 5px; }
+  #cam3d { right: 8px; top: 148px; }
+  #tutToggle { left: 8px; top: 96px; }
+  #tutorial { left: 8px; right: 62px; top: 148px; transform: none; max-width: none; }
+  #carga3d { left: 8px; top: 230px; width: 220px; }
+  #hotbar { gap: 3px; padding: 9px 4px 6px; }
+  .slot { width: 44px; height: 46px; border-width: 2px; }
+  .slot img { max-width: 32px; max-height: 36px; }
+  #stick { left: 12px; bottom: 112px; width: 116px; height: 116px; }
+  #touchBtns { right: 8px; bottom: 112px; grid-template-columns: repeat(3, 54px); gap: 8px; }
+  #touchBtns button { height: 54px; font-size: 13px; padding: 0; }
+  #toast { bottom: 236px; width: 92vw; }
+}
+
+/* celular deitado: os botões da câmera vão para o vão entre os painéis, longe dos de ação */
+@media (max-height: 480px) and (min-width: 481px) { #cam3d { left: 226px; right: auto; top: 12px; flex-direction: row; } #carga3d { top: 112px; } }
+
+/* ---------- a janela Visual ---------- */
+.opcoes { margin: 10px 0 0; padding: 4px 10px 8px; border: 2px solid var(--wood-l); border-radius: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 12px; }
+.opcoes legend { padding: 0 6px; font-weight: bold; color: var(--wood-d); }
+.opcao { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.opcao.off { opacity: .6; cursor: default; }
+.opcao input[type="radio"], .opcao input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #4d8a2a; }
+.opcao small { display: block; line-height: 1.25; }
+.opcao.faixa { grid-column: 1 / -1; }
+.opcao input[type="range"] { flex: 1; min-width: 0; height: 30px; accent-color: #4d8a2a; touch-action: pan-x; }
+.opcao output { width: 44px; text-align: right; font-weight: bold; }
 
 /* ---------- animações de interface ---------- */
 .bump { animation: bump .32s ease-out; }

@@ -145,6 +145,7 @@ export async function criaConstrucoes(modelos) {
       const fx = e.w * 32 - 1, fy = e.h * 32 - 1;
       return { x: Math.max(e.x - fx, Math.min(e.x + fx, melhor.x)), y: Math.max(e.y - fy, Math.min(e.y + fy, melhor.y)), d };
     },
+    alturaDe(id) { const p = pecas.get(id); return !p || !p.grupo ? 0 : p.caixa ? Math.min(2.2, p.caixa.max.y) : .3; },
     async espera(q) { for (const e of q.estruturas) { const p = pecas.get(e.id); if (p) await p.pronta; } },
     descarta() { fechado = true; for (const p of [...pecas.values()]) tira(p); for (const x of lixo) x.dispose(); },
   };

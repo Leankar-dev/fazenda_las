@@ -11,6 +11,7 @@ const SCENARIOS = [
   'fixture-truncado', 'fixture-invalido', 'fixture-futuro', 'fixture-shape', 'fixture-versao',   // saves que devem avisar e ser preservados
   'fixture-v2-ok', 'fixture-v2-truncado', 'fixture-v2-crc', 'fixture-v2-futuro',                  // formato v2 (envelope com crc)
   'rotacao-copias', 'poda-copias-validas', 'poda-copia-futura', 'poda-copia-versao', 'restaurar', 'restaurar-sem-copia', 'restaurar-motivo-slot',                                                       // cópias de segurança
+  'interface-3d',                                                                      // Fase 9 do 3D: etiqueta, alvo, balões, janela Visual e janelas só com o teclado
   'quadro',                                                                            // Fase 0 do 3D: montaQuadro(), cfg.visual e file:// sem 3D
   'arquivo-local',                                                                     // index.html aberto com dois cliques (file:// sem permissão para ler pixels)
   'cfg-audio',                                                                         // configuração de áudio sobrevive ao recarregar

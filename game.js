@@ -256,6 +256,8 @@
   const keys = {};
   let paused = true, running = false, modalOpen = false, sleeping = false, hudT = 0;
   let mouse = { x: 0, y: 0, on: false }, mouseMode = false;
+  let dedo = matchMedia('(pointer:coarse)').matches;      // a última entrada foi toque? As dicas do 3D falam do botão que a pessoa tem na mão
+  window.addEventListener('pointerdown', e => { dedo = e.pointerType === 'touch'; }, true);
   let act = null, cooldown = 0;
   let lake = null, cast = null, castCd = 0, shopTab = 'farm';      // pesca: o lago com os peixes, o lançamento ativo, intervalo entre lançamentos; aba da loja
   let chickens = [], eggs = [];
@@ -597,9 +599,11 @@
   }
 
   /* ---------------- configurações (do navegador, não do jogo salvo) ---------------- */
-  const cfg = { music: true, sfx: true, visual: '2d' };      // visual: '2d' | '3d'
+  const cfg = { music: true, sfx: true, visual: '2d', qualidade: 'auto', sombras: true, capim: true, camSens: 1, camInvX: false, camInvY: false };      // visual: '2d' | '3d'; o resto só vale no 3D
   try { Object.assign(cfg, SaveManager.cfg.load()); } catch (e) { /* ignore */ }
   if (cfg.visual !== '3d') cfg.visual = '2d';
+  if (!['auto', 'baixa', 'media', 'alta'].includes(cfg.qualidade)) cfg.qualidade = 'auto';
+  cfg.camSens = Number.isFinite(cfg.camSens) ? Math.max(.3, Math.min(2.5, cfg.camSens)) : 1;
   const saveCfg = () => SaveManager.cfg.save(cfg);
 
   /* ---------------- som ---------------- */
@@ -1868,10 +1872,17 @@
 
   /* ---------------- modais ---------------- */
   function setModal(html) {
-    $('modalBox').innerHTML = html; $('modal').classList.remove('hidden'); modalOpen = true; paused = true; document.body.classList.add('modalOpen');
+    const box = $('modalBox'), a = document.activeElement, era = box.contains(a) && a.dataset.a ? ['a', 'k', 'n'].filter(d => a.dataset[d]).map(d => `[data-${d}="${a.dataset[d]}"]`).join('') : '';
+    box.innerHTML = html; $('modal').classList.remove('hidden'); modalOpen = true; paused = true; document.body.classList.add('modalOpen');
+    // só com o teclado: o foco vai para a JANELA, não para um botão (quem ainda segura ESPAÇO compraria sem querer); depois de uma compra, volta ao mesmo botão
+    ((era && box.querySelector(era + ':not(:disabled)')) || box).focus({ preventScroll: true });
+  }
+  function prendeFoco(e) {      // Tab dá a volta dentro da janela aberta
+    const l = [...$('modalBox').querySelectorAll('button, input, select')].filter(o => !o.disabled && o.offsetParent), a = document.activeElement, p = l[0], u = l[l.length - 1]; if (!p) { e.preventDefault(); return; }
+    if (!$('modalBox').contains(a) || (e.shiftKey ? a === p || a === $('modalBox') : a === u)) { e.preventDefault(); (e.shiftKey ? u : p).focus(); }
   }
   function closeModal() {
-    $('modal').classList.add('hidden'); modalOpen = false; paused = false; document.body.classList.remove('modalOpen');
+    $('modal').classList.add('hidden'); modalOpen = false; paused = false; document.body.classList.remove('modalOpen'); if ($('modalBox').contains(document.activeElement)) document.activeElement.blur();
   }
   $('modal').addEventListener('mousedown', e => { if (e.target.id === 'modal' && currentModal !== 'win' && currentModal !== 'stale') closeModal(); });
   let currentModal = '', pendingResetRaw = null, pendingLeaveRaw = null;
@@ -1945,14 +1956,34 @@
       <div class="help"><b>Mover:</b> <kbd>W A S D</kbd> ou setas &nbsp; <b>Correr:</b> <kbd>Shift</kbd><br>
       <b>Ferramentas:</b> <kbd>1</kbd> Forcado · <kbd>2</kbd> Regador · <kbd>3</kbd> Sementes · <kbd>4</kbd> Luvas · <kbd>5</kbd> Picareta · <kbd>6</kbd> Machado · <kbd>7</kbd> Vara de pesca (ou roda do mouse)<br>
       <b>Usar:</b> <kbd>Espaço</kbd> ou clique no terreno próximo &nbsp; <b>Interagir:</b> <kbd>E</kbd> &nbsp; <b>Trocar semente:</b> <kbd>Q</kbd> &nbsp; <b>Chamar os cachorros:</b> <kbd>C</kbd> &nbsp; <b>Comer peixe:</b> <kbd>F</kbd><br>
-      <b>Mapa:</b> <kbd>G</kbd> &nbsp; <b>Música:</b> <kbd>M</kbd> &nbsp; <b>Efeitos:</b> <kbd>N</kbd> &nbsp; <b>Pausa:</b> <kbd>Esc</kbd></div>
+      <b>Mapa:</b> <kbd>G</kbd> &nbsp; <b>Música:</b> <kbd>M</kbd> &nbsp; <b>Efeitos:</b> <kbd>N</kbd> &nbsp; <b>Pausa:</b> <kbd>Esc</kbd>${r3d ? '<br>\n      <b>Câmera (3D):</b> ' + (dedo ? 'arraste um dedo para girar, dois para aproximar' : 'botão direito ou <kbd>Z</kbd> <kbd>X</kbd> gira · roda ou <kbd>V</kbd> aproxima · <kbd>R</kbd> volta para trás de você') : ''}</div>
       ${durabilityText() ? `<div class="help" id="durLine">${durabilityText()}</div>` : ''}
       <h3>Como jogar</h3>
       <div class="help">① Are a terra com o <b>Forcado</b> → ② plante com as <b>Sementes</b> → ③ regue com o <b>Regador</b> (encha no poço ou na lagoa) →
       ④ depois das 18:00, durma na porta da casa para as plantas crescerem → ⑤ colha com as <b>Luvas</b> → ⑥ venda na <b>Caixa de Vendas</b>.<br>
       <b>Ovelhas e coelhos</b> (aba 🐑 Rebanho do empório): com a tesoura, <b>E</b> tosquia a ovelha (a lã volta em 2 dias); <b>E</b> no coelho dá carne ou pele (uma por dia). A <b>oficina</b> transforma lã em fio, leite em queijo e pele crua em pele curtida. Pedras e tocos saem com a <b>Picareta</b>, o mato com o <b>Forcado</b>. As galinhas botam ovos 2× por dia (manhã e meio-dia) e os porcos dão carne 2× por dia. Dias com chuva regam tudo sozinhos!</div>
-      <div class="modalBtns"><button class="mb red" data-a="resetask">Novo jogo</button><button class="mb alt" data-a="switchslot">Trocar de jogo</button><button class="mb alt" data-a="chars">Trocar personagem</button><button class="mb alt" data-a="eatfish_open">🍽 Comer peixe (F)</button><button class="mb alt" data-a="rename">Alterar nome</button><button class="mb alt" data-a="save">Salvar</button><button class="mb alt" data-a="export" title="Baixa o jogo como um arquivo .json (backup ou para levar a outro aparelho)">Exportar</button><button class="mb" data-a="close">Continuar</button></div>`);
+      <div class="modalBtns"><button class="mb" data-a="visual">🎨 Visual</button><button class="mb red" data-a="resetask">Novo jogo</button><button class="mb alt" data-a="switchslot">Trocar de jogo</button><button class="mb alt" data-a="chars">Trocar personagem</button><button class="mb alt" data-a="eatfish_open">🍽 Comer peixe (F)</button><button class="mb alt" data-a="rename">Alterar nome</button><button class="mb alt" data-a="save">Salvar</button><button class="mb alt" data-a="export" title="Baixa o jogo como um arquivo .json (backup ou para levar a outro aparelho)">Exportar</button><button class="mb" data-a="close">Continuar</button></div>`);
   }
+
+  /* ---------------- Visual: 2D ou 3D, e as opções do 3D ---------------- */
+  function openVisual() {
+    currentModal = 'visual'; const pode = pode3d(), v = quer3d() && !pode ? '3d' : '2d';
+    const escolha = (nome, valor, atual, titulo, info, off) => `<label class="opcao${off ? ' off' : ''}"><input type="radio" name="${nome}" data-cfg="${nome}" value="${valor}" ${atual === valor ? 'checked' : ''} ${off ? 'disabled' : ''}><span><b>${titulo}</b>${info ? `<small>${info}</small>` : ''}</span></label>`;
+    const liga = (nome, titulo, info) => `<label class="opcao"><input type="checkbox" data-cfg="${nome}" ${cfg[nome] ? 'checked' : ''}><span><b>${titulo}</b>${info ? `<small>${info}</small>` : ''}</span></label>`;
+    setModal(`<h2>🎨 Visual</h2>
+      <fieldset class="opcoes"><legend>Modo</legend>${escolha('visual', '2d', v, '2D', 'O visual original, leve em qualquer aparelho')}${escolha('visual', '3d', v, '3D', pode || 'Experimental. O jogo continua de onde está', !!pode)}</fieldset>
+      <fieldset class="opcoes"><legend>Qualidade do 3D</legend>${escolha('qualidade', 'auto', cfg.qualidade, 'Auto', 'Escolhe pelo aparelho')}${escolha('qualidade', 'baixa', cfg.qualidade, 'Baixa')}${escolha('qualidade', 'media', cfg.qualidade, 'Média')}${escolha('qualidade', 'alta', cfg.qualidade, 'Alta', 'Pede placa de vídeo')}</fieldset>
+      <fieldset class="opcoes"><legend>Cena do 3D</legend>${liga('sombras', 'Sombras')}${liga('capim', 'Capim')}</fieldset>
+      <fieldset class="opcoes"><legend>Câmera do 3D</legend><label class="opcao faixa"><span><b>Sensibilidade</b></span><input type="range" min="0.3" max="2.5" step="0.1" value="${cfg.camSens}" data-cfg="camSens"><output id="sensTxt">${cfg.camSens.toFixed(1).replace('.', ',')}×</output></label>${liga('camInvX', 'Inverter horizontal')}${liga('camInvY', 'Inverter vertical')}</fieldset>
+      <div class="modalBtns"><button class="mb alt" data-a="menu">Voltar</button><button class="mb" data-a="close">Jogar</button></div>`);
+    confere3d();
+  }
+  $('modalBox').addEventListener('input', e => {
+    const o = e.target, k = o.dataset.cfg; if (!k) return;
+    if (k === 'visual') { mudaVisual(o.value); return; }
+    cfg[k] = o.type === 'checkbox' ? o.checked : k === 'camSens' ? +o.value : o.value; saveCfg(); if (k === 'camSens') $('sensTxt').textContent = cfg.camSens.toFixed(1).replace('.', ',') + '×';
+    if (r3d) r3d.ajusta(opcoes3d());
+  });
 
   function openCharPicker() {
     currentModal = 'chars';
@@ -1978,6 +2009,8 @@
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const a = b.dataset.a;
     if (a === 'close') closeModal();
+    else if (a === 'visual') openVisual();
+    else if (a === 'menu') openMenu();
     else if (a === 'sleep') { closeModal(); sleepSequence(false); }
     else if (a === 'shoptab') { shopTab = ['pesca', 'rebanho'].includes(b.dataset.k) ? b.dataset.k : 'farm'; Snd.pop(); openShop(); }
     else if (a === 'rebanimal') {
@@ -2140,7 +2173,7 @@
         (items.length ? items.map(i => `<div class="row"><img src="${i[0]}">${i[1]}<b>${i[2]}</b></div>`).join('') : '<div class="empty">vazio</div>');
     }
     // tutorial
-    const t = tutorialText();
+    const t = r3d && dedo ? tutorialToque(tutorialText()) : tutorialText();
     const tu = $('tutorial'), tg = $('tutToggle');
     if (!t) { tu.classList.add('hidden'); tg.classList.add('hidden'); return; }
     const compact = compactUI();
@@ -2156,6 +2189,8 @@
   function hideTut() { tutCollapsed = true; clearTimeout(tutTimer); }
   $('tutorial').addEventListener('click', hideTut);
   $('tutToggle').addEventListener('click', showTut);
+  // as mesmas dicas para quem joga com o dedo, no 3D: fala dos botões da tela, não das teclas
+  const tutorialToque = t => t.replace('Mova-se com <b>WASD</b>.', 'Mova-se com o <b>direcional</b>.').replace(/[Pp]ressione <b>(\d)<\/b> \((.+?)\)/, (m, n, nome) => (m[0] === 'P' ? 'T' : 't') + 'oque em <b>' + n + '</b> (' + nome + ')').replaceAll('<b>ESPAÇO</b>', '<b>AGIR</b>').replace(/ sobre a terra/, ' de frente para a terra').replace('pressione <b>E</b>', 'toque em <b>E</b>');
   function tutorialText() {
     const st = S.stat;
     if (st.till < 3) return 'Mova-se com <b>WASD</b>. Pressione <b>1</b> (Forcado) e <b>ESPAÇO</b> para arar a terra à sua frente (' + st.till + '/3).';
@@ -2177,7 +2212,8 @@
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;            // Ctrl+C/N/M/E... são do navegador, não do jogo
-    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
+    if (modalOpen) { if (k === 'tab') prendeFoco(e); }      // numa janela (e na tela de título) Tab, espaço e setas são da página: é como se escolhe um botão sem mouse
+    else if (running && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab', 'pageup', 'pagedown'].includes(k)) e.preventDefault();
     if (!running) return;
     if (sleeping) return;
     if (k === 'escape') { if (modalOpen) { if (currentModal !== 'stale') closeModal(); } else openMenu(); return; }
@@ -2191,6 +2227,8 @@
     else if (k === 'g') openMap();
     else if (k === 'm') toggleMusic();
     else if (k === 'n') toggleSfx();
+    else if (r3d && k === 'r') cameraAtras();
+    else if (r3d && k === 'v') cameraDistancia();
     else if (k === 'e') { const [tx, ty] = targetTile(); if (mouseMode) faceTo(tx, ty); interact(tx, ty); }
     else if (k === ' ') { const [tx, ty] = targetTile(); if (mouseMode) faceTo(tx, ty); useTool(tx, ty, false); }
   });
@@ -2242,6 +2280,15 @@
     tb('tbSeed', () => cycleSeed(1));
     tb('tbDog', () => callDog());
   }
+  /* a câmera do 3D: R volta para trás do jogador (de novo: norte para cima), V troca entre três distâncias, Z e X giram, PageUp e PageDown inclinam */
+  function cameraAtras() { if (r3d && r3d.atras(P.dir) === 'norte') toast('Câmera: norte para cima'); }
+  function cameraDistancia() { if (r3d) toast('Câmera: ' + ['perto', 'média', 'longe'][r3d.distancia()]); }
+  function cameraTeclas(dt) {
+    if (!r3d || modalOpen) return; const g = (keys['x'] ? 1 : 0) - (keys['z'] ? 1 : 0), i = (keys['pageup'] ? 1 : 0) - (keys['pagedown'] ? 1 : 0);
+    if (g || i) r3d.gira(g * 1.9 * dt * cfg.camSens, i * .9 * dt * cfg.camSens);
+  }
+  $('camAtras').addEventListener('click', () => { if (running && !modalOpen) cameraAtras(); });
+  $('camDist').addEventListener('click', () => { if (running && !modalOpen) cameraDistancia(); });
   // assobia para os cachorros (o cachorro e o border collie): eles largam o passeio, vêm correndo e acompanham você por um tempo
   function callDog() {
     const was = Animals.dogFollowing();
@@ -2735,11 +2782,12 @@
   }
 
   // o que a mira diz de um tile: { bom (dá para agir), texto (etiqueta), pesca }. Um objeto só, reaproveitado. O 2D (drawIndicator) e o 3D (montaQuadro) leem daqui
-  const MIRA = { bom: false, texto: '', pesca: false };
+  const MIRA = { bom: false, texto: '', pesca: false, k: '', motivo: '', com: null };      // k = o que a ferramenta faria; motivo = por que não dá; com = o que o E encontrou (estes três só o 3D usa)
+  const ACAO = { till: 'Arar', weed: 'Arrancar o mato', water: 'Regar', refill: 'Encher o regador', plant: 'Plantar', plantTree: 'Plantar a muda', harvest: 'Colher', mine: 'Quebrar', chop: 'Cortar', pickTree: 'Colher', milk: 'Ordenhar', meat: 'Pegar carne' };
   function infoAlvo(tx, ty) {
     const chk = toolCheck(tx, ty), it = interactAt(tx, ty), fishing = TOOLS[S.tool].id === 'vara' && isWater(tx, ty);      // com a vara, a água é lugar de pescar (não de encher o regador)
     MIRA.pesca = fishing; MIRA.bom = !!(fishing ? Pesca.fx(S).canFish : (chk.ok || (it && it.type !== 'coop')));
-    MIRA.texto = it ? it.label : '';
+    MIRA.texto = it ? it.label : ''; MIRA.k = !fishing && chk.ok ? chk.k : ''; MIRA.motivo = !MIRA.bom && chk.msg || ''; MIRA.com = it;
     if (fishing) MIRA.texto = cast ? (cast.phase === 'bite' ? 'ESPAÇO — Fisgar agora!' : cast.phase === 'wait' ? 'Esperando o peixe… (ESPAÇO recolhe)' : '') : (Pesca.fx(S).canFish ? 'ESPAÇO — Lançar a vara' : 'Compre uma vara no empório (aba Pesca)');
     return MIRA;
   }
@@ -3031,9 +3079,28 @@
   const QUADRO = {
     tempo: 0, hora: 0, noite: 0, chuva: false, estacao: null,
     jogador: { x: 0, y: 0, alt: 0, dir: 0, quem: '', acao: 'parado', detalhe: '', t: 0, ferramenta: '', montado: false, passo: 0 },
-    bichos: [], cultivos: [], solo: null, arvores: [], obstaculos: [], estruturas: [], pesca: { peixes: [], linha: null, nitido: false }, formigas: [], particulas: null, alvo: null,
+    bichos: [], cultivos: [], solo: null, arvores: [], obstaculos: [], estruturas: [], pesca: { peixes: [], linha: null, nitido: false }, formigas: [], particulas: null, alvo: null, baloes: [],
   };
-  const ALVO = { tx: 0, ty: 0, x: 0, y: 0, bom: false, texto: '' };
+  const ALVO = { tx: 0, ty: 0, x: 0, y: 0, bom: false, texto: '', dica: '', motivo: '', id: '' };      // dica = a etiqueta do 3D (diz também o que a ferramenta faz); id = o bicho, a construção ou a planta que recebe a ação, ou ''
+  // no 3D a etiqueta ensina a jogar: além do E, diz o que a ferramenta na mão faz ali, com o botão que a pessoa está usando
+  function dicaDe(m) {
+    const usar = dedo ? 'AGIR' : mouseMode ? 'Clique' : 'ESPAÇO'; if (m.pesca) return m.texto.replace('ESPAÇO', usar);
+    return m.texto.startsWith('E — ') ? m.texto : m.k ? usar + ' — ' + ACAO[m.k] : m.texto || m.motivo;
+  }
+  function idDoAlvo(tx, ty, m) {
+    if (m.pesca || !m.bom) return ''; const it = m.com, o = obsAt(tx, ty) || treeGrid[idx(tx, ty)];
+    if (it && it.ref && it.ref.kind) return 'a' + it.ref.id;
+    if (o && FICHAS.has(o)) return FICHAS.get(o).id;
+    if (it) for (const e of QUADRO.estruturas) if (e.liga === undefined && e.tipo !== 'doca' && (e.w ? Math.abs((tx + .5) * TS - e.x) < e.w * TS / 2 && Math.abs((ty + .5) * TS - e.y) < e.h * TS / 2 : Math.floor(e.x / TS) === tx && Math.floor(e.y / TS) === ty)) return e.id;
+    return '';
+  }
+  // balões de "pronto" (o mesmo critério do 2D): o desenho é o ícone do produto; `dono` = o id de quem está pronto
+  const BALOES = new WeakMap(), LONGE_BALAO = 9 * TS;
+  function poeBalao(o, dono, x, y, icone) {
+    if (!icone || Math.hypot(x - P.x, y - P.y) > LONGE_BALAO) return; let b = BALOES.get(o); if (!b) BALOES.set(o, b = { dono, x: 0, y: 0, icone: '', d: 0 });
+    b.x = x; b.y = y; b.icone = icone; QUADRO.baloes.push(b);
+  }
+  const iconeDe = r => r.icon ? ICONS[r.icon] : ICONS[{ milk_bucket: 'milk' }[r.prop]] || (Animals.IMGS.props[r.prop] || {}).src;
   const FICHAS = new WeakMap(); let nextFicha = 1;
   const ficha = (obj, novo) => { let f = FICHAS.get(obj); if (!f) FICHAS.set(obj, f = novo('g' + nextFicha++)); return f; };
   const fichaBicho = (o, especie, y, alt, dir, anim, t, alfa) => {
@@ -3078,7 +3145,10 @@
     Pesca.retrato(Q.pesca, lake, cast); Q.pesca.nitido = !!(S.gear && S.gear.oculos); if (fauna) Fauna.retratoFormigas(Q.formigas, fauna, P.x, P.y, 560); Q.particulas = parts;
 
     Q.alvo = null;
-    if (!modalOpen) { const [tx, ty] = targetTile(); if (inb(tx, ty)) { const m = infoAlvo(tx, ty); ALVO.tx = tx; ALVO.ty = ty; ALVO.x = (tx + .5) * TS; ALVO.y = (ty + .5) * TS; ALVO.bom = m.bom; ALVO.texto = m.texto; Q.alvo = ALVO; } }
+    if (!modalOpen) { const [tx, ty] = targetTile(); if (inb(tx, ty)) { const m = infoAlvo(tx, ty); ALVO.tx = tx; ALVO.ty = ty; ALVO.x = (tx + .5) * TS; ALVO.y = (ty + .5) * TS; ALVO.bom = m.bom; ALVO.texto = m.texto; ALVO.motivo = m.motivo; ALVO.dica = dicaDe(m); ALVO.id = idDoAlvo(tx, ty, m); Q.alvo = ALVO; } }
+    Q.baloes.length = 0;
+    if (S.min < 18 * 60) for (const a of Animals.list) { const f = Animals.KINDS[a.kind].balloon, r = f && f(S, a); if (r) poeBalao(a, 'a' + a.id, a.x, a.y, iconeDe(r)); }
+    for (const o of obs) if (o.type === 'ftree' && o.fruit && treeStage(o) === 2) poeBalao(o, FICHAS.get(o).id, (o.x + .5) * TS, (o.y + .5) * TS, ICONS[TREE_KEYS[o.v]]);
     return Q;
   }
 
@@ -3086,31 +3156,53 @@
      Só é baixado quando o visual pedido é '3d', a página veio por http(s) (módulo ES não abre por file://) e há WebGL2. Qualquer falha — ao baixar, ao criar ou no meio do jogo — avisa na faixa e volta ao 2D.
      São DOIS canvas porque um que já deu contexto '2d' nunca dá 'webgl2'. `?3d=1` (ou `?3d=0`) na URL vale só para esta visita: não muda a configuração. */
   let r3d = null, r3dAbrindo = false;
-  const url3d = /[?&]3d=([01])\b/.exec(location.search);
+  let url3d = /[?&]3d=([01])\b/.exec(location.search);
   const quer3d = () => url3d ? url3d[1] === '1' : cfg.visual === '3d';
   function temWebGL2() {
     const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return false;
     const solta = gl.getExtension('WEBGL_lose_context'); if (solta) solta.loseContext();      // o navegador limita quantos contextos existem
     return true;
   }
-  function mostra3d(on) { $('game').hidden = on; $('game3d').hidden = !on; }
+  let tem3d = null, publicado3d = null;      // publicado3d: a pasta r3d/ veio com este site? null = ainda não perguntou
+  // '' se o 3D pode abrir aqui; senão, por que não
+  function pode3d() { if (!/^https?:$/.test(location.protocol)) return 'Só funciona no site, não ao abrir o arquivo direto'; if (tem3d === null) tem3d = temWebGL2(); return !tem3d ? 'Este navegador não oferece o visual 3D (WebGL2)' : publicado3d === false ? 'Ainda não faz parte desta versão do site' : ''; }
+  // o build publicado ainda não leva o r3d/ (fase 11): o menu pergunta antes de oferecer. Sem rede não dá para saber, e a opção fica
+  async function confere3d() {
+    if (publicado3d !== null || pode3d()) return; try { const r = await fetch('r3d/main.js', { method: 'HEAD' }); publicado3d = r.ok && /javascript/.test(r.headers.get('content-type') || ''); } catch (e) { return; }
+    if (!publicado3d && currentModal === 'visual' && modalOpen) openVisual();
+  }
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)'), fraco = () => matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  const opcoes3d = () => ({ qualidade: cfg.qualidade === 'auto' ? fraco() ? 'baixa' : 'media' : cfg.qualidade, sombras: cfg.sombras, capim: cfg.capim, sens: cfg.camSens, invX: cfg.camInvX, invY: cfg.camInvY, calmo: calmo.matches });
+  calmo.addEventListener('change', () => { if (r3d) r3d.ajusta(opcoes3d()); });
+  // quem está à vista leva o papel e o nome para o leitor de tela
+  function mostra3d(on) {
+    for (const [id, vale] of [['game', !on], ['game3d', on]]) { const c = $(id); c.hidden = !vale; if (vale) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', on ? 'Fazenda em 3D: área de jogo' : 'Fazenda: área de jogo'); } else { c.removeAttribute('role'); c.removeAttribute('aria-label'); } }
+    document.body.classList.toggle('em3d', on);
+  }
+  function barra3d(f, etapa) {      // f = 0..1, ou null para esconder. O jogo continua por baixo
+    const b = $('carga3d'); b.classList.toggle('hidden', f === null || f >= 1 && etapa === 2); if (f === null) return; const p = Math.round(f * 100);
+    $('carga3dTxt').textContent = (etapa === 1 ? 'Abrindo o 3D… ' : 'Chegando a mata e os bichos… ') + p + '%'; $('carga3dBarra').style.width = p + '%'; b.setAttribute('aria-valuenow', p);
+  }
   function sai3d(motivo) {      // volta ao 2D; com motivo, avisa (sem cobrir o aviso de que o jogo não está salvando, que é mais grave)
-    const v = r3d; r3d = null; mostra3d(false);
+    const v = r3d; r3d = null; mostra3d(false); barra3d(null);
     if (v) try { v.descarta(); } catch (e) { console.error(e); }
     if (motivo && saveState !== 'fail') showBanner('visual', '⚠ ' + motivo + ' O jogo continua em 2D.');
   }
+  let avisou3d = false;
   async function entra3d() {
     if (r3d || r3dAbrindo || !quer3d() || !/^https?:$/.test(location.protocol)) return;
     if (!temWebGL2()) { sai3d('Este navegador não oferece o visual 3D (WebGL2).'); return; }
-    r3dAbrindo = true;
+    r3dAbrindo = true; barra3d(0, 1);
     try {
-      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), textos: $('textos3d'), manifesto: 'assets3d/manifesto.json', qualidade: 'media', mapa: mapa3d(), quem: CHAR.id, especies: montaQuadro().bichos.map(b => b.especie) });
-      if (!quer3d()) { v.descarta(); return; }      // desligaram enquanto baixava
-      r3d = v; mostra3d(true); r3d.redimensiona();
+      const mod = await import('./r3d/main.js'), v = await mod.cria({ canvas: $('game3d'), textos: $('textos3d'), rotulos: $('rotulos3d'), manifesto: 'assets3d/manifesto.json', opcoes: opcoes3d(), mapa: mapa3d(), quadro: montaQuadro(), progresso: (f, etapa) => { if (r3d || r3dAbrindo) barra3d(f, etapa); }, falhou: e => { console.error(e); sai3d('O visual 3D não terminou de carregar.'); } });
+      if (!quer3d()) { v.descarta(); barra3d(null); return; }      // desligaram enquanto baixava
+      r3d = v; mostra3d(true); r3d.ajusta(opcoes3d()); updateHud(true);
+      if (!avisou3d) { avisou3d = true; toast(dedo ? 'Câmera: arraste um dedo para girar, dois para aproximar' : 'Câmera: botão direito gira, a roda aproxima, R volta para trás de você'); }
     } catch (e) { console.error(e); sai3d('Não foi possível abrir o visual 3D.'); }
     finally { r3dAbrindo = false; }
   }
-  function mudaVisual(v) { cfg.visual = v === '3d' ? '3d' : '2d'; saveCfg(); if (!running) return; if (quer3d()) entra3d(); else sai3d(); }
+  function mudaVisual(v) { url3d = null; cfg.visual = v === '3d' ? '3d' : '2d'; saveCfg();      // a escolha no menu vale mais que a da URL
+    if (!running) return; if (quer3d()) entra3d(); else sai3d(); }
   $('game3d').addEventListener('webglcontextlost', () => { if (r3d) sai3d('A placa de vídeo interrompeu o visual 3D.'); });
 
   /* ---------------- laço principal ---------------- */
@@ -3121,7 +3213,7 @@
   }
   function frame(ts) {
     const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
-    if (running) { update(dt); desenha(dt); }
+    if (running) { cameraTeclas(dt); update(dt); desenha(dt); }
     requestAnimationFrame(frame);
   }
 
